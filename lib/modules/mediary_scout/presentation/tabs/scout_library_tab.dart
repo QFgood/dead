@@ -1,6 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../data/models/scout_library_item.dart';
 import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
@@ -44,9 +47,9 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
         .where((candidate) => _mediaKey(candidate) == key)
         .toList()
       ..sort((a, b) => (a.seasonNumber ?? 0).compareTo(b.seasonNumber ?? 0));
-    Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (context) =>
-            ScoutMediaDetailPage(instance: widget.instance, items: seasons)));
+    Navigator.of(context).push(CupertinoPageRoute<void>(
+        builder: (context) => ScoutMediaDetailPage(
+            instance: widget.instance, items: seasons, heroTag: key)));
   }
 
   @override
@@ -55,7 +58,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     final library = ref.watch(scoutLibraryProvider(instance));
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Row(children: [
         Expanded(
             child:
@@ -105,25 +108,35 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
           }
           final shown = groups.values.toList();
           if (shown.isEmpty) {
-            return const Card(child: ListTile(title: Text('没有匹配的作品')));
+            return const TactileCard(child: ListTile(title: Text('没有匹配的作品')));
           }
           if (!_grid) {
             return Column(children: [
-              for (final item in shown)
+              for (final (index, item) in shown.indexed)
                 Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Card(
-                        child: ListTile(
-                      leading: SizedBox(
-                          width: 34,
-                          child:
-                              MediaPoster(item.media.poster, prefix: prefix)),
-                      title: Text(item.media.title),
-                      subtitle: Text(
-                          '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
-                      trailing: const Icon(Icons.chevron_right),
+                  key: ValueKey(_mediaKey(item)),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: StaggeredEntrance(
+                    index: index,
+                    child: TactileCard(
                       onTap: () => _open(item, items),
-                    ))),
+                      child: ListTile(
+                        leading: SizedBox(
+                            width: 34,
+                            child: Hero(
+                              tag: _mediaKey(item),
+                              child: MediaPoster(item.media.poster,
+                                  prefix: prefix),
+                            )),
+                        title: Text(item.media.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                            '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
+                        trailing: const Icon(Icons.chevron_right),
+                      ),
+                    ),
+                  ),
+                ),
             ]);
           }
           return LayoutBuilder(
@@ -139,10 +152,16 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                     itemCount: shown.length,
                     itemBuilder: (context, index) {
                       final item = shown[index];
-                      return MediaPosterCard(
+                      return StaggeredEntrance(
+                        key: ValueKey(_mediaKey(item)),
+                        index: index,
+                        child: MediaPosterCard(
+                          heroTag: _mediaKey(item),
                           item: item,
                           prefix: prefix,
-                          onTap: () => _open(item, items));
+                          onTap: () => _open(item, items),
+                        ),
+                      );
                     },
                   ));
         },

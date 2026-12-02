@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/glass_navigation_bar.dart';
+import '../../../core/widgets/shell_motion.dart';
 import '../../../core/module/bound_docker_app.dart';
 import '../../../core/network/network_exceptions.dart';
 import '../../../features/auth/presentation/auth_controller.dart';
@@ -94,6 +96,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     }
     void settings() => _select(4);
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
         leading: IconButton(
@@ -146,32 +149,21 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
               child: ScoutFeedback(
                   error: _startupError, retry: _connect, settings: settings)),
         Expanded(
-          child: IndexedStack(index: _tab, children: [
-            TickerMode(
-                enabled: _tab == 0,
-                child: ScoutSearchTab(instance: instance, settings: settings)),
-            TickerMode(
-                enabled: _tab == 1,
-                child: ScoutLibraryTab(instance: instance, settings: settings)),
-            TickerMode(
-                enabled: _tab == 2,
-                child: ScoutActivityTab(
-                    instance: instance,
-                    visible: _tab == 2,
-                    storage: storage,
-                    settings: settings)),
-            TickerMode(
-                enabled: _tab == 3,
-                child: ScoutNotificationsTab(
-                    instance: instance, settings: settings)),
-            TickerMode(
-                enabled: _tab == 4,
-                child: ScoutSettingsTab(
-                    instance: instance, app: widget.app, visible: _tab == 4)),
+          child: FadeIndexedStack(index: _tab, children: [
+            ScoutSearchTab(instance: instance, settings: settings),
+            ScoutLibraryTab(instance: instance, settings: settings),
+            ScoutActivityTab(
+                instance: instance,
+                visible: _tab == 2,
+                storage: storage,
+                settings: settings),
+            ScoutNotificationsTab(instance: instance, settings: settings),
+            ScoutSettingsTab(
+                instance: instance, app: widget.app, visible: _tab == 4),
           ]),
         ),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: GlassNavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: _select,
         destinations: [

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -58,74 +60,69 @@ class ScoutNotificationsTab extends ConsumerWidget {
           await ref.read(scoutNotificationsProvider(instance).future);
         } catch (_) {}
       },
-      child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(children: [
-              Expanded(
-                  child: Text('动态与通知',
-                      style: Theme.of(context).textTheme.headlineSmall)),
-              TextButton(
-                  onPressed: notes.valueOrNull?.isNotEmpty == true
-                      ? () async {
-                          try {
-                            await _markRead(ref, notes.value!);
-                          } catch (error) {
-                            if (context.mounted) showFailure(context, error);
-                          }
-                        }
-                      : null,
-                  child: const Text('全部标记已读')),
-            ]),
-            notes.when(
-              loading: () => const ScoutFeedback(),
-              error: (error, _) => ScoutFeedback(
-                  error: error,
-                  settings: settings,
-                  retry: () =>
-                      ref.invalidate(scoutNotificationsProvider(instance))),
-              data: (items) {
-                final sorted = [...items]..sort((a, b) =>
-                    (b.createdAt?.millisecondsSinceEpoch ?? 0)
-                        .compareTo(a.createdAt?.millisecondsSinceEpoch ?? 0));
-                final groups = <String, List<ScoutNotification>>{};
-                for (final item in sorted) {
-                  groups
-                      .putIfAbsent(_day(item.createdAt, now), () => [])
-                      .add(item);
-                }
-                return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (items.isEmpty)
-                        const Card(child: ListTile(title: Text('暂无动态'))),
-                      for (final entry in groups.entries) ...[
-                        SectionTitle(entry.key),
-                        for (final item in entry.value)
-                          Padding(
-                              padding: const EdgeInsets.only(bottom: 9),
-                              child: Card(
-                                  child: ListTile(
-                                leading: Icon(Icons.notifications_none,
-                                    color: item.createdAt != null &&
-                                            (readAt == null ||
-                                                item.createdAt!.isAfter(readAt))
-                                        ? colors.primary
-                                        : colors.textSecondary),
-                                title: Text(item.title),
-                                subtitle: Text([
-                                  if (item.createdAt != null)
-                                    DateFormat('HH:mm')
-                                        .format(item.createdAt!.toLocal()),
-                                  if (item.body.isNotEmpty) item.body
-                                ].join(' · ')),
-                              ))),
-                      ],
-                    ]);
-              },
-            ),
-          ]),
+      child: ListView(padding: shellListPadding(context), children: [
+        Row(children: [
+          Expanded(
+              child: Text('动态与通知',
+                  style: Theme.of(context).textTheme.headlineSmall)),
+          TextButton(
+              onPressed: notes.valueOrNull?.isNotEmpty == true
+                  ? () async {
+                      try {
+                        await _markRead(ref, notes.value!);
+                      } catch (error) {
+                        if (context.mounted) showFailure(context, error);
+                      }
+                    }
+                  : null,
+              child: const Text('全部标记已读')),
+        ]),
+        notes.when(
+          loading: () => const ScoutFeedback(),
+          error: (error, _) => ScoutFeedback(
+              error: error,
+              settings: settings,
+              retry: () =>
+                  ref.invalidate(scoutNotificationsProvider(instance))),
+          data: (items) {
+            final sorted = [...items]..sort((a, b) =>
+                (b.createdAt?.millisecondsSinceEpoch ?? 0)
+                    .compareTo(a.createdAt?.millisecondsSinceEpoch ?? 0));
+            final groups = <String, List<ScoutNotification>>{};
+            for (final item in sorted) {
+              groups.putIfAbsent(_day(item.createdAt, now), () => []).add(item);
+            }
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (items.isEmpty)
+                    const TactileCard(child: ListTile(title: Text('暂无动态'))),
+                  for (final entry in groups.entries) ...[
+                    SectionTitle(entry.key),
+                    for (final item in entry.value)
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 9),
+                          child: TactileCard(
+                              child: ListTile(
+                            leading: Icon(Icons.notifications_none,
+                                color: item.createdAt != null &&
+                                        (readAt == null ||
+                                            item.createdAt!.isAfter(readAt))
+                                    ? colors.primary
+                                    : colors.textSecondary),
+                            title: Text(item.title),
+                            subtitle: Text([
+                              if (item.createdAt != null)
+                                DateFormat('HH:mm')
+                                    .format(item.createdAt!.toLocal()),
+                              if (item.body.isNotEmpty) item.body
+                            ].join(' · ')),
+                          ))),
+                  ],
+                ]);
+          },
+        ),
+      ]),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../../core/widgets/shell_motion.dart';
 import '../../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import '../../data/models/scout_library_item.dart';
 import '../scout_providers.dart';
@@ -10,9 +11,13 @@ import 'scout_feedback.dart';
 
 class ScoutMediaDetailPage extends ConsumerStatefulWidget {
   const ScoutMediaDetailPage(
-      {super.key, required this.instance, required this.items});
+      {super.key,
+      required this.instance,
+      required this.items,
+      required this.heroTag});
   final ScoutInstance instance;
   final List<ScoutLibraryItem> items;
+  final Object heroTag;
 
   @override
   ConsumerState<ScoutMediaDetailPage> createState() =>
@@ -59,7 +64,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
             : null;
     return Scaffold(
       appBar: AppBar(title: const Text('作品详情')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: ListView(padding: shellListPadding(context), children: [
         Card(
             child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -68,7 +73,9 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                   children: [
                     SizedBox(
                         width: 96,
-                        child: MediaPoster(media.poster, prefix: prefix)),
+                        child: Hero(
+                            tag: widget.heroTag,
+                            child: MediaPoster(media.poster, prefix: prefix))),
                     const SizedBox(width: 14),
                     Expanded(
                         child: Column(

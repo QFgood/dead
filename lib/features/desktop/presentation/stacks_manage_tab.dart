@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/shell_motion.dart';
+import '../../../core/widgets/service_icon_resolver.dart';
+import '../../../core/widgets/tactile_card.dart';
 import '../../../core/module/bound_docker_app.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/data/dockge_client.dart';
@@ -15,46 +18,57 @@ class StacksManageTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stacks = ref.watch(stacksProvider);
     final mock = ref.watch(authProvider)?.isMock ?? false;
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Text('容器运维', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 12),
-      if (stacks.isEmpty) const Card(child: ListTile(title: Text('暂无 Stack'))),
-      for (final app in stacks)
+      if (stacks.isEmpty)
+        const TactileCard(child: ListTile(title: Text('暂无 Stack'))),
+      for (final (index, app) in stacks.indexed)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Card(
+          child: StaggeredEntrance(
+            key: ValueKey(app.stackName),
+            index: index,
+            child: TactileCard(
+              onTap: () => context
+                  .push('/desktop/app/${Uri.encodeComponent(app.stackName)}'),
               child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Expanded(
-                            child: InkWell(
-                                onTap: () => context.push(
-                                    '/desktop/app/${Uri.encodeComponent(app.stackName)}'),
-                                child: Text(app.stackName,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium))),
-                        StackActionMenu(app: app),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      ServiceIcon(
+                          ServiceIconResolver.resolve(app.stackName,
+                              module: app.matchedModuleId),
+                          size: 35),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Text(app.stackName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium)),
+                      StackActionMenu(app: app),
+                    ]),
+                    StatusLabel(app.status),
+                    const SizedBox(height: 5),
+                    Text('${app.runningContainers} 个运行中容器'),
+                    if (app.ports.isNotEmpty || app.port != null)
+                      Wrap(spacing: 6, children: [
+                        for (final port in {
+                          ...app.ports,
+                          if (app.port != null) app.port!
+                        })
+                          ActionChip(
+                              label: Text(':$port'),
+                              onPressed: () =>
+                                  _portMenu(context, app, port, mock)),
                       ]),
-                      StatusLabel(app.status),
-                      const SizedBox(height: 5),
-                      Text('${app.runningContainers} 个运行中容器'),
-                      if (app.ports.isNotEmpty || app.port != null)
-                        Wrap(spacing: 6, children: [
-                          for (final port in {
-                            ...app.ports,
-                            if (app.port != null) app.port!
-                          })
-                            ActionChip(
-                                label: Text(':$port'),
-                                onPressed: () =>
-                                    _portMenu(context, app, port, mock)),
-                        ]),
-                    ],
-                  ))),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
     ]);
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/system_overlays.dart';
 import 'features/auth/presentation/auth_controller.dart';
 
 class DockDeskApp extends ConsumerWidget {
@@ -15,6 +17,19 @@ class DockDeskApp extends ConsumerWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system,
+        scrollBehavior: const _DockDeskScrollBehavior(),
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: dockDeskOverlays(Theme.of(context).brightness),
+          child: child!,
+        ),
         routerConfig: ref.watch(appRouterProvider),
       );
+}
+
+class _DockDeskScrollBehavior extends MaterialScrollBehavior {
+  const _DockDeskScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }

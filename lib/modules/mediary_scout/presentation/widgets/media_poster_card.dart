@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../data/models/scout_library_item.dart';
 
 class MediaPoster extends StatelessWidget {
@@ -20,22 +21,23 @@ class MediaPoster extends StatelessWidget {
     final url = path.startsWith('/')
         ? '${prefix.replaceFirst(RegExp(r'/+$'), '')}$path'
         : path;
-    return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: AspectRatio(
-          aspectRatio: 2 / 3,
-          child: path.startsWith('assets/scout/')
-              ? Image.asset(path,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stack) => placeholder)
-              : webUri(url) != null
-                  ? CachedNetworkImage(
-                      imageUrl: url,
+    return RepaintBoundary(
+        child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: AspectRatio(
+              aspectRatio: 2 / 3,
+              child: path.startsWith('assets/scout/')
+                  ? Image.asset(path,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => placeholder,
-                      errorWidget: (context, url, error) => placeholder)
-                  : placeholder,
-        ));
+                      errorBuilder: (context, error, stack) => placeholder)
+                  : webUri(url) != null
+                      ? CachedNetworkImage(
+                          imageUrl: url,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => placeholder,
+                          errorWidget: (context, url, error) => placeholder)
+                      : placeholder,
+            )));
   }
 }
 
@@ -44,8 +46,10 @@ class MediaPosterCard extends StatelessWidget {
       {super.key,
       required this.item,
       required this.onTap,
-      required this.prefix});
+      required this.prefix,
+      required this.heroTag});
   final ScoutLibraryItem item;
+  final Object heroTag;
   final VoidCallback onTap;
   final String prefix;
 
@@ -57,47 +61,45 @@ class MediaPosterCard extends StatelessWidget {
         : item.complete
             ? colors.statusRunning
             : colors.primary;
-    return Card(
-        child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                        child: SizedBox(
-                            width: double.infinity,
-                            child: Stack(fit: StackFit.expand, children: [
-                              MediaPoster(item.media.poster, prefix: prefix),
-                              Positioned(
-                                  top: 7,
-                                  left: 7,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                        color: colors.bgSurface,
-                                        borderRadius:
-                                            BorderRadius.circular(999)),
-                                    child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 7, vertical: 4),
-                                        child: Text(item.statusLabel,
-                                            style: TextStyle(
-                                                fontSize: 11,
-                                                color: statusColor))),
-                                  )),
-                            ]))),
-                    const SizedBox(height: 7),
-                    Text(item.media.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 5),
-                    LinearProgressIndicator(
-                        value: item.progress, color: statusColor),
-                    Text('${item.obtainedCount} / ${item.totalEpisodes}',
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ]),
-            )));
+    return TactileCard(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(9),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+                child: SizedBox(
+                    width: double.infinity,
+                    child: Stack(fit: StackFit.expand, children: [
+                      Hero(
+                          tag: heroTag,
+                          child:
+                              MediaPoster(item.media.poster, prefix: prefix)),
+                      Positioned(
+                          top: 7,
+                          left: 7,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                                color: colors.bgSurface,
+                                borderRadius: BorderRadius.circular(999)),
+                            child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 4),
+                                child: Text(item.statusLabel,
+                                    style: TextStyle(
+                                        fontSize: 11, color: statusColor))),
+                          )),
+                    ]))),
+            const SizedBox(height: 7),
+            Text(item.media.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 5),
+            LinearProgressIndicator(value: item.progress, color: statusColor),
+            Text('${item.obtainedCount} / ${item.totalEpisodes}',
+                style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ));
   }
 }
