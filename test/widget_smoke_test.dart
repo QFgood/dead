@@ -1,4 +1,6 @@
 import 'package:dockdesk/app.dart';
+import 'package:dockdesk/core/widgets/glass_navigation_bar.dart';
+import 'package:dockdesk/core/widgets/service_icon_resolver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    _reduceMotion(tester);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
     await tester.tap(find.text('高级选项'));
@@ -29,10 +34,19 @@ void main() {
     await tester.tap(find.text('验证'));
     await tester.pumpAndSettle();
     expect(find.text('巡影 Scout'), findsOneWidget);
+    final glass = find.byType(GlassNavigationBar);
+    expect(tester.getRect(glass).bottom, 844);
+    final navigationButtons = find.descendant(
+      of: glass,
+      matching: find.byType(InkWell),
+    );
+    expect(tester.getRect(navigationButtons.first).bottom, 820);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Mock login opens the desktop, theme settings and a web panel',
       (tester) async {
+    _reduceMotion(tester);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
     final demo = find.text('进入 Mock 演示模式');
@@ -41,7 +55,15 @@ void main() {
     await tester.tap(demo);
     await tester.pumpAndSettle();
     expect(find.text('巡影 Scout'), findsOneWidget);
-    expect(find.text('全部 Docker 服务 (6)'), findsOneWidget);
+    expect(find.text('其他 Docker 服务 (5)'), findsOneWidget);
+    expect(find.text('mediary-scout'), findsNothing);
+    final address = tester.widget<Text>(find.text('192.168.1.10:5001'));
+    expect(address.maxLines, 1);
+    expect(address.overflow, TextOverflow.ellipsis);
+    expect(
+        find.byWidgetPredicate((widget) =>
+            widget is ServiceIcon && widget.style.icon == Icons.cloud_rounded),
+        findsOneWidget);
 
     await tester.tap(find.text('设置'));
     await tester.pumpAndSettle();
@@ -51,7 +73,7 @@ void main() {
         ThemeMode.dark);
     await tester.tap(find.text('桌面'));
     await tester.pumpAndSettle();
-    await tester.drag(find.text('全部 Docker 服务 (6)'), const Offset(0, -210));
+    await tester.drag(find.text('其他 Docker 服务 (5)'), const Offset(0, -210));
     await tester.pumpAndSettle();
     await tester.tap(find.text('alist'));
     await tester.pumpAndSettle();
@@ -63,9 +85,15 @@ void main() {
   });
 }
 
+void _reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(find.descendant(
-      of: find.byType(NavigationBar), matching: find.text(label)));
+      of: find.byType(GlassNavigationBar), matching: find.text(label)));
   await tester.pumpAndSettle();
 }
 
@@ -87,6 +115,7 @@ void _scoutFlow() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    _reduceMotion(tester);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
     await tester.pumpAndSettle();

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -9,7 +10,7 @@ import '../../../core/widgets/app_widgets.dart';
 
 void openWebPanel(BuildContext context, String title, String url,
     {required bool mock}) {
-  Navigator.of(context).push(MaterialPageRoute<void>(
+  Navigator.of(context).push(CupertinoPageRoute<void>(
       builder: (context) =>
           InAppWebViewPage(title: title, url: url, mock: mock)));
 }

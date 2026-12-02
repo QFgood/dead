@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../../../core/module/bound_docker_app.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/storage/prefs_store.dart';
@@ -189,10 +191,10 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     ref.listen(scoutStorageProvider(_instance), (before, after) {
       if (widget.visible) _diagnostics();
     });
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Text('巡影设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('连接与鉴权'),
-      Card(
+      TactileCard(
           child: Column(children: [
         ListTile(
             leading: const Icon(Icons.dns_outlined),
@@ -227,7 +229,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
             padding: const EdgeInsets.only(top: 10),
             child: ScoutFeedback(error: _pingError, retry: _diagnostics)),
       const SectionTitle('网盘绑定'),
-      Card(
+      TactileCard(
           child: Column(children: [
         for (final drive
             in config.valueOrNull?.storages ?? const <ScoutStorage>[])
@@ -249,7 +251,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         error: (error, _) => ScoutFeedback(
             error: error,
             retry: () => ref.invalidate(scoutConfigProvider(_instance))),
-        data: (data) => Card(
+        data: (data) => TactileCard(
             child: Column(children: [
           ListTile(
               leading: const Icon(Icons.tune),
@@ -288,7 +290,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         ])),
       ),
       const SectionTitle('元数据连接'),
-      Card(
+      TactileCard(
           child: Column(children: [
         if (_metadata.isEmpty) const ListTile(title: Text('暂无健康状态')),
         for (final service in _metadata)
@@ -306,7 +308,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
       ])),
       if ((jsonInt(_attention['count']) ?? 0) > 0) ...[
         const SectionTitle('待处理提醒'),
-        Card(
+        TactileCard(
             child: Column(children: [
           for (final item in jsonList(_attention['items']).map(jsonMap))
             ListTile(

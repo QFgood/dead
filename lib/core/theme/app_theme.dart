@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'system_overlays.dart';
 
 abstract final class AppTheme {
   static final light = _build(Brightness.light, AppColors.light);
@@ -34,6 +35,7 @@ abstract final class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgCanvas,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: dockDeskOverlays(brightness),
       ),
       textTheme: base.textTheme
           .apply(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/shell_motion.dart';
+import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 
@@ -12,10 +14,10 @@ class HostSettingsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system;
     final node = ref.watch(authProvider);
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Text('设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('外观'),
-      Card(
+      TactileCard(
           child: Padding(
               padding: const EdgeInsets.all(14),
               child: SegmentedButton<ThemeMode>(
@@ -29,20 +31,22 @@ class HostSettingsTab extends ConsumerWidget {
                     ref.read(themeModeProvider.notifier).select(values.single),
               ))),
       const SectionTitle('节点'),
-      Card(
+      TactileCard(
           child: Column(children: [
         if (node != null)
           ListTile(
               leading: const Icon(Icons.dns_outlined),
               title: Text(node.label),
               subtitle: Text(node.address)),
-        ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('添加节点'),
+        TactileCard(
+            surface: false,
+            child:
+                const ListTile(leading: Icon(Icons.add), title: Text('添加节点')),
             onTap: () => context.push('/login')),
-        ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('退出登录'),
+        TactileCard(
+            surface: false,
+            child: const ListTile(
+                leading: Icon(Icons.logout), title: Text('退出登录')),
             onTap: () async {
               if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
                       action: '退出登录') ||

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../data/models/scout_activity.dart';
@@ -141,7 +143,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
   Widget build(BuildContext context) {
     final feed = _feed;
     final colors = AppColors.of(context);
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Row(children: [
         Expanded(
             child:
@@ -154,8 +156,10 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       if (feed == null && _error == null) const ScoutFeedback(),
       if (feed != null) ...[
         const SectionTitle('获取中'),
-        for (final item in feed.active.where((item) => !item.queued))
+        for (final (index, item)
+            in feed.active.where((item) => !item.queued).indexed)
           _ActivityCard(
+              index: index,
               item: item,
               detail: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,8 +178,10 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         if (feed.active.every((item) => item.queued))
           const ListTile(title: Text('暂无获取中的任务')),
         const SectionTitle('排队中'),
-        for (final item in feed.active.where((item) => item.queued))
+        for (final (index, item)
+            in feed.active.where((item) => item.queued).indexed)
           _ActivityCard(
+              index: index,
               item: item,
               detail: Wrap(
                   spacing: 12,
@@ -195,8 +201,9 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         if (feed.active.every((item) => !item.queued))
           const ListTile(title: Text('队列为空')),
         const SectionTitle('近期完成'),
-        for (final item in feed.recent)
+        for (final (index, item) in feed.recent.indexed)
           _ActivityCard(
+              index: index,
               item: item,
               detail: Wrap(
                   spacing: 10,
@@ -224,27 +231,33 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.item, required this.detail});
+  const _ActivityCard(
+      {required this.item, required this.detail, required this.index});
   final ScoutActivity item;
   final Widget detail;
+  final int index;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: Card(
-            child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.title,
-                        style: Theme.of(context).textTheme.titleMedium),
-                    if (item.seasonLabel.isNotEmpty)
-                      Text(item.seasonLabel)
-                    else if (item.seasons.isNotEmpty)
-                      Text('第 ${item.seasons.join('/')} 季'),
-                    detail,
-                  ],
-                ))),
+        child: StaggeredEntrance(
+          key: ValueKey(item.id),
+          index: index,
+          child: TactileCard(
+              child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (item.seasonLabel.isNotEmpty)
+                        Text(item.seasonLabel)
+                      else if (item.seasons.isNotEmpty)
+                        Text('第 ${item.seasons.join('/')} 季'),
+                      detail,
+                    ],
+                  ))),
+        ),
       );
 }

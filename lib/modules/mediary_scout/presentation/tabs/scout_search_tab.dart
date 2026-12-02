@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/tactile_card.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -191,7 +193,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     final prefix =
         ref.watch(scoutPosterPrefixProvider(widget.instance)).valueOrNull ??
             'https://image.tmdb.org/t/p/w342';
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: shellListPadding(context), children: [
       Text('搜索与获取', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 12),
       TextField(
@@ -257,7 +259,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           ]),
         ],
         const SectionTitle('元数据连接'),
-        Card(
+        TactileCard(
             child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Wrap(
@@ -284,55 +286,60 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                       : () => _acquire(),
                   child: const Text('按关键词获取'))),
         if (_items!.isEmpty)
-          const Card(child: ListTile(title: Text('未找到匹配作品'))),
-        for (final item in _items!)
+          const TactileCard(child: ListTile(title: Text('未找到匹配作品'))),
+        for (final (index, item) in _items!.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-                child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                            width: 74,
-                            child: MediaPoster(item.poster, prefix: prefix)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                              Text(item.title,
-                                  style:
-                                      Theme.of(context).textTheme.titleMedium),
-                              Text(
-                                  [
-                                    if (item.originalTitle.isNotEmpty)
-                                      item.originalTitle,
-                                    if (item.year != null) '${item.year}',
-                                    if (item.episodeCount != null)
-                                      '${item.episodeCount} 集'
-                                  ].join(' · '),
-                                  style:
-                                      TextStyle(color: colors.textSecondary)),
-                              if (item.overview.isNotEmpty)
-                                Text(item.overview,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis),
-                              const SizedBox(height: 6),
-                              FilledButton.tonal(
-                                  onPressed: _acquiring
-                                      ? null
-                                      : () => _acquire(item: item),
-                                  child: Text(item.reserve
-                                      ? '预定'
-                                      : item.type != 'movie' &&
-                                              item.seasonNumbers.isNotEmpty
-                                          ? '选季获取'
-                                          : '获取')),
-                            ])),
-                      ],
-                    ))),
+            child: StaggeredEntrance(
+              key: ValueKey((item.tmdbId, item.anilistId, item.title)),
+              index: index,
+              child: TactileCard(
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                              width: 74,
+                              child: MediaPoster(item.poster, prefix: prefix)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(item.title,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium),
+                                Text(
+                                    [
+                                      if (item.originalTitle.isNotEmpty)
+                                        item.originalTitle,
+                                      if (item.year != null) '${item.year}',
+                                      if (item.episodeCount != null)
+                                        '${item.episodeCount} 集'
+                                    ].join(' · '),
+                                    style:
+                                        TextStyle(color: colors.textSecondary)),
+                                if (item.overview.isNotEmpty)
+                                  Text(item.overview,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis),
+                                const SizedBox(height: 6),
+                                FilledButton.tonal(
+                                    onPressed: _acquiring
+                                        ? null
+                                        : () => _acquire(item: item),
+                                    child: Text(item.reserve
+                                        ? '预定'
+                                        : item.type != 'movie' &&
+                                                item.seasonNumbers.isNotEmpty
+                                            ? '选季获取'
+                                            : '获取')),
+                              ])),
+                        ],
+                      ))),
+            ),
           ),
       ],
     ]);

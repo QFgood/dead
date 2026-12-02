@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/glass_navigation_bar.dart';
+import '../../../core/widgets/shell_motion.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/domain/server_node.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -62,6 +64,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final busy = ref.watch(syncBusyProvider) || _switching;
     if (node == null) return const SizedBox.shrink();
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(
         title: TextButton.icon(
           onPressed: busy ? null : () => _chooseNode(node),
@@ -85,13 +88,13 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
       body: Column(children: [
         if (busy) const LinearProgressIndicator(),
         Expanded(
-            child: IndexedStack(index: _tab, children: const [
+            child: FadeIndexedStack(index: _tab, children: const [
           AppsDesktopTab(),
           StacksManageTab(),
           HostSettingsTab(),
         ])),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: GlassNavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (index) => setState(() => _tab = index),
         destinations: const [
