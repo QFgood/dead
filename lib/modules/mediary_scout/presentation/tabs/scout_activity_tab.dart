@@ -1,0 +1,250 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_widgets.dart';
+import '../../data/models/scout_activity.dart';
+import '../scout_providers.dart';
+import '../widgets/scout_feedback.dart';
+
+class ScoutActivityTab extends ConsumerStatefulWidget {
+  const ScoutActivityTab(
+      {super.key,
+      required this.instance,
+      required this.visible,
+      required this.storage,
+      required this.settings});
+  final ScoutInstance instance;
+  final bool visible;
+  final String? storage;
+  final VoidCallback settings;
+
+  @override
+  ConsumerState<ScoutActivityTab> createState() => _ScoutActivityTabState();
+}
+
+class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
+  Timer? _timer;
+  late final AppLifecycleListener _lifecycle;
+  bool _foreground = true, _current = false, _busy = false;
+  int _generation = 0;
+  ScoutActivityFeed? _feed;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground = state == null || state == AppLifecycleState.resumed;
+    _lifecycle = AppLifecycleListener(onStateChange: (state) {
+      _foreground = state == AppLifecycleState.resumed;
+      _polling();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _current = ModalRoute.isCurrentOf(context) ?? true;
+    _polling();
+  }
+
+  @override
+  void didUpdateWidget(covariant ScoutActivityTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final changed = oldWidget.storage != widget.storage ||
+        oldWidget.instance != widget.instance;
+    if (changed) {
+      _generation++;
+      _busy = false;
+      _feed = null;
+      _error = null;
+      _timer?.cancel();
+      _timer = null;
+    }
+    _polling();
+  }
+
+  void _polling() {
+    if (!_foreground || !_current || !widget.visible) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    if (_timer != null) return;
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _load());
+    scheduleMicrotask(() {
+      if (mounted && _timer != null) _load();
+    });
+  }
+
+  Future<void> _load() async {
+    if (_busy) return;
+    _busy = true;
+    final generation = _generation;
+    try {
+      final client =
+          await ref.read(scoutClientProvider(widget.instance).future);
+      if (!mounted || generation != _generation) return;
+      final feed = await client.activity(widget.storage);
+      if (mounted && generation == _generation) {
+        setState(() {
+          _feed = feed;
+          _error = null;
+        });
+      }
+    } catch (error) {
+      if (mounted && generation == _generation) setState(() => _error = error);
+    } finally {
+      if (generation == _generation) _busy = false;
+    }
+  }
+
+  Future<void> _manage(ScoutActivity item, {required bool cancel}) async {
+    if (cancel &&
+        !await confirmAction(context, '取消排队任务', '取消「${item.title}」的获取请求？',
+            action: '取消任务')) {
+      return;
+    }
+    if (!mounted) return;
+    try {
+      final client =
+          await ref.read(scoutClientProvider(widget.instance).future);
+      if (cancel) {
+        await client.cancel(item.id);
+      } else {
+        await client.retry(item.id);
+      }
+      if (!mounted) return;
+      _generation++;
+      _busy = false;
+      await _load();
+      if (mounted) {
+        refreshScout(ref, widget.instance);
+        showMessage(context, cancel ? '排队任务已取消' : '任务已重新排队');
+      }
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final feed = _feed;
+    final colors = AppColors.of(context);
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Row(children: [
+        Expanded(
+            child:
+                Text('活动队列', style: Theme.of(context).textTheme.headlineSmall)),
+        IconButton(
+            tooltip: '刷新活动', onPressed: _load, icon: const Icon(Icons.refresh)),
+      ]),
+      if (_error != null)
+        ScoutFeedback(error: _error, retry: _load, settings: widget.settings),
+      if (feed == null && _error == null) const ScoutFeedback(),
+      if (feed != null) ...[
+        const SectionTitle('获取中'),
+        for (final item in feed.active.where((item) => !item.queued))
+          _ActivityCard(
+              item: item,
+              detail: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                        value: item.percent == null
+                            ? null
+                            : item.percent!.clamp(0, 100) / 100),
+                    const SizedBox(height: 6),
+                    Text([
+                      if (item.percent != null) '${item.percent}%',
+                      if (item.step.isNotEmpty) item.step
+                    ].join(' · ')),
+                  ])),
+        if (feed.active.every((item) => item.queued))
+          const ListTile(title: Text('暂无获取中的任务')),
+        const SectionTitle('排队中'),
+        for (final item in feed.active.where((item) => item.queued))
+          _ActivityCard(
+              item: item,
+              detail: Wrap(
+                  spacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text([
+                      if (item.position != null) '第 ${item.position} 位',
+                      '缺 ${item.missing} 集'
+                    ].join(' · ')),
+                    if (feed.canManage && item.id.isNotEmpty)
+                      TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor: colors.statusError),
+                          onPressed: () => _manage(item, cancel: true),
+                          child: const Text('取消')),
+                  ])),
+        if (feed.active.every((item) => !item.queued))
+          const ListTile(title: Text('队列为空')),
+        const SectionTitle('近期完成'),
+        for (final item in feed.recent)
+          _ActivityCard(
+              item: item,
+              detail: Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Chip(
+                        label: Text(item.failed
+                            ? '失败'
+                            : item.status == 'cancelled'
+                                ? '已取消'
+                                : '已完成'),
+                        side: BorderSide(
+                            color: item.failed
+                                ? colors.statusError
+                                : colors.borderSubtle)),
+                    if (item.failed && feed.canManage && item.id.isNotEmpty)
+                      TextButton(
+                          onPressed: () => _manage(item, cancel: false),
+                          child: const Text('重试')),
+                  ])),
+        if (feed.recent.isEmpty) const ListTile(title: Text('暂无完成记录')),
+      ],
+    ]);
+  }
+}
+
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({required this.item, required this.detail});
+  final ScoutActivity item;
+  final Widget detail;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Card(
+            child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title,
+                        style: Theme.of(context).textTheme.titleMedium),
+                    if (item.seasonLabel.isNotEmpty)
+                      Text(item.seasonLabel)
+                    else if (item.seasons.isNotEmpty)
+                      Text('第 ${item.seasons.join('/')} 季'),
+                    detail,
+                  ],
+                ))),
+      );
+}

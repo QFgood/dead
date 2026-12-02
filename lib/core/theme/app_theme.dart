@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+
+abstract final class AppTheme {
+  static final light = _build(Brightness.light, AppColors.light);
+  static final dark = _build(Brightness.dark, AppColors.dark);
+
+  static ThemeData _build(Brightness brightness, AppColors colors) {
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: colors.primary,
+        brightness: brightness,
+      ).copyWith(
+        primary: colors.primary,
+        onPrimary: brightness == Brightness.dark
+            ? const Color(0xFF06132B)
+            : Colors.white,
+        surface: colors.bgSurface,
+        onSurface: colors.textPrimary,
+        onSurfaceVariant: colors.textSecondary,
+        outlineVariant: colors.borderSubtle,
+        error: colors.statusError,
+      ),
+      scaffoldBackgroundColor: colors.bgCanvas,
+    );
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: colors.borderSubtle),
+    );
+    return base.copyWith(
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.bgCanvas,
+        surfaceTintColor: Colors.transparent,
+      ),
+      textTheme: base.textTheme
+          .apply(
+            bodyColor: colors.textPrimary,
+            displayColor: colors.textPrimary,
+          )
+          .copyWith(
+            titleLarge: base.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+            titleMedium: base.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+            bodyMedium: base.textTheme.bodyMedium?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+      cardTheme: CardThemeData(
+        margin: EdgeInsets.zero,
+        color: colors.bgSurface,
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: colors.bgSurface,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.bgSurfaceElevated,
+        border: inputBorder,
+        enabledBorder: inputBorder,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          minimumSize: const Size(0, 46),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(shape: const StadiumBorder()),
+    );
+  }
+}

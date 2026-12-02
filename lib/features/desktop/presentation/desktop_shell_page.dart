@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/widgets/app_widgets.dart';
+import '../../auth/domain/server_node.dart';
+import '../../auth/presentation/auth_controller.dart';
+import 'apps_desktop_tab.dart';
+import 'host_settings_tab.dart';
+import 'stacks_manage_tab.dart';
+
+class DesktopShellPage extends ConsumerStatefulWidget {
+  const DesktopShellPage({super.key});
+  @override
+  ConsumerState<DesktopShellPage> createState() => _DesktopShellPageState();
+}
+
+class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
+  int _tab = 0;
+  bool _switching = false;
+
+  Future<void> _chooseNode(ServerNode current) async {
+    final nodes =
+        ref.read(recentNodesProvider).valueOrNull ?? const <ServerNode>[];
+    final node = await showModalBottomSheet<ServerNode>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+                child: ListView(shrinkWrap: true, children: [
+              for (final node in [...nodes, ServerNode.demo])
+                ListTile(
+                  leading: Icon(node.id == current.id
+                      ? Icons.check_circle
+                      : Icons.dns_outlined),
+                  title: Text(node.label),
+                  subtitle: Text(node.address),
+                  onTap: () => Navigator.pop(context, node),
+                ),
+            ])));
+    if (!mounted || node == null || node.id == current.id) return;
+    setState(() => _switching = true);
+    try {
+      await ref.read(authProvider.notifier).connect(node);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await ref.read(authProvider.notifier).sync();
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final node = ref.watch(authProvider);
+    final busy = ref.watch(syncBusyProvider) || _switching;
+    if (node == null) return const SizedBox.shrink();
+    return Scaffold(
+      appBar: AppBar(
+        title: TextButton.icon(
+          onPressed: busy ? null : () => _chooseNode(node),
+          icon: const Icon(Icons.dns_outlined),
+          label: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(node.label, overflow: TextOverflow.ellipsis)),
+            const Icon(Icons.expand_more, size: 18),
+          ]),
+        ),
+        actions: [
+          IconButton(
+              tooltip: '刷新同步',
+              onPressed: busy ? null : _refresh,
+              icon: const Icon(Icons.refresh)),
+          IconButton(
+              tooltip: '添加节点',
+              onPressed: busy ? null : () => context.push('/login'),
+              icon: const Icon(Icons.add)),
+        ],
+      ),
+      body: Column(children: [
+        if (busy) const LinearProgressIndicator(),
+        Expanded(
+            child: IndexedStack(index: _tab, children: const [
+          AppsDesktopTab(),
+          StacksManageTab(),
+          HostSettingsTab(),
+        ])),
+      ]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (index) => setState(() => _tab = index),
+        destinations: const [
+          NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: '桌面'),
+          NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: '容器'),
+          NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings),
+              label: '设置'),
+        ],
+      ),
+    );
+  }
+}

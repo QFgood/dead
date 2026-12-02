@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shimmer/shimmer.dart';
+
+import '../../../../core/network/network_exceptions.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../scout_providers.dart';
+import '../../data/scout_api_client.dart';
+
+class ScoutFeedback extends StatelessWidget {
+  const ScoutFeedback({super.key, this.error, this.retry, this.settings});
+  final Object? error;
+  final VoidCallback? retry, settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final error = this.error;
+    if (error == null) {
+      return Shimmer.fromColors(
+          baseColor: colors.bgSurfaceElevated,
+          highlightColor: colors.bgSurface,
+          child: const Column(children: [
+            SizedBox(width: double.infinity, height: 74, child: Card()),
+            SizedBox(height: 12),
+            SizedBox(width: double.infinity, height: 74, child: Card()),
+          ]));
+    }
+    final message = NetworkException.describe(error);
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message, style: TextStyle(color: colors.statusError)),
+                Wrap(spacing: 8, children: [
+                  if (retry != null)
+                    TextButton(onPressed: retry, child: const Text('重试')),
+                  if (settings != null &&
+                      error is NetworkException &&
+                      [401, 404].contains(error.status))
+                    TextButton(onPressed: settings, child: const Text('连接设置')),
+                ]),
+              ],
+            )));
+  }
+}
+
+Future<void> showScoutLogin(BuildContext context, ScoutClient client,
+        {required bool singleUser}) =>
+    showDialog<void>(
+        context: context,
+        builder: (context) =>
+            _ScoutLoginDialog(client: client, singleUser: singleUser));
+
+class _ScoutLoginDialog extends StatefulWidget {
+  const _ScoutLoginDialog({required this.client, required this.singleUser});
+  final ScoutClient client;
+  final bool singleUser;
+
+  @override
+  State<_ScoutLoginDialog> createState() => _ScoutLoginDialogState();
+}
+
+class _ScoutLoginDialogState extends State<_ScoutLoginDialog> {
+  final _user = TextEditingController(), _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    if (_password.text.isEmpty ||
+        (!widget.singleUser && _user.text.trim().isEmpty)) {
+      setState(() => _error = '请填写登录凭据。');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.client.login(_user.text.trim(), _password.text);
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = NetworkException.describe(error);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('登录巡影'),
+        content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!widget.singleUser) ...[
+            TextField(
+                controller: _user,
+                decoration: const InputDecoration(labelText: '巡影账号')),
+            const SizedBox(height: 12),
+          ],
+          TextField(
+              controller: _password,
+              obscureText: true,
+              decoration: InputDecoration(labelText: '巡影密码', errorText: _error),
+              onSubmitted: (_) {
+                if (!_busy) _login();
+              }),
+        ])),
+        actions: [
+          TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: _busy ? null : _login,
+              child: Text(_busy ? '登录中…' : '登录')),
+        ],
+      );
+}
+
+void refreshScout(WidgetRef ref, ScoutInstance instance) {
+  ref.invalidate(scoutLibraryProvider(instance));
+  ref.invalidate(scoutNotificationsProvider(instance));
+  ref.invalidate(scoutBadgeProvider(instance));
+}

@@ -1,0 +1,136 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'GitHub Release tag (for example v0.1.0)'
+        type: string
+        required: true
+        default: 'v0.1.0'
+      prerelease:
+        description: 'Mark this GitHub Release as a prerelease'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve release source
+        id: release
+        env:
+          RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[A-Za-z0-9._-]*$ ]] ||
+              ! git check-ref-format "refs/tags/$RELEASE_TAG"; then
+            echo "::error::Use a v-prefixed tag containing only letters, digits, dots, underscores or hyphens."
+            exit 1
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] &&
+              git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            git switch --detach "refs/tags/$RELEASE_TAG"
+          fi
+
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.29.3'
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze Flutter code
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Configure optional release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ||
+                -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "Signing secrets are incomplete or absent. Using the Android debug signing configuration."
+            exit 0
+          fi
+
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          def escape(value):
+              escapes = {"\\": r"\\", " ": r"\ ", "\t": r"\t", "\n": r"\n", "\r": r"\r", "\f": r"\f"}
+              return "".join(escapes.get(character, character) for character in value)
+
+          properties = {
+              "storeFile": "upload-keystore.jks",
+              "storePassword": os.environ["ANDROID_KEYSTORE_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+          }
+          Path("android/key.properties").write_text(
+              "".join(f"{key}={escape(value)}\n" for key, value in properties.items()),
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Build universal and ARM64 APKs
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          mkdir -p dist
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/DockDesk-${RELEASE_TAG}-universal.apk"
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/DockDesk-${RELEASE_TAG}-arm64-v8a.apk"
+          cd dist
+          sha256sum -- "DockDesk-${RELEASE_TAG}-universal.apk" "DockDesk-${RELEASE_TAG}-arm64-v8a.apk" > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DockDesk-${{ steps.release.outputs.tag }}-apk
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ steps.release.outputs.commit }}
+          prerelease: ${{ inputs.prerelease || false }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*

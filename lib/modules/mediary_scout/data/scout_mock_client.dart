@@ -1,0 +1,313 @@
+import 'package:flutter/services.dart';
+
+import '../../../core/network/network_exceptions.dart';
+import 'models/scout_activity.dart';
+import 'models/scout_config.dart';
+import 'models/scout_library_item.dart';
+import 'models/scout_search_item.dart';
+import 'scout_api_client.dart';
+
+class ScoutMockClient implements ScoutClient {
+  ScoutMockClient() {
+    _library.addAll([
+      ScoutLibraryItem(
+          media: _film,
+          seasonNumber: 0,
+          totalEpisodes: 1,
+          obtainedCount: 1,
+          status: 'completed',
+          storageId: 'cs_115'),
+      ScoutLibraryItem(
+          media: _show,
+          seasonNumber: 1,
+          totalEpisodes: 8,
+          obtainedCount: 6,
+          missingAired: ['S01E07', 'S01E08'],
+          storageId: 'cs_115'),
+      ScoutLibraryItem(
+          media: _show,
+          seasonNumber: 2,
+          totalEpisodes: 6,
+          obtainedCount: 2,
+          storageId: 'cs_115'),
+      ScoutLibraryItem(
+          media: _anime,
+          seasonNumber: 1,
+          totalEpisodes: 12,
+          obtainedCount: 5,
+          missingAired: ['S01E06'],
+          storageId: 'cs_quark'),
+    ]);
+    final now = DateTime.now();
+    _notifications.addAll([
+      ScoutNotification(
+          id: 'n1', title: '沙海信标已获取', body: '已完成入库，115 网盘可播放。', createdAt: now),
+      ScoutNotification(
+          id: 'n2',
+          title: '潮汐档案巡检日报',
+          body: '检测到 2 集待补齐。',
+          createdAt: now.subtract(const Duration(days: 1))),
+      ScoutNotification(
+          id: 'n3',
+          title: 'AniList 元数据已同步',
+          body: '月台来信更新至第 6 集。',
+          createdAt: now.subtract(const Duration(days: 2))),
+    ]);
+  }
+
+  static final _film = ScoutSearchItem(
+      tmdbId: 101,
+      title: '沙海信标',
+      originalTitle: 'Signal in the Dunes',
+      type: 'movie',
+      year: 2024,
+      overview: '在废弃的沙漠观测站，一位工程师收到来自地平线外的信号。',
+      poster: 'assets/scout/sand.jpg');
+  static final _show = ScoutSearchItem(
+      tmdbId: 102,
+      title: '潮汐档案',
+      originalTitle: 'The Tide Archive',
+      year: 2025,
+      seasonNumbers: [1, 2, 3],
+      overview: '沿海小镇的旧档案记录着一场逐年重复的潮汐。',
+      poster: 'assets/scout/tide.jpg');
+  static final _anime = ScoutSearchItem(
+      anilistId: 201,
+      title: '月台来信',
+      originalTitle: 'Letters from the Platform',
+      year: 2025,
+      episodeCount: 12,
+      overview: '每逢满月，午夜末班列车都会送来一封没有寄件人的信。',
+      poster: 'assets/scout/moon.jpg');
+  static final _reserve = _anime.copyWith(
+      anilistId: 202, title: '月台来信：远行篇', year: 2027, reserve: true);
+
+  final _library = <ScoutLibraryItem>[];
+  final _notifications = <ScoutNotification>[];
+  final _active = [
+    ScoutActivity(
+        id: 'active-1',
+        title: '潮汐档案',
+        status: 'running',
+        seasons: [1],
+        storageId: 'cs_115',
+        percent: 36,
+        step: '正在校验 115 网盘文件…'),
+    ScoutActivity(
+        id: 'queued-1',
+        title: '沙海信标 · 备用版本',
+        status: 'queued',
+        storageId: 'cs_115',
+        position: 1,
+        missing: 1),
+    ScoutActivity(
+        id: 'active-2',
+        title: '月台来信',
+        status: 'running',
+        seasons: [1],
+        storageId: 'cs_quark',
+        percent: 52,
+        step: '正在扫描夸克网盘目录…'),
+  ];
+  final _recent = [
+    ScoutActivity(
+        id: 'failed-1',
+        title: '潮汐档案 · 修复任务',
+        status: 'failed',
+        storageId: 'cs_115'),
+    ScoutActivity(
+        id: 'done-1',
+        title: '月台来信 · 整理',
+        status: 'completed',
+        storageId: 'cs_quark'),
+  ];
+  ScoutConfig _config = ScoutConfig(
+      quality: 'high',
+      language: 'zh-CN',
+      sweepTime: '03:00',
+      storages: const [
+        ScoutStorage(id: 'cs_115', brand: '115', name: '115 网盘'),
+        ScoutStorage(id: 'cs_quark', brand: 'quark', name: '夸克网盘')
+      ]);
+  bool _cookie = false;
+  int _next = 0;
+
+  @override
+  bool get isMock => true;
+  @override
+  bool get hasToken => true;
+  @override
+  Future<void> saveToken(String token) async {}
+  @override
+  Future<bool> hasCookie() async => _cookie;
+  @override
+  Future<Json> health() async => {'status': 'ok'};
+  @override
+  Future<Json> bootstrap() async =>
+      {'singleUser': true, 'remote': false, 'passwordSet': false};
+  @override
+  Future<void> login(String username, String password) async => _cookie = true;
+
+  @override
+  Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
+      {String? type}) async {
+    final seed =
+        source == ScoutSource.tmdb ? [_film, _show] : [_anime, _reserve];
+    final matches = seed
+        .where((item) => [item.title, item.originalTitle]
+            .any((title) => title.toLowerCase().contains(query.toLowerCase())))
+        .toList();
+    return (matches.isEmpty ? seed : matches)
+        .where((item) => type == null || item.type == type)
+        .toList();
+  }
+
+  @override
+  Future<ScoutResult> acquire(Json parameters) async {
+    if (parameters['query'] != null) {
+      return (
+        status: 'ambiguous',
+        message: '请选择作品',
+        candidates: [_film, _show]
+      );
+    }
+    final id = parameters['anilistId'] ?? parameters['tmdbId'];
+    final media = [_film, _show, _anime, _reserve].firstWhere(
+        (item) => item.anilistId == id || item.tmdbId == id,
+        orElse: () => _show);
+    final storage =
+        parameters['storageId'] as String? ?? _config.storages.first.id;
+    final season = jsonInt(parameters['season']);
+    final reserved = parameters['reserve'] == true;
+    _active.add(ScoutActivity(
+        id: 'queued-${++_next + 100}',
+        title: media.title,
+        status: 'queued',
+        position: _active.where((item) => item.queued).length + 1,
+        seasons: [if (season != null) season],
+        storageId: storage,
+        missing: 1));
+    _notifications.insert(
+        0,
+        ScoutNotification(
+            id: 'new-$_next',
+            title: '${media.title}${reserved ? '已预定' : '已加入队列'}',
+            body:
+                '工作区：${_config.storages.where((item) => item.id == storage).firstOrNull?.label ?? storage}',
+            createdAt: DateTime.now()));
+    return (
+      status: reserved ? 'reserved' : 'requested',
+      message: reserved ? '已预定作品' : '已加入获取队列',
+      candidates: const <ScoutSearchItem>[]
+    );
+  }
+
+  @override
+  Future<List<ScoutLibraryItem>> library(String? storage) async => _library
+      .where((item) => storage == null || item.storageId == storage)
+      .toList();
+
+  @override
+  Future<ScoutActivityFeed> activity(String? storage) async {
+    for (var i = 0; i < _active.length; i++) {
+      final item = _active[i];
+      if (!item.queued && (storage == null || item.storageId == storage)) {
+        final percent = (item.percent ?? 0) + 6;
+        _active[i] = item.copyWith(
+            percent: percent > 95 ? 35 : percent,
+            step: percent > 65 ? '正在整理并核验媒体文件…' : item.step);
+      }
+    }
+    return ScoutActivityFeed(
+        active: _active
+            .where((item) => storage == null || item.storageId == storage),
+        recent: _recent
+            .where((item) => storage == null || item.storageId == storage));
+  }
+
+  @override
+  Future<List<ScoutNotification>> notifications() async =>
+      List.unmodifiable(_notifications);
+  @override
+  Future<List<DateTime>> notificationMeta(String? storage) async =>
+      _notifications
+          .map((item) => item.createdAt)
+          .whereType<DateTime>()
+          .toList();
+
+  @override
+  Future<void> cancel(String id) async {
+    final index = _active.indexWhere((item) => item.id == id && item.queued);
+    if (index == -1) throw const NetworkException('任务已无法取消。');
+    _recent.insert(0, _active.removeAt(index).copyWith(status: 'cancelled'));
+  }
+
+  @override
+  Future<void> retry(String id) async {
+    final index = _recent.indexWhere((item) => item.id == id && item.failed);
+    if (index == -1) throw const NetworkException('任务已无法重试。');
+    _active.add(_recent.removeAt(index).copyWith(
+        status: 'queued',
+        position: _active.where((item) => item.queued).length + 1));
+  }
+
+  @override
+  Future<ScoutConfig> config() async => _config;
+  @override
+  Future<ScoutConfig> updateConfig(Json inputs) async {
+    _config = ScoutConfig.fromJson(
+        {..._config.toJson(), ...ScoutApiClient.configPatch(inputs)});
+    return _config;
+  }
+
+  @override
+  Future<Json> patrol() async {
+    _notifications.insert(
+        0,
+        ScoutNotification(
+            id: 'patrol-${++_next}',
+            title: '全量巡检已完成',
+            body: '演示工作区已完成巡检。',
+            createdAt: DateTime.now()));
+    return {'ok': true};
+  }
+
+  @override
+  Future<List<Json>> metadataHealth() async => [
+        {'service': 'TMDB', 'ok': true, 'latencyMs': 120},
+        {'service': 'AniList', 'ok': true, 'latencyMs': 210}
+      ];
+  @override
+  Future<Json> attention(String? storage) async => {
+        'count': 1,
+        'severity': 'warning',
+        'items': [
+          {'title': '媒体库存在待补齐集数'}
+        ]
+      };
+
+  @override
+  Future<ScoutQrSession> startQr(DriveBrand brand) async {
+    final image = await rootBundle.load('assets/scout/mock-qr.png');
+    return ScoutQrSession(
+        brand: brand,
+        image:
+            image.buffer.asUint8List(image.offsetInBytes, image.lengthInBytes),
+        data: {});
+  }
+
+  @override
+  Future<ScoutQrSession> pollQr(ScoutQrSession session) async => session;
+  @override
+  Future<void> confirmQr(ScoutQrSession session) async {
+    final brand = session.brand;
+    final extra = ScoutStorage(
+        id: 'cs_mock_${++_next}',
+        brand: brand.path,
+        name: '${brand.label} · 演示绑定');
+    _config = _config.copyWith(storages: [..._config.storages, extra]);
+  }
+
+  @override
+  void close() {}
+}

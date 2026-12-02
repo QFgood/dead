@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+
+import '../../core/module/bound_docker_app.dart';
+import '../../core/module/docker_app_module.dart';
+import '../../core/network/dio_factory.dart';
+import '../../core/network/network_exceptions.dart';
+import 'presentation/scout_shell_page.dart';
+
+class MediaryScoutModule extends DockerAppModule {
+  const MediaryScoutModule();
+
+  @override
+  String get id => 'mediary_scout';
+  @override
+  String get displayName => '巡影 Scout';
+  @override
+  String get description => '影视与动漫媒体库';
+  @override
+  IconData get icon => Icons.movie_outlined;
+  @override
+  Color get brandColor => const Color(0xFF7357DE);
+
+  @override
+  bool matches(BoundDockerApp app) {
+    final signature =
+        [app.stackName, app.compose, ...app.urls].join(' ').toLowerCase();
+    return const ['mediary', 'scout', 'mediatrack'].any(signature.contains);
+  }
+
+  @override
+  Future<bool> probe(BoundDockerApp app) async {
+    final dio = DioFactory.create(app.baseUrl);
+    const deadline = Duration(seconds: 2);
+    try {
+      final health = await dio.get<dynamic>('/api/health').timeout(deadline);
+      if (health.statusCode != 200 || jsonMap(health.data)['status'] != 'ok') {
+        return false;
+      }
+      final bootstrap =
+          await dio.get<dynamic>('/api/auth/bootstrap').timeout(deadline);
+      return bootstrap.statusCode == 200 &&
+          jsonMap(bootstrap.data)['singleUser'] is bool;
+    } catch (_) {
+      return false;
+    } finally {
+      dio.close(force: true);
+    }
+  }
+
+  @override
+  Widget buildEntryPage(BuildContext context, BoundDockerApp app) =>
+      ScoutShellPage(key: ValueKey(app.baseUrl), app: app);
+}
