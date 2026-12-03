@@ -4,71 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/module/app_module_registry.dart';
 import '../../../core/module/bound_docker_app.dart';
 import '../../../core/network/network_exceptions.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
-import '../../desktop/presentation/stacks_manage_tab.dart';
-import 'in_app_webview_page.dart';
-
-class GenericDockerPage extends ConsumerWidget {
-  const GenericDockerPage({super.key, required this.app});
-  final BoundDockerApp app;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mock = ref.watch(authProvider)?.isMock ?? false;
-    final available = app.port != null || app.customUrl != null;
-    return Scaffold(
-      appBar: AppBar(
-          title: Text(app.displayName), actions: [StackActionMenu(app: app)]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppGlyph(
-                        Icons.widgets_outlined, AppColors.of(context).primary),
-                    const SizedBox(height: 12),
-                    Text(app.stackName,
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    StatusLabel(app.status),
-                    const SizedBox(height: 8),
-                    Text('${app.runningContainers} 个运行中容器'),
-                    const Divider(height: 26),
-                    SelectableText(available ? app.baseUrl : '未检测到端口'),
-                    TextButton.icon(
-                        onPressed: () => editDockerBinding(context, ref, app),
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('编辑访问地址')),
-                  ],
-                ))),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-            onPressed: available
-                ? () => openWebPanel(context, app.displayName, app.baseUrl,
-                    mock: mock)
-                : null,
-            icon: const Icon(Icons.web),
-            label: const Text('应用内打开 Web 面板')),
-        if (app.urls.isNotEmpty) ...[
-          const SectionTitle('访问地址'),
-          for (final url in app.urls)
-            ListTile(
-                title: Text(url),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () =>
-                    openWebPanel(context, app.displayName, url, mock: mock)),
-        ],
-      ]),
-    );
-  }
-}
 
 Future<void> editDockerBinding(
     BuildContext context, WidgetRef ref, BoundDockerApp app) async {
+  final node = ref.read(authProvider);
   final auth = ref.read(authProvider.notifier);
   final registry = ref.read(appModuleRegistryProvider);
   final saved = await auth.bindingFor(app);
@@ -77,7 +18,11 @@ Future<void> editDockerBinding(
       context: context,
       builder: (context) =>
           _BindingDialog(saved: saved, app: app, registry: registry));
-  if (result == null || !context.mounted) return;
+  if (result == null ||
+      !context.mounted ||
+      ref.read(authProvider)?.id != node?.id) {
+    return;
+  }
   try {
     await auth.saveBinding(app,
         module: result.$1, port: result.$2, url: result.$3);
@@ -103,7 +48,14 @@ class _BindingDialogState extends State<_BindingDialog> {
       TextEditingController(text: widget.saved['port']?.toString() ?? '');
   late final _url =
       TextEditingController(text: jsonString(widget.saved['url']));
-  late String _module = jsonString(widget.saved['module'], 'auto');
+  late String _module = _initialModule();
+
+  String _initialModule() {
+    final saved = jsonString(widget.saved['module'], 'auto');
+    return saved == 'generic' || widget.registry.byId(saved) != null
+        ? saved
+        : 'auto';
+  }
 
   @override
   void dispose() {
@@ -128,7 +80,7 @@ class _BindingDialogState extends State<_BindingDialog> {
                   items: [
                     const DropdownMenuItem(value: 'auto', child: Text('自动识别')),
                     const DropdownMenuItem(
-                        value: 'generic', child: Text('通用面板')),
+                        value: 'generic', child: Text('不显示在桌面')),
                     for (final module in widget.registry.modules)
                       DropdownMenuItem(
                           value: module.id, child: Text(module.displayName)),

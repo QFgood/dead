@@ -94,7 +94,7 @@ class _Destination extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: destination.label,
+      label: destination.tooltip ?? destination.label,
       child: InkWell(
         enableFeedback: false,
         onTap: onTap,

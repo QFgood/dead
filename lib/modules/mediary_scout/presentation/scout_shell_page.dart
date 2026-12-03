@@ -158,8 +158,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 storage: storage,
                 settings: settings),
             ScoutNotificationsTab(instance: instance, settings: settings),
-            ScoutSettingsTab(
-                instance: instance, app: widget.app, visible: _tab == 4),
+            ScoutSettingsTab(instance: instance, visible: _tab == 4),
           ]),
         ),
       ]),

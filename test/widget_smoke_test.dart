@@ -1,6 +1,11 @@
 import 'package:dockdesk/app.dart';
 import 'package:dockdesk/core/widgets/glass_navigation_bar.dart';
-import 'package:dockdesk/core/widgets/service_icon_resolver.dart';
+import 'package:dockdesk/features/auth/domain/server_node.dart';
+import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
+import 'package:dockdesk/features/desktop/domain/host_notice.dart';
+import 'package:dockdesk/features/desktop/domain/system_stats.dart';
+import 'package:dockdesk/features/desktop/presentation/widgets/host_system_card.dart';
+import 'package:dockdesk/features/desktop/presentation/widgets/system_history_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,45 +49,190 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Mock login opens the desktop, theme settings and a web panel',
+  testWidgets(
+      'Mock desktop shows system history and keeps Stack binding in Settings',
       (tester) async {
+    _mobileViewport(tester);
     _reduceMotion(tester);
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
-    final demo = find.text('进入 Mock 演示模式');
-    await tester.scrollUntilVisible(demo, 200,
-        scrollable: find.byType(Scrollable).first);
-    await tester.tap(demo);
-    await tester.pumpAndSettle();
+    await _loginDemo(tester);
+    expect(find.byType(SystemHistoryChart), findsOneWidget);
+    expect(
+        tester
+            .widget<SystemHistoryChart>(find.byType(SystemHistoryChart))
+            .samples,
+        hasLength(24));
+    expect(find.text('CPU 占用'), findsOneWidget);
+    expect(find.text('内存占用'), findsOneWidget);
     expect(find.text('巡影 Scout'), findsOneWidget);
-    expect(find.text('其他 Docker 服务 (5)'), findsOneWidget);
-    expect(find.text('mediary-scout'), findsNothing);
+    expect(find.text('容器'), findsNothing);
+    expect(find.text('alist'), findsNothing);
+    expect(find.textContaining('其他 Docker 服务'), findsNothing);
     final address = tester.widget<Text>(find.text('192.168.1.10:5001'));
     expect(address.maxLines, 1);
     expect(address.overflow, TextOverflow.ellipsis);
-    expect(
-        find.byWidgetPredicate((widget) =>
-            widget is ServiceIcon && widget.style.icon == Icons.cloud_rounded),
-        findsOneWidget);
 
-    await tester.tap(find.text('设置'));
-    await tester.pumpAndSettle();
+    await _tapTab(tester, '设置');
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark);
-    await tester.tap(find.text('桌面'));
-    await tester.pumpAndSettle();
-    await tester.drag(find.text('其他 Docker 服务 (5)'), const Offset(0, -210));
+    await tester.tap(find.text('应用绑定与端口'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('alist'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('应用内打开 Web 面板'));
+    await tester.tap(find.text('自动识别'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('应用内打开 Web 面板'));
+    await tester.tap(find.text('巡影 Scout').last);
     await tester.pumpAndSettle();
-    expect(find.text('模拟 Web 面板'), findsOneWidget);
+    final portField = find.byWidgetPredicate((widget) =>
+        widget is TextField && widget.decoration?.labelText == '覆盖端口');
+    await tester.enterText(portField, '5312');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('巡影 Scout · :5312'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _tapTab(tester, '桌面');
+    expect(find.text('alist · :5312'), findsOneWidget);
+    expect(find.text('qbittorrent'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+      'Notification filters, swipe actions, and module links work in Mock mode',
+      (tester) async {
+    _mobileViewport(tester);
+    _reduceMotion(tester);
+    await _loginDemo(tester);
+    final badge = find.byKey(const ValueKey('host-notice-badge'));
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+    await _tapTab(tester, '通知');
+    expect(find.text('今天'), findsOneWidget);
+    expect(find.text('昨天'), findsOneWidget);
+    expect(find.text('CPU 负载已恢复'), findsOneWidget);
+    expect(find.text('沙海信标已获取'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '系统'));
+    await tester.pumpAndSettle();
+    expect(find.text('沙海信标已获取'), findsNothing);
+    final cpu = find.text('CPU 负载已恢复');
+    await tester.drag(cpu, const Offset(-180, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('标为已读'), findsOneWidget);
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(cpu, findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '巡影'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('沙海信标已获取'));
+    await tester.pumpAndSettle();
+    expect(find.text('搜索与获取'), findsOneWidget);
+    await tester.tap(find.byTooltip('返回桌面'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全部已读'));
+    await tester.pumpAndSettle();
+    await _tapTab(tester, '桌面');
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await _loginDemo(tester, resetPreferences: false);
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+    await _tapTab(tester, '通知');
+    expect(cpu, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'System stats stop polling in the background and in inactive tabs',
+      (tester) async {
+    _reduceMotion(tester);
+    final client = _CountingOverview();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() => tester.binding
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+
+    Future<void> show({required bool visible}) => tester.pumpWidget(MaterialApp(
+            home: Scaffold(
+                body: HostSystemCard(
+          node: ServerNode.demo,
+          client: client,
+          visible: visible,
+          transport: 'Mock',
+          syncError: null,
+        ))));
+
+    await show(visible: true);
+    await tester.pump();
+    expect(client.requests, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(client.requests, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 9));
+    expect(client.requests, 2);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 3));
+    expect(client.requests, 3);
+    await show(visible: false);
+    await tester.pump(const Duration(seconds: 6));
+    expect(client.requests, 3);
+    client.available = false;
+    await show(visible: true);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('已连接'), findsOneWidget);
+    expect(find.byType(SystemHistoryChart), findsNothing);
+    await tester.pump(const Duration(seconds: 12));
+    expect(client.requests, 4);
+  });
+}
+
+class _CountingOverview extends NodeOverviewClient {
+  int requests = 0;
+  bool available = true;
+
+  @override
+  Future<SystemStats?> systemStats() async {
+    requests++;
+    return available
+        ? const SystemStats(
+            cpuPercent: 75,
+            cpuCores: 8,
+            loadAvg: 1.2,
+            memoryPercent: 88,
+            memoryUsedBytes: 88,
+            memoryTotalBytes: 100,
+            uptimeSeconds: 255)
+        : null;
+  }
+
+  @override
+  Future<List<HostNotice>?> notifications() async => null;
+
+  @override
+  Future<void> markRead(List<String> ids) async {}
+}
+
+void _mobileViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> _loginDemo(WidgetTester tester,
+    {bool resetPreferences = true}) async {
+  if (resetPreferences) SharedPreferences.setMockInitialValues({});
+  await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
+  await tester.pumpAndSettle();
+  final demo = find.text('进入 Mock 演示模式');
+  await _reveal(tester, demo);
+  await tester.tap(demo);
+  await tester.pumpAndSettle();
 }
 
 void _reduceMotion(WidgetTester tester) {

@@ -9,7 +9,8 @@ import '../../auth/domain/server_node.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'apps_desktop_tab.dart';
 import 'host_settings_tab.dart';
-import 'stacks_manage_tab.dart';
+import '../data/host_notice_providers.dart';
+import 'notifications_tab.dart';
 
 class DesktopShellPage extends ConsumerStatefulWidget {
   const DesktopShellPage({super.key});
@@ -53,6 +54,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
   Future<void> _refresh() async {
     try {
       await ref.read(authProvider.notifier).sync();
+      if (mounted) ref.invalidate(hostNoticeFeedProvider);
     } catch (error) {
       if (mounted) showFailure(context, error);
     }
@@ -62,6 +64,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
   Widget build(BuildContext context) {
     final node = ref.watch(authProvider);
     final busy = ref.watch(syncBusyProvider) || _switching;
+    final unread = ref.watch(hasUnreadHostNoticesProvider);
     if (node == null) return const SizedBox.shrink();
     return Scaffold(
       extendBody: true,
@@ -88,25 +91,36 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
       body: Column(children: [
         if (busy) const LinearProgressIndicator(),
         Expanded(
-            child: FadeIndexedStack(index: _tab, children: const [
-          AppsDesktopTab(),
-          StacksManageTab(),
-          HostSettingsTab(),
+            child: FadeIndexedStack(index: _tab, children: [
+          AppsDesktopTab(visible: _tab == 0),
+          NotificationsTab(key: ValueKey(node.id)),
+          const HostSettingsTab(),
         ])),
       ]),
       bottomNavigationBar: GlassNavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() => _tab = index),
-        destinations: const [
-          NavigationDestination(
+        onDestinationSelected: (index) {
+          setState(() => _tab = index);
+          if (index == 1) ref.invalidate(hostNoticeFeedProvider);
+        },
+        destinations: [
+          const NavigationDestination(
               icon: Icon(Icons.grid_view_outlined),
               selectedIcon: Icon(Icons.grid_view_rounded),
               label: '桌面'),
           NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
-              label: '容器'),
-          NavigationDestination(
+              icon: Badge(
+                key: const ValueKey('host-notice-badge'),
+                isLabelVisible: unread,
+                child: const Icon(Icons.notifications_none_rounded),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: unread,
+                child: const Icon(Icons.notifications_rounded),
+              ),
+              tooltip: unread ? '通知，有未读消息' : '通知',
+              label: '通知'),
+          const NavigationDestination(
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings),
               label: '设置'),

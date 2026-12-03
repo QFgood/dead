@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/module/bound_docker_app.dart';
 import '../../core/module/docker_app_module.dart';
 import '../../core/network/dio_factory.dart';
 import '../../core/network/network_exceptions.dart';
 import 'presentation/scout_shell_page.dart';
+import 'presentation/scout_providers.dart';
 
 class MediaryScoutModule extends DockerAppModule {
   const MediaryScoutModule();
@@ -45,6 +47,27 @@ class MediaryScoutModule extends DockerAppModule {
     } finally {
       dio.close(force: true);
     }
+  }
+
+  @override
+  Future<List<ModuleNotice>> loadNotifications(
+      Ref ref, BoundDockerApp app) async {
+    final instance = (url: app.baseUrl, stack: app.stackName);
+    final events = ref.watch(scoutNotificationsProvider(instance).future);
+    final readTime = ref.watch(scoutReadProvider(instance).future);
+    final notes = await events;
+    final read = await readTime;
+    return [
+      for (final note in notes)
+        if (note.createdAt case final date?)
+          (
+            id: note.id,
+            title: note.title,
+            summary: note.body,
+            createdAt: date,
+            read: read != null && !date.isAfter(read)
+          ),
+    ];
   }
 
   @override

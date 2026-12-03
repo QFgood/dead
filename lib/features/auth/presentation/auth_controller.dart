@@ -22,7 +22,8 @@ final recentNodesProvider = FutureProvider<List<ServerNode>>((ref) async {
 });
 
 final stacksProvider = StateProvider<List<BoundDockerApp>>((ref) => const []);
-final actionSupportProvider = StateProvider<bool>((ref) => false);
+final nodeSessionTokenProvider =
+    StateProvider<({String nodeId, String token})?>((ref) => null);
 final transportProvider = StateProvider<String>((ref) => '');
 final syncBusyProvider = StateProvider<bool>((ref) => false);
 final syncErrorProvider = StateProvider<String?>((ref) => null);
@@ -93,7 +94,8 @@ class AuthController extends Notifier<ServerNode?> {
       _raw = apps;
       ref.read(stacksProvider.notifier).state = bound;
       ref.read(transportProvider.notifier).state = client.transport;
-      ref.read(actionSupportProvider.notifier).state = client.supportsActions;
+      ref.read(nodeSessionTokenProvider.notifier).state =
+          node.isMock ? null : (nodeId: node.id, token: token);
       ref.read(syncErrorProvider.notifier).state = null;
       state = node;
     } finally {
@@ -182,9 +184,6 @@ class AuthController extends Notifier<ServerNode?> {
       rethrow;
     } finally {
       ref.read(syncBusyProvider.notifier).state = false;
-      if (identical(_client, client)) {
-        ref.read(actionSupportProvider.notifier).state = client.supportsActions;
-      }
     }
   }
 
@@ -195,6 +194,7 @@ class AuthController extends Notifier<ServerNode?> {
     _raw = const [];
     ref.read(stacksProvider.notifier).state = const [];
     state = null;
+    ref.read(nodeSessionTokenProvider.notifier).state = null;
     if (node != null && !node.isMock) {
       await ref.read(secureStoreProvider).delete(_key(node));
     }
