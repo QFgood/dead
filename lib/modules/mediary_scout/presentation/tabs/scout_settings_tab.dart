@@ -3,13 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
-import '../../../../core/module/bound_docker_app.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../features/auth/presentation/auth_controller.dart';
-import '../../../../features/generic_docker/presentation/generic_docker_page.dart';
 import '../../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import '../../data/models/scout_config.dart';
 import '../../data/scout_api_client.dart';
@@ -19,12 +17,8 @@ import '../widgets/scout_feedback.dart';
 
 class ScoutSettingsTab extends ConsumerStatefulWidget {
   const ScoutSettingsTab(
-      {super.key,
-      required this.instance,
-      required this.app,
-      required this.visible});
+      {super.key, required this.instance, required this.visible});
   final ScoutInstance instance;
-  final BoundDockerApp app;
   final bool visible;
 
   @override
@@ -197,11 +191,10 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
       TactileCard(
           child: Column(children: [
         ListTile(
-            leading: const Icon(Icons.dns_outlined),
-            title: const Text('实例地址'),
-            subtitle: Text(_instance.url),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => editDockerBinding(context, ref, widget.app)),
+          leading: const Icon(Icons.dns_outlined),
+          title: const Text('实例地址'),
+          subtitle: Text(_instance.url),
+        ),
         ListTile(
             leading: const Icon(Icons.key_outlined),
             title: const Text('Agent API Token'),

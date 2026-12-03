@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/desktop/presentation/desktop_shell_page.dart';
-import '../../features/generic_docker/presentation/generic_docker_page.dart';
 import '../module/app_module_registry.dart';
 import '../module/bound_docker_app.dart';
 
@@ -94,6 +93,9 @@ class _ModuleRoute extends ConsumerWidget {
     }
     final module =
         ref.watch(appModuleRegistryProvider).byId(app.matchedModuleId);
-    return module?.buildEntryPage(context, app) ?? GenericDockerPage(app: app);
+    return module?.buildEntryPage(context, app) ??
+        Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('此 Stack 未绑定原生应用')));
   }
 }

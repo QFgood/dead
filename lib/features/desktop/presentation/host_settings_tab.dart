@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../../../core/widgets/shell_motion.dart';
 import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import 'stack_bindings_page.dart';
 
 class HostSettingsTab extends ConsumerWidget {
   const HostSettingsTab({super.key});
@@ -21,8 +23,15 @@ class HostSettingsTab extends ConsumerWidget {
           child: Padding(
               padding: const EdgeInsets.all(14),
               child: SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 segments: const [
-                  ButtonSegment(value: ThemeMode.system, label: Text('跟随系统')),
+                  ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('跟随系统',
+                          maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
                   ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
                 ],
@@ -30,6 +39,18 @@ class HostSettingsTab extends ConsumerWidget {
                 onSelectionChanged: (values) =>
                     ref.read(themeModeProvider.notifier).select(values.single),
               ))),
+      const SectionTitle('原生应用'),
+      TactileCard(
+        onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
+          builder: (_) => const StackBindingsPage(),
+        )),
+        child: const ListTile(
+          leading: Icon(Icons.tune_rounded),
+          title: Text('应用绑定与端口'),
+          subtitle: Text('选择要显示在桌面的原生面板'),
+          trailing: Icon(Icons.chevron_right_rounded),
+        ),
+      ),
       const SectionTitle('节点'),
       TactileCard(
           child: Column(children: [
