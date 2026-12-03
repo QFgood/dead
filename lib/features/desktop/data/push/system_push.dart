@@ -122,10 +122,13 @@ Future<bool> startNtfyBackground(PushConnection config,
       foregroundTaskOptions: ForegroundTaskOptions(
           eventAction: ForegroundTaskEventAction.nothing(),
           allowWifiLock: true));
+  final secure = const SecureStore();
+  await secure.write(activePushTokenKey(config.nodeId), config.token);
   await FlutterForegroundTask.saveData(
       key: _activePushKey,
       value: jsonEncode({
         'url': config.url.toString(),
+        'websocket': config.websocket?.toString(),
         'nodeId': config.nodeId,
         'topics': config.topics,
       }));
@@ -160,9 +163,12 @@ class _NtfyTask extends TaskHandler {
     final topics = parseNtfyTopics(jsonString(config['topics']));
     final node = jsonString(config['nodeId']);
     if (base == null || topics == null || node.isEmpty) return;
-    final token = await const SecureStore().read(pushTokenKey(node));
+    final secure = const SecureStore();
+    final token = await secure.read(activePushTokenKey(node)) ??
+        await secure.read(pushTokenKey(node));
     _connection = NtfyRealtimeService(
         base: base,
+        websocket: parsePushWebsocket(jsonString(config['websocket'])),
         topics: topics,
         token: token,
         onMessage: (message) async {

@@ -76,6 +76,35 @@ class RestNodeOverviewClient extends NodeOverviewClient {
     if (!_unsupported(response)) _check(response);
   }
 
+  Future<Json?> registerPushChannel() async {
+    final response = await _dio.post<dynamic>(
+        '/api/notifications/channel/register',
+        options: _auth.copyWith(receiveTimeout: const Duration(seconds: 90)));
+    if (_unsupported(response)) return null;
+    return _pushResponse(response);
+  }
+
+  Future<String> testPushChannel() async {
+    final response = await _dio.post<dynamic>('/api/notifications/channel/test',
+        options: _auth.copyWith(receiveTimeout: const Duration(seconds: 90)));
+    final result = _pushResponse(response);
+    final id = jsonString(result['messageId']);
+    if (result['historyStored'] != true || id.isEmpty) {
+      throw const NetworkException('Dockge 尚未收到推送回调。');
+    }
+    return id;
+  }
+
+  Json _pushResponse(Response<dynamic> response) {
+    final data = jsonMap(response.data);
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300 || data['ok'] != true) {
+      throw NetworkException(jsonString(data['msg'], '无法连接 Dockge 推送通道。'),
+          status: status);
+    }
+    return data;
+  }
+
   bool _unsupported(Response<dynamic> response) =>
       const [404, 405, 501].contains(response.statusCode) ||
       (response.data is String &&

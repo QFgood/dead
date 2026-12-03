@@ -6,7 +6,9 @@ import 'package:dockdesk/features/auth/data/dockge_client.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/desktop/data/host_notice_providers.dart';
 import 'package:dockdesk/features/desktop/data/push/ntfy_realtime_service.dart';
+import 'package:dockdesk/features/desktop/data/push/push_settings.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
+import 'package:dockdesk/modules/mediary_scout/data/models/scout_config.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_poster.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +48,37 @@ void main() {
         'wss://host/prefix/ntfy,system/ws');
   });
 
+  test('uses registered websocket and retains separate publisher credentials',
+      () {
+    final payload = <String, dynamic>{
+      'enabled': true,
+      'ntfyUrl': 'http://nas.local',
+      'wsUrl': 'ws://nas.local/push/dockdesk,system/ws',
+      'topics': ['dockdesk', 'system'],
+      'token': 'subscriber',
+      'publishUrl': 'http://ntfy.internal:8080',
+      'publishToken': 'publisher',
+      'forwardConfigured': true,
+    };
+    final channel = parseRegisteredPushChannel(payload)!;
+    expect(channel.websocket.path, '/push/dockdesk,system/ws');
+    expect(channel.token, 'subscriber');
+    expect(channel.publishToken, 'publisher');
+    expect(channel.publishUrl?.host, 'ntfy.internal');
+    expect(channel.forwardConfigured, isTrue);
+    expect(
+        () => parseRegisteredPushChannel(
+            {...payload, 'wsUrl': 'ws://other.local/dockdesk,system/ws'}),
+        throwsFormatException);
+    final scout = ScoutConfig.fromJson({
+      'push': {
+        'ntfy': {'url': 'http://ntfy.internal:8080', 'token': '***'}
+      }
+    });
+    expect(scout.ntfyUrl, 'http://ntfy.internal:8080');
+    expect(scout.push, isEmpty);
+  });
+
   test('WebSocket authorizes, ignores control frames and reconnects', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
@@ -75,6 +108,7 @@ void main() {
     final completed = Completer<void>();
     final service = NtfyRealtimeService(
       base: Uri.parse('http://127.0.0.1:${server.port}'),
+      websocket: Uri.parse('ws://127.0.0.1:${server.port}/prefix/system/ws'),
       topics: const ['system'],
       token: 'fixture-token',
       onMessage: (message) async {
@@ -87,7 +121,7 @@ void main() {
     await completed.future.timeout(const Duration(seconds: 8));
     expect(received.map((event) => event.id), ['m1', 'm2']);
     expect(received.first.title, 'system');
-    expect(connections.first.uri.path, '/system/ws');
+    expect(connections.first.uri.path, '/prefix/system/ws');
     expect(connections.first.headers.value('authorization'),
         'Bearer fixture-token');
     expect(connections.last.uri.queryParameters['since'], 'm1');

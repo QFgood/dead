@@ -135,9 +135,11 @@ class NtfyRealtimeService {
     required this.topics,
     required this.token,
     required this.onMessage,
+    this.websocket,
   });
 
   final Uri base;
+  final Uri? websocket;
   final List<String> topics;
   final String? token;
   final Future<void> Function(NtfyMessage) onMessage;
@@ -159,7 +161,9 @@ class NtfyRealtimeService {
   void _open() {
     if (!_active) return;
     final socket = IOWebSocketChannel.connect(
-        ntfyWebSocketUrl(base, topics, since: _since),
+        websocket?.replace(
+                queryParameters: _since == null ? null : {'since': _since}) ??
+            ntfyWebSocketUrl(base, topics, since: _since),
         headers: {
           if (token?.isNotEmpty ?? false) 'Authorization': 'Bearer $token'
         },

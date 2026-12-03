@@ -154,6 +154,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     if (!mounted) return;
     _socket = NtfyRealtimeService(
         base: config.url,
+        websocket: config.websocket,
         topics: config.topics.split(','),
         token: config.token,
         onMessage: (message) async {
