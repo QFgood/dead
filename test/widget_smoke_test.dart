@@ -76,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
         ThemeMode.dark);
-    await tester.tap(find.text('应用绑定与端口'));
+    await tester.tap(find.text('应用端口管理'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('alist'));
     await tester.pumpAndSettle();
@@ -85,16 +85,41 @@ void main() {
     await tester.tap(find.text('巡影 Scout').last);
     await tester.pumpAndSettle();
     final portField = find.byWidgetPredicate((widget) =>
-        widget is TextField && widget.decoration?.labelText == '覆盖端口');
+        widget is TextField && widget.decoration?.labelText == '端口号或完整 URL');
     await tester.enterText(portField, '5312');
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text('保存并测试连接'));
     await tester.pumpAndSettle();
-    expect(find.text('巡影 Scout · :5312'), findsOneWidget);
+    expect(
+        find.text('巡影 Scout · 手动覆盖\nhttp://192.168.1.10:5312'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _tapTab(tester, '桌面');
     expect(find.text('alist · :5312'), findsOneWidget);
     expect(find.text('qbittorrent'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Scout settings update and restore the live connection',
+      (tester) async {
+    _mobileViewport(tester);
+    _reduceMotion(tester);
+    await _loginDemo(tester);
+    await tester.tap(find.text('巡影 Scout'));
+    await tester.pumpAndSettle();
+    await _tapTab(tester, '设置');
+    expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
+    await tester.tap(find.text('实例地址'));
+    await tester.pumpAndSettle();
+    final input = find.widgetWithText(TextField, '端口号或完整 URL');
+    await tester.enterText(input, '19090');
+    await tester.tap(find.text('保存并测试连接'));
+    await tester.pumpAndSettle();
+    expect(find.text('http://192.168.1.10:19090\n手动覆盖'), findsOneWidget);
+    await tester.tap(find.text('实例地址'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('恢复为 Dockge 自动同步'));
+    await tester.pumpAndSettle();
+    expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

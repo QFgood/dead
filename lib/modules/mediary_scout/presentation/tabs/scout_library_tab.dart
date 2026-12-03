@@ -94,6 +94,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
         loading: () => const ScoutFeedback(),
         error: (error, _) => ScoutFeedback(
             error: error,
+            url: widget.instance.url,
             settings: widget.settings,
             retry: () => ref.invalidate(scoutLibraryProvider(instance))),
         data: (items) {

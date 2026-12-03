@@ -49,6 +49,7 @@ class AuthController extends Notifier<ServerNode?> {
   DockgeClient? _client;
   List<BoundDockerApp> _raw = const [];
   bool _connecting = false;
+  int _bindingRevision = 0;
 
   @override
   ServerNode? build() {
@@ -106,48 +107,76 @@ class AuthController extends Notifier<ServerNode?> {
 
   Future<List<BoundDockerApp>> _bind(
       ServerNode node, List<BoundDockerApp> apps) async {
-    final prefs = ref.read(prefsStoreProvider);
-    final registry = ref.read(appModuleRegistryProvider);
-    final bound = await Future.wait(apps.map((app) async {
-      final override =
-          jsonMap(await prefs.readJson(_bindingKey(node, app.stackName)));
-      final port = jsonInt(override['port']);
-      final url = webUri(jsonString(override['url']));
-      final candidate = app.copyWith(
-        port: port ?? app.port,
-        customUrl: url?.toString() ?? (port == null ? app.customUrl : null),
-        matchedModuleId: jsonString(override['module']),
-      );
-      var module =
-          override['module'] == 'generic' ? null : registry.match(candidate);
-      if (module == null &&
-          override['module'] != 'generic' &&
-          !node.isMock &&
-          candidate.status == DockerStackStatus.running &&
-          (candidate.port != null || candidate.customUrl != null)) {
-        for (final possible in registry.modules) {
-          if (await possible.probe(candidate)) {
-            module = possible;
-            break;
-          }
-        }
-      }
-      return candidate.copyWith(
-          matchedModuleId: module?.id,
-          displayName: module?.displayName ?? app.displayName);
-    }));
+    final bound = await Future.wait(apps.map((app) => _bindApp(node, app)));
     return List.unmodifiable(bound);
   }
 
-  Future<void> saveBinding(BoundDockerApp app,
+  Future<BoundDockerApp> _bindApp(ServerNode node, BoundDockerApp app,
+      {Json? override, String? previouslyDetected}) async {
+    final registry = ref.read(appModuleRegistryProvider);
+    final saved = override ??
+        jsonMap(await ref
+            .read(prefsStoreProvider)
+            .readJson(_bindingKey(node, app.stackName)));
+    final assigned = jsonString(saved['module']);
+    final rawPort = jsonInt(saved['port']);
+    final port =
+        rawPort != null && rawPort > 0 && rawPort <= 65535 ? rawPort : null;
+    final url = webUri(jsonString(saved['url']));
+    var module = assigned == 'generic'
+        ? null
+        : registry.match(app.copyWith(matchedModuleId: assigned)) ??
+            registry.byId(previouslyDetected);
+    var candidate = app.resolveEndpoint(
+      preferredContainerPorts: module?.preferredContainerPorts ?? const [],
+      preferredServices: module?.preferredServices ?? const [],
+      manualPort: port,
+      manualUrl: url,
+    );
+    if (module == null &&
+        assigned != 'generic' &&
+        !node.isMock &&
+        app.status == DockerStackStatus.running) {
+      for (final possible in registry.modules) {
+        final endpoint = app.resolveEndpoint(
+          preferredContainerPorts: possible.preferredContainerPorts,
+          preferredServices: possible.preferredServices,
+          manualPort: port,
+          manualUrl: url,
+        );
+        if (endpoint.baseUrl != null && await possible.probe(endpoint)) {
+          module = possible;
+          candidate = endpoint;
+          break;
+        }
+      }
+    }
+    return candidate.copyWith(
+        matchedModuleId: module?.id,
+        displayName: module?.displayName ?? app.displayName);
+  }
+
+  Future<BoundDockerApp?> saveBinding(BoundDockerApp app,
       {int? port, String? url, required String module}) async {
     final node = state;
-    if (node == null) return;
-    await ref.read(prefsStoreProvider).writeJson(
-        _bindingKey(node, app.stackName),
-        {'port': port, 'url': url, 'module': module});
-    final apps = await _bind(node, _raw);
-    if (state?.id == node.id) ref.read(stacksProvider.notifier).state = apps;
+    if (node == null) return null;
+    final saved = {'port': port, 'url': url, 'module': module};
+    await ref
+        .read(prefsStoreProvider)
+        .writeJson(_bindingKey(node, app.stackName), saved);
+    if (state?.id != node.id) return null;
+    _bindingRevision++;
+    final raw =
+        _raw.where((item) => item.stackName == app.stackName).firstOrNull;
+    if (raw == null) return null;
+    final updated = await _bindApp(node, raw,
+        override: saved,
+        previouslyDetected: module == 'auto' ? app.matchedModuleId : null);
+    if (state?.id != node.id) return null;
+    final stacks = ref.read(stacksProvider.notifier);
+    stacks.state = List.unmodifiable(stacks.state
+        .map((item) => item.stackName == updated.stackName ? updated : item));
+    return updated;
   }
 
   Future<Json> bindingFor(BoundDockerApp app) async {
@@ -170,8 +199,15 @@ class AuthController extends Notifier<ServerNode?> {
     ref.read(syncBusyProvider.notifier).state = true;
     try {
       if (action != null && stack != null) await client.control(stack, action);
-      _raw = await client.sync();
-      final apps = await _bind(node, _raw);
+      final raw = await client.sync();
+      if (!identical(_client, client)) return;
+      _raw = raw;
+      var revision = _bindingRevision;
+      var apps = await _bind(node, raw);
+      while (identical(_client, client) && revision != _bindingRevision) {
+        revision = _bindingRevision;
+        apps = await _bind(node, raw);
+      }
       if (identical(_client, client)) {
         ref.read(stacksProvider.notifier).state = apps;
         ref.read(syncErrorProvider.notifier).state = null;

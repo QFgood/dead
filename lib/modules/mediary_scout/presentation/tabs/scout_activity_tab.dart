@@ -152,7 +152,11 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
             tooltip: '刷新活动', onPressed: _load, icon: const Icon(Icons.refresh)),
       ]),
       if (_error != null)
-        ScoutFeedback(error: _error, retry: _load, settings: widget.settings),
+        ScoutFeedback(
+            error: _error,
+            url: widget.instance.url,
+            retry: _load,
+            settings: widget.settings),
       if (feed == null && _error == null) const ScoutFeedback(),
       if (feed != null) ...[
         const SectionTitle('获取中'),

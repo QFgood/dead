@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/module/bound_docker_app.dart';
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
 import '../../../../core/network/network_exceptions.dart';
@@ -17,9 +18,15 @@ import '../widgets/scout_feedback.dart';
 
 class ScoutSettingsTab extends ConsumerStatefulWidget {
   const ScoutSettingsTab(
-      {super.key, required this.instance, required this.visible});
+      {super.key,
+      required this.app,
+      required this.instance,
+      required this.visible,
+      required this.editConnection});
+  final BoundDockerApp app;
   final ScoutInstance instance;
   final bool visible;
+  final VoidCallback editConnection;
 
   @override
   ConsumerState<ScoutSettingsTab> createState() => _ScoutSettingsTabState();
@@ -187,13 +194,16 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     });
     return ListView(padding: shellListPadding(context), children: [
       Text('巡影设置', style: Theme.of(context).textTheme.headlineSmall),
-      const SectionTitle('连接与鉴权'),
+      const SectionTitle('连接配置'),
       TactileCard(
           child: Column(children: [
         ListTile(
           leading: const Icon(Icons.dns_outlined),
           title: const Text('实例地址'),
-          subtitle: Text(_instance.url),
+          subtitle: Text('${_instance.url}\n${widget.app.endpointSource}'),
+          isThreeLine: true,
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: widget.editConnection,
         ),
         ListTile(
             leading: const Icon(Icons.key_outlined),
@@ -220,7 +230,11 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
       if (_pingError != null)
         Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: ScoutFeedback(error: _pingError, retry: _diagnostics)),
+            child: ScoutFeedback(
+                error: _pingError,
+                url: _instance.url,
+                retry: _diagnostics,
+                settings: widget.editConnection)),
       const SectionTitle('网盘绑定'),
       TactileCard(
           child: Column(children: [
@@ -243,6 +257,8 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         loading: () => const ScoutFeedback(),
         error: (error, _) => ScoutFeedback(
             error: error,
+            url: _instance.url,
+            settings: widget.editConnection,
             retry: () => ref.invalidate(scoutConfigProvider(_instance))),
         data: (data) => TactileCard(
             child: Column(children: [

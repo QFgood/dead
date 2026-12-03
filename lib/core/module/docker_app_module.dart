@@ -20,6 +20,9 @@ abstract class DockerAppModule {
   IconData get icon;
   Color get brandColor;
 
+  List<int> get preferredContainerPorts => const [];
+  List<String> get preferredServices => const [];
+
   bool matches(BoundDockerApp app);
   Future<bool> probe(BoundDockerApp app) async => false;
   Future<List<ModuleNotice>> loadNotifications(

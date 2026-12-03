@@ -26,7 +26,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
         .where((app) => app.stackName.toLowerCase().contains(_query))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('应用绑定与端口')),
+      appBar: AppBar(title: const Text('应用端口管理')),
       body: CustomScrollView(slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -62,10 +62,9 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
                           size: 38),
                       title: Text(app.stackName,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                          '$description · ${app.port == null ? '端口未设置' : ':${app.port}'}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      subtitle: Text('$description · ${app.endpointSource}\n'
+                          '${app.baseUrl ?? '未检测到端口，请手动设置'}'),
+                      isThreeLine: true,
                       trailing: const Icon(Icons.edit_outlined, size: 18),
                     ),
                   ),

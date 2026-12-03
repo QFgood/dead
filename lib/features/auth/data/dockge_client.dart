@@ -42,43 +42,26 @@ String readDockgeToken(Json json) {
 BoundDockerApp decodeStack(ServerNode node, Json stack,
     {Json details = const {}}) {
   final name = jsonString(stack['name']);
-  final ports = <int>{};
-  final urls = <String>{};
-  void addUrl(Object? raw, {bool configured = true}) {
-    final url = webUri(jsonString(raw));
-    if (url == null) return;
-    if (configured) urls.add(url.toString());
-    if (url.hasPort) ports.add(url.port);
-  }
-
-  for (final url in jsonList(stack['urls'])) {
-    addUrl(url);
-  }
-  for (final link in jsonList(details['links'])) {
-    addUrl(jsonMap(link)['url']);
-  }
-  final customUrl = urls.firstOrNull;
-  for (final raw in jsonList(stack['ports'])) {
-    final mapping = jsonMap(raw);
-    if (mapping['protocol'] == 'udp') continue;
-    final port = jsonInt(mapping['hostPort']);
-    if (port != null && port > 0 && port <= 65535) ports.add(port);
-    addUrl(mapping['url']);
-  }
+  final urls = {
+    for (final raw in jsonList(stack['urls']))
+      if (webUri(jsonString(raw)) case final uri?) uri.toString(),
+    for (final link in jsonList(details['links']))
+      if (webUri(jsonString(jsonMap(link)['url'])) case final uri?)
+        uri.toString(),
+  };
   final status = DockerStackStatus.parse(stack['status']);
   return BoundDockerApp(
     stackName: name,
     displayName: name,
     host: node.host,
-    port: ports.firstOrNull,
-    scheme: node.scheme,
     status: status,
-    customUrl: customUrl,
     urls: urls,
-    ports: ports,
+    ports: jsonList(stack['ports'])
+        .map(DockerPortMapping.parse)
+        .whereType<DockerPortMapping>(),
     runningContainers: jsonInt(details['runningContainers']) ??
         jsonInt(stack['runningContainers']) ??
         0,
     compose: jsonString(stack['composeYAML'], jsonString(stack['compose'])),
-  );
+  ).resolveEndpoint();
 }

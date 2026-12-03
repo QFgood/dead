@@ -11,8 +11,12 @@ import 'package:dockdesk/features/auth/data/dockge_client.dart';
 import 'package:dockdesk/features/auth/data/dockge_repository.dart';
 import 'package:dockdesk/features/auth/data/dockge_rest_client.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
+import 'package:dockdesk/features/auth/presentation/auth_controller.dart';
 import 'package:dockdesk/modules/mediary_scout/mediary_scout_module.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('Docker bindings round-trip with IPv6 and own their lists', () {
@@ -41,7 +45,7 @@ void main() {
     expect(stacks, hasLength(6));
     final registry = AppModuleRegistry(const [MediaryScoutModule()]);
     expect(
-        stacks.where((app) => registry.match(app) != null).single.port, 3000);
+        stacks.where((app) => registry.match(app) != null).single.port, 18080);
     final grafana = stacks.singleWhere((app) => app.stackName == 'grafana');
     expect(grafana.status, DockerStackStatus.exited);
     await client.control('grafana', StackAction.start);
@@ -104,9 +108,109 @@ void main() {
     expect(token, 'fixture-jwt');
     expect(requests[1].data['token'], '123456');
     expect(requests.last.headers['Authorization'], 'Bearer fixture-jwt');
-    expect(apps.single.baseUrl, 'https://movies.example.test/scout');
-    expect(apps.single.ports, [3101, 3102]);
+    expect(apps.single.baseUrl, 'http://nas.local:3101');
+    expect(apps.single.ports.map((port) => port.hostPort), [3101, 3102, 53]);
     expect(apps.single.runningContainers, 2);
+  });
+
+  test('Dockge REST port contract drives Scout and persisted overrides',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    const node = ServerNode(host: '192.168.1.10', username: 'operator');
+    const mapping = {
+      'service': 'web',
+      'hostPort': 18080,
+      'containerPort': 3000,
+      'protocol': 'tcp',
+      'url': 'http://localhost:18080',
+    };
+    final dio = DioFactory.create(node.baseUrl);
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      final data = options.path == '/api/auth/login'
+          ? {'ok': true, 'token': 'fixture-jwt', 'tokenRequired': false}
+          : {
+              'ok': true,
+              'primaryHostname': '192.168.1.10',
+              'stacks': [
+                {
+                  'name': 'custom-project',
+                  'status': 3,
+                  'runningContainers': 1,
+                  'isManagedByDockge': false,
+                  'urls': ['http://0.0.0.0:3333'],
+                  'ports': [
+                    {
+                      'service': 'db',
+                      'hostPort': 5433,
+                      'containerPort': 5432,
+                      'protocol': 'tcp',
+                      'url': 'http://127.0.0.1:5433',
+                    },
+                    mapping,
+                  ],
+                  'services': {'web': []},
+                }
+              ],
+            };
+      handler.resolve(
+          Response(requestOptions: options, statusCode: 200, data: data));
+    }));
+    final store = await SharedPreferences.getInstance();
+    await store.setString(
+        'app:${node.id}:custom-project', '{"module":"mediary_scout"}');
+    final container = ProviderContainer(overrides: [
+      dockgeRepositoryProvider.overrideWithValue(
+          DockgeRepository(rest: (node) => DockgeRestClient(node, dio: dio))),
+    ]);
+    addTearDown(container.dispose);
+    final auth = container.read(authProvider.notifier);
+    await auth.connect(node, password: 'fixture');
+    BoundDockerApp bound() => container.read(stacksProvider).single;
+    expect(bound().port, 18080);
+    expect(bound().baseUrl, 'http://192.168.1.10:18080');
+    expect(bound().ports.last.toJson(), mapping);
+    expect(
+        BoundDockerApp.fromJson(bound().toJson()).ports.last.toJson(), mapping);
+    expect(bound().hasManualEndpoint, isFalse);
+
+    await auth.saveBinding(bound(), module: 'mediary_scout', port: 19100);
+    expect(bound().baseUrl, 'http://192.168.1.10:19100');
+    expect(bound().hasManualEndpoint, isTrue);
+    await auth.sync();
+    expect(bound().baseUrl, 'http://192.168.1.10:19100');
+
+    await auth.saveBinding(bound(),
+        module: 'mediary_scout', url: 'https://0.0.0.0:19443/scout/');
+    expect(bound().baseUrl, 'https://192.168.1.10:19443/scout');
+    await auth.saveBinding(bound(), module: 'mediary_scout');
+    expect(bound().baseUrl, 'http://192.168.1.10:18080');
+    expect(bound().hasManualEndpoint, isFalse);
+  });
+
+  test('Match a service when its container port changed, or keep it unset', () {
+    const node = ServerNode(host: 'nas.local');
+    const module = MediaryScoutModule();
+    final app = decodeStack(node, {
+      'name': 'scout',
+      'ports': [
+        {'hostPort': 8080, 'containerPort': 80, 'service': 'proxy'},
+        {'hostPort': 8181, 'containerPort': 3001, 'service': 'web'},
+      ],
+    }).resolveEndpoint(
+      preferredContainerPorts: module.preferredContainerPorts,
+      preferredServices: module.preferredServices,
+    );
+    expect(app.baseUrl, 'http://nas.local:8181');
+    final fromLink = decodeStack(node, {
+      'name': 'scout',
+      'urls': ['http://127.0.0.1:18086'],
+    });
+    expect(fromLink.port, 18086);
+    expect(fromLink.baseUrl, 'http://nas.local:18086');
+    final unbound = decodeStack(node, {'name': 'scout'});
+    expect(unbound.port, isNull);
+    expect(unbound.baseUrl, isNull);
   });
 
   test(

@@ -7,7 +7,7 @@ class DockgeMockClient implements DockgeClient {
   DockgeMockClient()
       : _apps = [
           for (final (name, port, count) in const [
-            ('mediary-scout', 3000, 2),
+            ('mediary-scout', 18080, 2),
             ('alist', 5244, 1),
             ('qbittorrent', 8080, 1),
             ('nginx-proxy', 81, 2),
@@ -19,7 +19,12 @@ class DockgeMockClient implements DockgeClient {
                 displayName: name,
                 host: ServerNode.demo.host,
                 port: port,
-                ports: [port],
+                ports: [
+                  DockerPortMapping(
+                      service: 'web',
+                      hostPort: port,
+                      containerPort: name == 'mediary-scout' ? 3000 : port),
+                ],
                 urls: ['http://${ServerNode.demo.host}:$port'],
                 status: count > 0
                     ? DockerStackStatus.running

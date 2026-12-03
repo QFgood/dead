@@ -23,6 +23,11 @@ class MediaryScoutModule extends DockerAppModule {
   Color get brandColor => const Color(0xFF7357DE);
 
   @override
+  List<int> get preferredContainerPorts => const [3000];
+  @override
+  List<String> get preferredServices => const ['web'];
+
+  @override
   bool matches(BoundDockerApp app) {
     final signature =
         [app.stackName, app.compose, ...app.urls].join(' ').toLowerCase();
@@ -31,7 +36,9 @@ class MediaryScoutModule extends DockerAppModule {
 
   @override
   Future<bool> probe(BoundDockerApp app) async {
-    final dio = DioFactory.create(app.baseUrl);
+    final url = app.baseUrl;
+    if (url == null) return false;
+    final dio = DioFactory.create(url);
     const deadline = Duration(seconds: 2);
     try {
       final health = await dio.get<dynamic>('/api/health').timeout(deadline);
@@ -52,7 +59,9 @@ class MediaryScoutModule extends DockerAppModule {
   @override
   Future<List<ModuleNotice>> loadNotifications(
       Ref ref, BoundDockerApp app) async {
-    final instance = (url: app.baseUrl, stack: app.stackName);
+    final url = app.baseUrl;
+    if (url == null) return const [];
+    final instance = (url: url, stack: app.stackName);
     final events = ref.watch(scoutNotificationsProvider(instance).future);
     final readTime = ref.watch(scoutReadProvider(instance).future);
     final notes = await events;
@@ -72,5 +81,5 @@ class MediaryScoutModule extends DockerAppModule {
 
   @override
   Widget buildEntryPage(BuildContext context, BoundDockerApp app) =>
-      ScoutShellPage(key: ValueKey(app.baseUrl), app: app);
+      ScoutShellPage(key: ValueKey(app.stackName), app: app);
 }
