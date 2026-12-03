@@ -305,7 +305,8 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                         children: [
                           SizedBox(
                               width: 74,
-                              child: MediaPoster(item.poster, prefix: prefix)),
+                              child: MediaPoster(item.poster,
+                                  instance: widget.instance, prefix: prefix)),
                           const SizedBox(width: 12),
                           Expanded(
                               child: Column(

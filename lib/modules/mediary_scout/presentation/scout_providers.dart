@@ -83,6 +83,9 @@ final scoutReadProvider = FutureProvider.autoDispose
   return DateTime.tryParse(timestamp ?? '');
 });
 
+final scoutPosterAuthRevisionProvider =
+    StateProvider.autoDispose.family<int, ScoutInstance>((ref, instance) => 0);
+
 final scoutPosterPrefixProvider = FutureProvider.autoDispose
     .family<String, ScoutInstance>((ref, instance) async {
   final node = ref.watch(authProvider)?.id ?? '';

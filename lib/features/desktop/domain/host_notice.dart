@@ -11,11 +11,13 @@ class HostNotice {
     required this.summary,
     required this.createdAt,
     this.stackName,
+    this.sourceId,
     this.read = false,
     this.remoteId,
   });
 
   final String id, source, title, summary;
+  final String? sourceId;
   final DateTime createdAt;
   final String? stackName, remoteId;
   final bool read;
@@ -36,6 +38,7 @@ class HostNotice {
     return HostNotice(
       id: 'server:$id',
       remoteId: id,
+      sourceId: jsonString(json['sourceId'], jsonString(json['source'])),
       source: source,
       title: jsonString(json['title'], '通知'),
       summary: jsonString(json['summary'], jsonString(json['body'])),

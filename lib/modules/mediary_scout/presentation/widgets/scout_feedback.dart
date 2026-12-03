@@ -90,6 +90,7 @@ Future<void> configureScoutToken(
     final client = await ref.read(scoutClientProvider(instance).future);
     await client.saveToken(token);
     if (context.mounted) {
+      ref.read(scoutPosterAuthRevisionProvider(instance).notifier).state++;
       ref.invalidate(scoutConfigProvider(instance));
       refreshScout(ref, instance);
     }

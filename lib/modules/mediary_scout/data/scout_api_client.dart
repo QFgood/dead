@@ -112,6 +112,18 @@ class ScoutApiClient implements ScoutClient {
       (await _cookies.loadForRequest(Uri.parse(baseUrl)))
           .any((cookie) => cookie.name == 'mt_session');
 
+  Future<Map<String, String>> posterHeaders(Uri uri) async {
+    if (uri.origin != Uri.parse(baseUrl).origin) return const {};
+    final cookies = await _cookies.loadForRequest(uri);
+    return {
+      if (hasToken) 'Authorization': 'Bearer $_token',
+      if (cookies.isNotEmpty)
+        'Cookie': cookies
+            .map((cookie) => '${cookie.name}=${cookie.value}')
+            .join('; '),
+    };
+  }
+
   Future<Json> _request(
     String method,
     String path, {

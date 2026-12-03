@@ -1,43 +1,76 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/tactile_card.dart';
 import '../../data/models/scout_library_item.dart';
+import '../../data/scout_api_client.dart';
+import '../../data/scout_poster.dart';
+import '../scout_providers.dart';
 
-class MediaPoster extends StatelessWidget {
+final _posterHeaders = FutureProvider.autoDispose
+    .family<Map<String, String>, ({ScoutInstance instance, Uri uri})>(
+        (ref, request) async {
+  ref.watch(scoutPosterAuthRevisionProvider(request.instance));
+  final client = await ref.watch(scoutClientProvider(request.instance).future);
+  return client is ScoutApiClient
+      ? client.posterHeaders(request.uri)
+      : const {};
+});
+
+class MediaPoster extends ConsumerWidget {
   const MediaPoster(this.path,
-      {super.key, this.prefix = 'https://image.tmdb.org/t/p/w342'});
+      {super.key, required this.instance, this.prefix = tmdbPosterPrefix});
   final String path, prefix;
+  final ScoutInstance instance;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final placeholder = ColoredBox(
         color: colors.bgSurfaceElevated,
         child: Center(
             child: Icon(Icons.movie_outlined, color: colors.textSecondary)));
-    final url = path.startsWith('/')
-        ? '${prefix.replaceFirst(RegExp(r'/+$'), '')}$path'
-        : path;
+    final urls = resolveScoutPoster(path, instance.url);
+    Widget network(Uri url, {Map<String, String>? headers, Widget? fallback}) =>
+        CachedNetworkImage(
+          imageUrl: url.toString(),
+          httpHeaders: headers,
+          fit: BoxFit.cover,
+          placeholder: (_, __) => placeholder,
+          errorWidget: (_, __, ___) => fallback ?? placeholder,
+        );
+
+    Widget content = placeholder;
+    if (path.startsWith('assets/scout/')) {
+      content = Image.asset(path,
+          fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+    } else if (urls.direct case final direct?) {
+      final mirror = urls.proxy != null && prefix != tmdbPosterPrefix
+          ? webUri(
+              '${prefix.replaceFirst(RegExp(r'/+$'), '')}/${direct.pathSegments.last}')
+          : null;
+      final fallback =
+          network(direct, fallback: mirror == null ? null : network(mirror));
+      final proxy = urls.proxy;
+      if (proxy == null) {
+        content = fallback;
+      } else {
+        final credentials =
+            ref.watch(_posterHeaders((instance: instance, uri: proxy)));
+        content = credentials.when(
+            data: (headers) =>
+                network(proxy, headers: headers, fallback: fallback),
+            loading: () => placeholder,
+            error: (_, __) => fallback);
+      }
+    }
     return RepaintBoundary(
         child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: AspectRatio(
-              aspectRatio: 2 / 3,
-              child: path.startsWith('assets/scout/')
-                  ? Image.asset(path,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stack) => placeholder)
-                  : webUri(url) != null
-                      ? CachedNetworkImage(
-                          imageUrl: url,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => placeholder,
-                          errorWidget: (context, url, error) => placeholder)
-                      : placeholder,
-            )));
+            child: AspectRatio(aspectRatio: 2 / 3, child: content)));
   }
 }
 
@@ -45,10 +78,12 @@ class MediaPosterCard extends StatelessWidget {
   const MediaPosterCard(
       {super.key,
       required this.item,
+      required this.instance,
       required this.onTap,
       required this.prefix,
       required this.heroTag});
   final ScoutLibraryItem item;
+  final ScoutInstance instance;
   final Object heroTag;
   final VoidCallback onTap;
   final String prefix;
@@ -73,8 +108,8 @@ class MediaPosterCard extends StatelessWidget {
                     child: Stack(fit: StackFit.expand, children: [
                       Hero(
                           tag: heroTag,
-                          child:
-                              MediaPoster(item.media.poster, prefix: prefix)),
+                          child: MediaPoster(item.media.poster,
+                              instance: instance, prefix: prefix)),
                       Positioned(
                           top: 7,
                           left: 7,

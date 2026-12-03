@@ -8,8 +8,15 @@ import '../../../core/storage/prefs_store.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/host_notice.dart';
 import 'node_overview_client.dart';
+import 'push/ntfy_realtime_service.dart';
 
 typedef HostNoticeFeed = ({List<HostNotice> notices, bool partial});
+
+final ntfyNoticeInboxProvider = FutureProvider.autoDispose
+    .family<List<HostNotice>, String>((ref, node) async {
+  final items = await NtfyInbox().load(node);
+  return items.map((item) => item.toNotice()).toList();
+});
 
 final hostNoticeFeedProvider =
     FutureProvider.autoDispose<HostNoticeFeed>((ref) async {
@@ -20,8 +27,21 @@ final hostNoticeFeedProvider =
 
   var current = true;
   ref.onDispose(() => current = false);
-  final remote = await client.notifications();
-  if (remote != null) return (notices: _sorted(remote), partial: false);
+  final node = ref.watch(authProvider);
+  final inbox = node == null || node.isMock
+      ? const <HostNotice>[]
+      : await ref.watch(ntfyNoticeInboxProvider(node.id).future);
+  if (!current) return (notices: const <HostNotice>[], partial: false);
+  final List<HostNotice>? remote;
+  try {
+    remote = await client.notifications();
+  } catch (_) {
+    if (inbox.isEmpty) rethrow;
+    return (notices: _sorted(inbox), partial: true);
+  }
+  if (remote != null) {
+    return (notices: mergeNtfyNotices(remote, inbox), partial: false);
+  }
   if (!current) return (notices: const <HostNotice>[], partial: false);
 
   var partial = false;
@@ -58,11 +78,41 @@ final hostNoticeFeedProvider =
     }
   }));
   return (
-    notices:
-        _sorted([...client.localNotices, ...batches.expand((batch) => batch)]),
+    notices: mergeNtfyNotices(
+        [...client.localNotices, ...batches.expand((batch) => batch)], inbox),
     partial: partial
   );
 });
+
+List<HostNotice> mergeNtfyNotices(
+    List<HostNotice> remote, List<HostNotice> inbox) {
+  final pending = [...inbox];
+  final published = <HostNotice>[];
+  for (final item in remote) {
+    final match = pending.indexWhere((entry) =>
+        item.sourceId != null &&
+        entry.sourceId == item.sourceId &&
+        entry.title == item.title &&
+        entry.summary == item.summary &&
+        entry.createdAt.difference(item.createdAt).inSeconds.abs() < 60);
+    if (match == -1) {
+      published.add(item);
+      continue;
+    }
+    final local = pending.removeAt(match);
+    published.add(HostNotice(
+        id: local.id,
+        source: item.source,
+        sourceId: item.sourceId,
+        title: item.title,
+        summary: item.summary,
+        createdAt: item.createdAt,
+        stackName: item.stackName,
+        read: item.read,
+        remoteId: item.remoteId));
+  }
+  return _sorted([...published, ...pending]);
+}
 
 List<HostNotice> _sorted(Iterable<HostNotice> notices) {
   final unique = {for (final notice in notices) notice.id: notice};
@@ -78,13 +128,23 @@ final noticeDispositionProvider =
   (ref, nodeId) => ref.watch(hostNoticeStoreProvider).load(nodeId),
 );
 
+final visibleHostNoticesProvider =
+    Provider.autoDispose<List<HostNotice>>((ref) {
+  final node = ref.watch(authProvider);
+  final feed = ref.watch(hostNoticeFeedProvider).valueOrNull;
+  final remote = feed?.notices ?? const <HostNotice>[];
+  if (node == null || node.isMock) return remote;
+  final inbox = ref.watch(ntfyNoticeInboxProvider(node.id)).valueOrNull;
+  return inbox == null ? remote : mergeNtfyNotices(remote, inbox);
+});
+
 final hasUnreadHostNoticesProvider = Provider.autoDispose<bool>((ref) {
   final node = ref.watch(authProvider);
   if (node == null) return false;
-  final feed = ref.watch(hostNoticeFeedProvider).valueOrNull;
+  final notices = ref.watch(visibleHostNoticesProvider);
   final disposition = ref.watch(noticeDispositionProvider(node.id)).valueOrNull;
-  if (feed == null || disposition == null) return false;
-  return feed.notices.any((note) =>
+  if (disposition == null) return false;
+  return notices.any((note) =>
       !disposition.deleted.contains(note.id) && disposition.isUnread(note));
 });
 

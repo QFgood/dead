@@ -127,7 +127,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                             child: Hero(
                               tag: _mediaKey(item),
                               child: MediaPoster(item.media.poster,
-                                  prefix: prefix),
+                                  instance: instance, prefix: prefix),
                             )),
                         title: Text(item.media.title,
                             maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -159,6 +159,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                         child: MediaPosterCard(
                           heroTag: _mediaKey(item),
                           item: item,
+                          instance: instance,
                           prefix: prefix,
                           onTap: () => _open(item, items),
                         ),

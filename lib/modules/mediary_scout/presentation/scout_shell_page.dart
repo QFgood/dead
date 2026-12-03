@@ -72,6 +72,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             singleUser: bootstrap['singleUser'] == true);
         if (mounted && instance == _instance) {
           refreshScout(ref, instance);
+          ref.read(scoutPosterAuthRevisionProvider(instance).notifier).state++;
           ref.invalidate(scoutConfigProvider(instance));
         }
       }

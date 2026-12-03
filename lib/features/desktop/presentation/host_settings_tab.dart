@@ -8,6 +8,7 @@ import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'stack_bindings_page.dart';
+import 'push_settings_page.dart';
 import 'widgets/app_update_tile.dart';
 
 class HostSettingsTab extends ConsumerWidget {
@@ -49,6 +50,17 @@ class HostSettingsTab extends ConsumerWidget {
           leading: Icon(Icons.tune_rounded),
           title: Text('应用端口管理'),
           subtitle: Text('查看连接地址、覆盖端口或绑定原生面板'),
+          trailing: Icon(Icons.chevron_right_rounded),
+        ),
+      ),
+      const SectionTitle('通知'),
+      TactileCard(
+        onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
+          builder: (_) => const PushSettingsPage(),
+        )),
+        child: const ListTile(
+          leading: Icon(Icons.notifications_outlined),
+          title: Text('通知与推送'),
           trailing: Icon(Icons.chevron_right_rounded),
         ),
       ),
