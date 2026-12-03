@@ -46,8 +46,8 @@ class HostSettingsTab extends ConsumerWidget {
         )),
         child: const ListTile(
           leading: Icon(Icons.tune_rounded),
-          title: Text('应用绑定与端口'),
-          subtitle: Text('选择要显示在桌面的原生面板'),
+          title: Text('应用端口管理'),
+          subtitle: Text('查看连接地址、覆盖端口或绑定原生面板'),
           trailing: Icon(Icons.chevron_right_rounded),
         ),
       ),

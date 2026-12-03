@@ -6,6 +6,7 @@ import '../../../core/widgets/shell_motion.dart';
 import '../../../core/module/bound_docker_app.dart';
 import '../../../core/network/network_exceptions.dart';
 import '../../../features/auth/presentation/auth_controller.dart';
+import '../../../features/desktop/presentation/stack_binding_dialog.dart';
 import '../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import 'scout_providers.dart';
 import 'tabs/scout_activity_tab.dart';
@@ -26,8 +27,13 @@ class ScoutShellPage extends ConsumerStatefulWidget {
 class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
   int _tab = 0;
   Object? _startupError;
-  ScoutInstance get _instance =>
-      (url: widget.app.baseUrl, stack: widget.app.stackName);
+  ScoutInstance? get _instance {
+    final url = widget.app.baseUrl;
+    return url == null ? null : (url: url, stack: widget.app.stackName);
+  }
+
+  void _editConnection() =>
+      editDockerBinding(context, ref, widget.app, connectionOnly: true);
 
   @override
   void initState() {
@@ -35,9 +41,19 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     Future.microtask(_connect);
   }
 
+  @override
+  void didUpdateWidget(covariant ScoutShellPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.app.baseUrl != widget.app.baseUrl) {
+      _startupError = null;
+      Future.microtask(_connect);
+    }
+  }
+
   Future<void> _connect() async {
     if (!mounted) return;
     final instance = _instance;
+    if (instance == null) return;
     try {
       final client = await ref.read(scoutClientProvider(instance).future);
       final status = await client.health();
@@ -46,7 +62,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
       final needsSession = bootstrap['singleUser'] != true ||
           (bootstrap['remote'] == true && bootstrap['passwordSet'] == true);
       final hasCookie = needsSession && await client.hasCookie();
-      if (!mounted) return;
+      if (!mounted || instance != _instance) return;
       setState(() => _startupError = null);
       if (!client.isMock &&
           needsSession &&
@@ -54,27 +70,39 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           bootstrap['needsClaim'] != true) {
         await showScoutLogin(context, client,
             singleUser: bootstrap['singleUser'] == true);
-        if (mounted) {
+        if (mounted && instance == _instance) {
           refreshScout(ref, instance);
           ref.invalidate(scoutConfigProvider(instance));
         }
       }
     } catch (error) {
-      if (mounted) setState(() => _startupError = error);
+      if (mounted && instance == _instance) {
+        setState(() => _startupError = error);
+      }
     }
   }
 
   void _select(int value) {
     setState(() => _tab = value);
-    if (value == 3) {
-      ref.invalidate(scoutBadgeProvider(_instance));
-      ref.invalidate(scoutNotificationsProvider(_instance));
+    final instance = _instance;
+    if (value == 3 && instance != null) {
+      ref.invalidate(scoutBadgeProvider(instance));
+      ref.invalidate(scoutNotificationsProvider(instance));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final instance = _instance;
+    if (instance == null) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('巡影 Scout')),
+          body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ScoutFeedback(
+                  error: const NetworkException('未检测到端口，请在连接配置填写端口或 URL。'),
+                  settings: _editConnection)));
+    }
     ref.watch(scoutClientProvider(instance));
     final mock = ref.watch(authProvider)?.isMock ?? false;
     final storage = ref.watch(scoutStorageProvider(instance));
@@ -94,7 +122,6 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
         }
       });
     }
-    void settings() => _select(4);
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
@@ -147,18 +174,27 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: ScoutFeedback(
-                  error: _startupError, retry: _connect, settings: settings)),
+                  error: _startupError,
+                  url: instance.url,
+                  retry: _connect,
+                  settings: _editConnection)),
         Expanded(
-          child: FadeIndexedStack(index: _tab, children: [
-            ScoutSearchTab(instance: instance, settings: settings),
-            ScoutLibraryTab(instance: instance, settings: settings),
+          child:
+              FadeIndexedStack(key: ValueKey(instance), index: _tab, children: [
+            ScoutSearchTab(instance: instance, settings: _editConnection),
+            ScoutLibraryTab(instance: instance, settings: _editConnection),
             ScoutActivityTab(
                 instance: instance,
                 visible: _tab == 2,
                 storage: storage,
-                settings: settings),
-            ScoutNotificationsTab(instance: instance, settings: settings),
-            ScoutSettingsTab(instance: instance, visible: _tab == 4),
+                settings: _editConnection),
+            ScoutNotificationsTab(
+                instance: instance, settings: _editConnection),
+            ScoutSettingsTab(
+                app: widget.app,
+                instance: instance,
+                visible: _tab == 4,
+                editConnection: _editConnection),
           ]),
         ),
       ]),

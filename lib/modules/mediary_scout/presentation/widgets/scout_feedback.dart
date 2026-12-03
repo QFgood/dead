@@ -8,8 +8,10 @@ import '../scout_providers.dart';
 import '../../data/scout_api_client.dart';
 
 class ScoutFeedback extends StatelessWidget {
-  const ScoutFeedback({super.key, this.error, this.retry, this.settings});
+  const ScoutFeedback(
+      {super.key, this.error, this.url, this.retry, this.settings});
   final Object? error;
+  final String? url;
   final VoidCallback? retry, settings;
 
   @override
@@ -26,21 +28,22 @@ class ScoutFeedback extends StatelessWidget {
             SizedBox(width: double.infinity, height: 74, child: Card()),
           ]));
     }
-    final message = NetworkException.describe(error);
+    final message = NetworkException.describeRequest(error);
     return Card(
         child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (url != null)
+                  Text('请求失败 ($url)',
+                      style: TextStyle(color: colors.statusError)),
                 Text(message, style: TextStyle(color: colors.statusError)),
                 Wrap(spacing: 8, children: [
                   if (retry != null)
                     TextButton(onPressed: retry, child: const Text('重试')),
-                  if (settings != null &&
-                      error is NetworkException &&
-                      [401, 404].contains(error.status))
-                    TextButton(onPressed: settings, child: const Text('连接设置')),
+                  if (settings != null)
+                    TextButton(onPressed: settings, child: const Text('去修改端口')),
                 ]),
               ],
             )));

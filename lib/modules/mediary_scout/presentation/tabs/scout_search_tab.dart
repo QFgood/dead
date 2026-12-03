@@ -244,7 +244,11 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       if (_loading)
         const ScoutFeedback()
       else if (_error != null)
-        ScoutFeedback(error: _error, retry: _search, settings: widget.settings)
+        ScoutFeedback(
+            error: _error,
+            url: widget.instance.url,
+            retry: _search,
+            settings: widget.settings)
       else if (_items == null) ...[
         if (_history.isNotEmpty) ...[
           const SectionTitle('最近搜索'),
