@@ -118,13 +118,14 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     const node = ServerNode(host: '192.168.1.10', username: 'operator');
-    const mapping = {
-      'service': 'web',
-      'hostPort': 18080,
-      'containerPort': 3000,
-      'protocol': 'tcp',
-      'url': 'http://localhost:18080',
-    };
+    var published = 18080;
+    Json mapping() => {
+          'service': 'web',
+          'hostPort': published,
+          'containerPort': 3000,
+          'protocol': 'tcp',
+          'url': 'http://localhost:$published',
+        };
     final dio = DioFactory.create(node.baseUrl);
     dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
       final data = options.path == '/api/auth/login'
@@ -147,7 +148,7 @@ void main() {
                       'protocol': 'tcp',
                       'url': 'http://127.0.0.1:5433',
                     },
-                    mapping,
+                    mapping(),
                   ],
                   'services': {'web': []},
                 }
@@ -169,14 +170,22 @@ void main() {
     BoundDockerApp bound() => container.read(stacksProvider).single;
     expect(bound().port, 18080);
     expect(bound().baseUrl, 'http://192.168.1.10:18080');
-    expect(bound().ports.last.toJson(), mapping);
-    expect(
-        BoundDockerApp.fromJson(bound().toJson()).ports.last.toJson(), mapping);
+    expect(bound().ports.last.toJson(), mapping());
+    expect(BoundDockerApp.fromJson(bound().toJson()).ports.last.toJson(),
+        mapping());
+    expect(bound().hasManualEndpoint, isFalse);
+
+    published = 3004;
+    await auth.sync();
+    expect(bound().port, 3004);
+    expect(bound().baseUrl, 'http://192.168.1.10:3004');
+    expect(bound().ports.last.toJson(), mapping());
     expect(bound().hasManualEndpoint, isFalse);
 
     await auth.saveBinding(bound(), module: 'mediary_scout', port: 19100);
     expect(bound().baseUrl, 'http://192.168.1.10:19100');
     expect(bound().hasManualEndpoint, isTrue);
+    published = 3005;
     await auth.sync();
     expect(bound().baseUrl, 'http://192.168.1.10:19100');
 
@@ -184,7 +193,7 @@ void main() {
         module: 'mediary_scout', url: 'https://0.0.0.0:19443/scout/');
     expect(bound().baseUrl, 'https://192.168.1.10:19443/scout');
     await auth.saveBinding(bound(), module: 'mediary_scout');
-    expect(bound().baseUrl, 'http://192.168.1.10:18080');
+    expect(bound().baseUrl, 'http://192.168.1.10:3005');
     expect(bound().hasManualEndpoint, isFalse);
   });
 

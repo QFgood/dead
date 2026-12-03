@@ -124,6 +124,15 @@ class _BindingDialogState extends State<_BindingDialog> {
               children: [
                 Text(widget.app.baseUrl ?? '未检测到端口，请手动设置'),
                 Text(widget.app.endpointSource),
+                if (!widget.connectionOnly) ...[
+                  const SizedBox(height: 12),
+                  const Text('Dockge 同步端口'),
+                  if (widget.app.ports.isEmpty) const Text('未同步到映射端口'),
+                  for (final port in widget.app.ports)
+                    Text('${port.service.isEmpty ? '未知服务' : port.service} · '
+                        '${port.hostPort} → ${port.containerPort ?? '—'}/${port.protocol}'
+                        '${port.url == null ? '' : '\n${port.url}'}'),
+                ],
                 const SizedBox(height: 12),
                 if (!widget.connectionOnly) ...[
                   DropdownButtonFormField<String>(

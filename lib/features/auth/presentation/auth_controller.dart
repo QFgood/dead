@@ -105,9 +105,10 @@ class AuthController extends Notifier<ServerNode?> {
     }
   }
 
-  Future<List<BoundDockerApp>> _bind(
-      ServerNode node, List<BoundDockerApp> apps) async {
-    final bound = await Future.wait(apps.map((app) => _bindApp(node, app)));
+  Future<List<BoundDockerApp>> _bind(ServerNode node, List<BoundDockerApp> apps,
+      {Map<String, String?> detectedModules = const {}}) async {
+    final bound = await Future.wait(apps.map((app) => _bindApp(node, app,
+        previouslyDetected: detectedModules[app.stackName])));
     return List.unmodifiable(bound);
   }
 
@@ -202,12 +203,16 @@ class AuthController extends Notifier<ServerNode?> {
       final raw = await client.sync();
       if (!identical(_client, client)) return;
       _raw = raw;
-      var revision = _bindingRevision;
-      var apps = await _bind(node, raw);
-      while (identical(_client, client) && revision != _bindingRevision) {
+      int revision;
+      List<BoundDockerApp> apps;
+      do {
         revision = _bindingRevision;
-        apps = await _bind(node, raw);
-      }
+        final detectedModules = {
+          for (final app in ref.read(stacksProvider))
+            app.stackName: app.matchedModuleId,
+        };
+        apps = await _bind(node, raw, detectedModules: detectedModules);
+      } while (identical(_client, client) && revision != _bindingRevision);
       if (identical(_client, client)) {
         ref.read(stacksProvider.notifier).state = apps;
         ref.read(syncErrorProvider.notifier).state = null;

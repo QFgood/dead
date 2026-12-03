@@ -8,12 +8,14 @@ DockDesk 是面向 Android 和 iOS 的 Flutter 应用。连接 Dockge 节点后�
 
 在 [GitHub Releases](https://github.com/QFgood/dead/releases) 下载与版本标签对应的 APK。大多数近年的 Android 设备可用 `arm64-v8a.apk`。不确定设备架构时选择 `universal.apk`。同一 Release 提供 `SHA256SUMS.txt`，下载后可用 `sha256sum -c SHA256SUMS.txt` 校验两个 APK。
 
+Android 版也可从宿主「设置 → 检查更新」查看最新正式版本与更新日志，下载后由系统安装器确认。跨版本覆盖安装要求两份 APK 使用同一签名。
+
 ## 触发发版与配置正式签名
 
 工作流使用 Java 17 和 Flutter 3.29.3 stable。手动触发入口在工作流进入 GitHub 默认分支后可用。
 
 - 自动发版可推送 `v*` 标签，例如先运行 `git tag v0.1.0`，再运行 `git push origin v0.1.0`。标签可使用字母、数字、点、下划线和连字符。
-- 手动发版可在 **Actions → Release Android APK → Run workflow** 填写 `tag_name`（默认 `v0.1.0`）和 `prerelease`（默认关闭）。已有标签会构建该标签的提交。新标签会指向所选分支或标签的提交。
+- 手动发版可在 **Actions → Release Android APK → Run workflow** 填写 `tag_name`（默认 `v0.1.0`）和 `prerelease`（默认关闭）。已有标签会构建该标签的提交。新标签会指向所选分支或标签的提交。APK 的版本名取自标签，构建号随 Actions 运行编号递增，通用版与 ARM64 版保持一致。
 - 正式签名可在 **Settings → Secrets and variables → Actions** 配置 `ANDROID_KEYSTORE_BASE64`（keystore 文件的 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。本地也可通过 `android/key.properties` 设置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，其中相对 `storeFile` 路径以 `android/` 为基准。
 
 缺少任意签名 Secret 时，工作流仍会用 Android 调试密钥生成可安装的 APK。GitHub 托管 Runner 的调试密钥可能随运行变化。需要覆盖安装和持续升级时，请使用同一套正式签名密钥。

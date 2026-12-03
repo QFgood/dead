@@ -8,6 +8,7 @@ import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'stack_bindings_page.dart';
+import 'widgets/app_update_tile.dart';
 
 class HostSettingsTab extends ConsumerWidget {
   const HostSettingsTab({super.key});
@@ -51,6 +52,8 @@ class HostSettingsTab extends ConsumerWidget {
           trailing: Icon(Icons.chevron_right_rounded),
         ),
       ),
+      const SectionTitle('关于'),
+      const AppUpdateTile(),
       const SectionTitle('节点'),
       TactileCard(
           child: Column(children: [

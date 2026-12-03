@@ -1,4 +1,6 @@
 import 'package:dockdesk/app.dart';
+import 'package:dockdesk/core/network/network_exceptions.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
 import 'package:dockdesk/core/widgets/glass_navigation_bar.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
@@ -13,6 +15,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   _scoutFlow();
+  testWidgets('Scout 401 offers a direct Token settings dialog',
+      (tester) async {
+    await tester.pumpWidget(const ProviderScope(
+      child: MaterialApp(
+        home: Scaffold(
+          body: ScoutFeedback(
+            error: NetworkException('身份验证失败', status: 401),
+            instance: (url: 'http://192.168.1.10:3004', stack: 'scout'),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('请求失败 (http://192.168.1.10:3004)'), findsOneWidget);
+    await tester.tap(find.text('去填 Token'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agent API Token'), findsOneWidget);
+    expect(find.text('MEDIA_TRACK_AGENT_TOKEN'), findsOneWidget);
+  });
+
   testWidgets('Mock login can exercise a two-factor challenge', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

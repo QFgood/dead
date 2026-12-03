@@ -101,20 +101,6 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     }
   }
 
-  Future<void> _token(ScoutClient client) async {
-    final token = await _input(context,
-        title: 'Agent API Token',
-        label: 'MEDIA_TRACK_AGENT_TOKEN',
-        secret: true,
-        action: '校验并保存');
-    if (token == null || token.trim().isEmpty || !mounted) return;
-    await client.saveToken(token);
-    if (!mounted) return;
-    ref.invalidate(scoutConfigProvider(_instance));
-    refreshScout(ref, _instance);
-    showMessage(context, 'Agent Token 校验通过');
-  }
-
   Future<void> _login(ScoutClient client) async {
     final bootstrap = await client.bootstrap();
     if (!mounted) return;
@@ -214,7 +200,9 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
                     ? '已配置'
                     : '未配置'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: _busy ? null : () => _run(_token)),
+            onTap: _busy
+                ? null
+                : () => configureScoutToken(context, ref, _instance)),
         ListTile(
             leading: const Icon(Icons.lock_outline),
             title: Text(_auth),
@@ -232,7 +220,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
             padding: const EdgeInsets.only(top: 10),
             child: ScoutFeedback(
                 error: _pingError,
-                url: _instance.url,
+                instance: _instance,
                 retry: _diagnostics,
                 settings: widget.editConnection)),
       const SectionTitle('网盘绑定'),
@@ -257,7 +245,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         loading: () => const ScoutFeedback(),
         error: (error, _) => ScoutFeedback(
             error: error,
-            url: _instance.url,
+            instance: _instance,
             settings: widget.editConnection,
             retry: () => ref.invalidate(scoutConfigProvider(_instance))),
         data: (data) => TactileCard(
@@ -338,11 +326,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
 }
 
 Future<String?> _input(BuildContext context,
-    {required String title,
-    required String label,
-    String initial = '',
-    bool secret = false,
-    String action = '保存'}) {
+    {required String title, required String label, required String initial}) {
   var value = initial;
   return showDialog<String>(
       context: context,
@@ -350,7 +334,6 @@ Future<String?> _input(BuildContext context,
             title: Text(title),
             content: TextFormField(
                 initialValue: initial,
-                obscureText: secret,
                 decoration: InputDecoration(labelText: label),
                 onChanged: (text) => value = text,
                 onFieldSubmitted: (text) => Navigator.pop(context, text)),
@@ -360,7 +343,7 @@ Future<String?> _input(BuildContext context,
                   child: const Text('取消')),
               FilledButton(
                   onPressed: () => Navigator.pop(context, value),
-                  child: Text(action)),
+                  child: const Text('保存')),
             ],
           ));
 }

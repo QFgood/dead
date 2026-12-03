@@ -154,7 +154,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       if (_error != null)
         ScoutFeedback(
             error: _error,
-            url: widget.instance.url,
+            instance: widget.instance,
             retry: _load,
             settings: widget.settings),
       if (feed == null && _error == null) const ScoutFeedback(),

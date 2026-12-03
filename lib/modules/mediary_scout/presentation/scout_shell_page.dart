@@ -175,7 +175,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: ScoutFeedback(
                   error: _startupError,
-                  url: instance.url,
+                  instance: instance,
                   retry: _connect,
                   settings: _editConnection)),
         Expanded(
