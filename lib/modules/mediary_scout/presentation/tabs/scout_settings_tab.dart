@@ -9,6 +9,7 @@ import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../features/auth/presentation/auth_controller.dart';
+import '../../../../features/desktop/data/push/push_settings.dart';
 import '../../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import '../../data/models/scout_config.dart';
 import '../../data/scout_api_client.dart';
@@ -151,6 +152,38 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     showMessage(context, '获取偏好已保存');
   }
 
+  Future<void> _syncPush(ScoutClient client) async {
+    final existing = await client.config();
+    if (!mounted) return;
+    if (existing.ntfyUrl.isNotEmpty) {
+      showMessage(context, '巡影已配置 ntfy 推送。');
+      return;
+    }
+    final channel = await ref.read(registeredPushChannelProvider.future);
+    if (!mounted) return;
+    if (channel?.publishUrl == null || channel!.publishToken.isEmpty) {
+      showMessage(context, '请先在宿主设置中注册 Dockge 推送通道。');
+      return;
+    }
+    final configured = await client.updateConfig({
+      'push': {
+        'ntfy': {
+          'url': channel.publishUrl.toString(),
+          'topic': 'mediary-scout',
+          'token': channel.publishToken,
+          'onlyIfUnset': true,
+        }
+      }
+    });
+    if (!mounted) return;
+    if (configured.ntfyUrl.isEmpty) {
+      showMessage(context, '巡影未保存 ntfy 设置，请确认已升级巡影。');
+      return;
+    }
+    ref.invalidate(scoutConfigProvider(_instance));
+    showMessage(context, '巡影 ntfy 推送已配置');
+  }
+
   Future<void> _poster() async {
     final value = await _input(context,
         title: 'TMDB 海报镜像',
@@ -224,6 +257,17 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
                 instance: _instance,
                 retry: _diagnostics,
                 settings: widget.editConnection)),
+      if (!mock && config.valueOrNull != null)
+        ListTile(
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('同步 DockDesk 推送通道'),
+          subtitle: Text(config.valueOrNull!.ntfyUrl.isNotEmpty
+              ? '巡影已配置 ntfy 推送'
+              : '将巡影通知发送到手机横幅'),
+          onTap: _busy || config.valueOrNull!.ntfyUrl.isNotEmpty
+              ? null
+              : () => _run(_syncPush),
+        ),
       const SectionTitle('网盘绑定'),
       TactileCard(
           child: Column(children: [

@@ -44,6 +44,7 @@ class ScoutConfig {
       this.sweepTime = '',
       this.pansouBaseUrl = '',
       this.tmdbApiKey = '',
+      this.ntfyUrl = '',
       Map<String, String> llm = const {},
       Map<String, String> prowlarr = const {},
       Map<String, String> push = const {},
@@ -52,7 +53,7 @@ class ScoutConfig {
         prowlarr = Map.unmodifiable(prowlarr),
         push = Map.unmodifiable(push),
         storages = List.unmodifiable(storages);
-  final String quality, language, sweepTime, pansouBaseUrl, tmdbApiKey;
+  final String quality, language, sweepTime, pansouBaseUrl, tmdbApiKey, ntfyUrl;
   final Map<String, String> llm, prowlarr, push;
   final List<ScoutStorage> storages;
 
@@ -65,6 +66,7 @@ class ScoutConfig {
         llm: _strings(json['llm']),
         prowlarr: _strings(json['prowlarr']),
         push: _strings(json['push']),
+        ntfyUrl: jsonString(jsonMap(jsonMap(json['push'])['ntfy'])['url']),
         storages: jsonList(json['storages'])
             .whereType<Map>()
             .map((item) => ScoutStorage.fromJson(jsonMap(item)))
@@ -84,7 +86,10 @@ class ScoutConfig {
         'tmdbApiKey': tmdbApiKey,
         'llm': llm,
         'prowlarr': prowlarr,
-        'push': push,
+        'push': {
+          ...push,
+          if (ntfyUrl.isNotEmpty) 'ntfy': {'url': ntfyUrl}
+        },
         'storages': storages.map((storage) => storage.toJson()).toList()
       };
 
@@ -94,6 +99,7 @@ class ScoutConfig {
           String? sweepTime,
           String? pansouBaseUrl,
           String? tmdbApiKey,
+          String? ntfyUrl,
           Map<String, String>? llm,
           Map<String, String>? prowlarr,
           Map<String, String>? push,
@@ -104,6 +110,7 @@ class ScoutConfig {
           sweepTime: sweepTime ?? this.sweepTime,
           pansouBaseUrl: pansouBaseUrl ?? this.pansouBaseUrl,
           tmdbApiKey: tmdbApiKey ?? this.tmdbApiKey,
+          ntfyUrl: ntfyUrl ?? this.ntfyUrl,
           llm: llm ?? this.llm,
           prowlarr: prowlarr ?? this.prowlarr,
           push: push ?? this.push,

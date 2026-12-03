@@ -4,6 +4,7 @@ import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/storage/secure_store.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../node_overview_client.dart';
 import 'ntfy_realtime_service.dart';
 
 typedef PushSettings = ({
@@ -15,6 +16,7 @@ typedef PushSettings = ({
 typedef PushConnection = ({
   String nodeId,
   Uri url,
+  Uri? websocket,
   String topics,
   String token,
   bool background
@@ -37,19 +39,97 @@ final pushSettingsProvider =
   );
 });
 
+typedef RegisteredPushChannel = ({
+  Uri url,
+  Uri websocket,
+  String topics,
+  String token,
+  bool forwardConfigured,
+  Uri? publishUrl,
+  String publishToken
+});
+
+RegisteredPushChannel? parseRegisteredPushChannel(Json data) {
+  if (data['enabled'] != true) return null;
+  final url = webUri(jsonString(data['ntfyUrl']));
+  final websocket = parsePushWebsocket(jsonString(data['wsUrl']));
+  final topicNames = jsonList(data['topics']).whereType<String>().join(',');
+  final topics = parseNtfyTopics(topicNames);
+  final token = jsonString(data['token']);
+  if (url == null ||
+      websocket == null ||
+      topics == null ||
+      token.isEmpty ||
+      url.host != websocket.host ||
+      url.port !=
+          (websocket.hasPort
+              ? websocket.port
+              : websocket.scheme == 'wss'
+                  ? 443
+                  : 80) ||
+      (url.scheme == 'https' ? 'wss' : 'ws') != websocket.scheme ||
+      websocket.pathSegments.length < 2 ||
+      websocket.pathSegments[websocket.pathSegments.length - 2] !=
+          topics.join(',')) {
+    throw const FormatException('Dockge 返回的推送通道无效。');
+  }
+  return (
+    url: url,
+    websocket: websocket,
+    topics: topics.join(','),
+    token: token,
+    forwardConfigured: data['forwardConfigured'] == true,
+    publishUrl: webUri(jsonString(data['publishUrl'])),
+    publishToken: jsonString(data['publishToken']),
+  );
+}
+
+Uri? parsePushWebsocket(String value) {
+  final uri = Uri.tryParse(value);
+  return uri != null &&
+          (uri.scheme == 'ws' || uri.scheme == 'wss') &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty &&
+          !uri.hasQuery &&
+          !uri.hasFragment &&
+          uri.pathSegments.lastOrNull == 'ws'
+      ? uri
+      : null;
+}
+
+final registeredPushChannelProvider =
+    FutureProvider.autoDispose<RegisteredPushChannel?>((ref) async {
+  final client = ref.watch(nodeOverviewProvider);
+  if (client is! RestNodeOverviewClient || client.token?.isNotEmpty != true) {
+    return null;
+  }
+  final data = await client.registerPushChannel();
+  return data == null ? null : parseRegisteredPushChannel(data);
+});
+
+String activePushTokenKey(String nodeId) =>
+    'dockdesk:ntfy:active-token:$nodeId';
+
 final pushConnectionProvider = Provider<PushConnection?>((ref) {
   final node = ref.watch(authProvider);
   if (node == null || node.isMock) return null;
   final settings = ref.watch(pushSettingsProvider(node.id)).valueOrNull;
   if (settings == null) return null;
+  final registration = ref.watch(registeredPushChannelProvider);
+  final manual = webUri(settings.url);
+  final automatic = manual == null ? registration.valueOrNull : null;
+  if (manual == null && registration.isLoading && automatic == null) {
+    return null;
+  }
   final detected = ref.watch(discoveredNtfyProvider);
-  final url = webUri(settings.url) ?? detected;
+  final url = manual ?? automatic?.url ?? detected;
   if (url == null) return null;
   return (
     nodeId: node.id,
     url: url,
-    topics: settings.topics.join(','),
-    token: settings.token,
+    websocket: automatic?.websocket,
+    topics: automatic?.topics ?? settings.topics.join(','),
+    token: automatic?.token ?? settings.token,
     background: settings.background
   );
 });
