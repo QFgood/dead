@@ -81,7 +81,7 @@ class ScoutNotificationsTab extends ConsumerWidget {
           loading: () => const ScoutFeedback(),
           error: (error, _) => ScoutFeedback(
               error: error,
-              url: instance.url,
+              instance: instance,
               settings: settings,
               retry: () =>
                   ref.invalidate(scoutNotificationsProvider(instance))),

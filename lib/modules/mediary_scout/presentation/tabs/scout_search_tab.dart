@@ -246,7 +246,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       else if (_error != null)
         ScoutFeedback(
             error: _error,
-            url: widget.instance.url,
+            instance: widget.instance,
             retry: _search,
             settings: widget.settings)
       else if (_items == null) ...[

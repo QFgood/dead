@@ -4,18 +4,19 @@ import 'package:shimmer/shimmer.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_widgets.dart';
 import '../scout_providers.dart';
 import '../../data/scout_api_client.dart';
 
-class ScoutFeedback extends StatelessWidget {
+class ScoutFeedback extends ConsumerWidget {
   const ScoutFeedback(
-      {super.key, this.error, this.url, this.retry, this.settings});
+      {super.key, this.error, this.instance, this.retry, this.settings});
   final Object? error;
-  final String? url;
+  final ScoutInstance? instance;
   final VoidCallback? retry, settings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final error = this.error;
     if (error == null) {
@@ -29,14 +30,15 @@ class ScoutFeedback extends StatelessWidget {
           ]));
     }
     final message = NetworkException.describeRequest(error);
+    final instance = this.instance;
     return Card(
         child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (url != null)
-                  Text('请求失败 ($url)',
+                if (instance != null)
+                  Text('请求失败 (${instance.url})',
                       style: TextStyle(color: colors.statusError)),
                 Text(message, style: TextStyle(color: colors.statusError)),
                 Wrap(spacing: 8, children: [
@@ -44,9 +46,56 @@ class ScoutFeedback extends StatelessWidget {
                     TextButton(onPressed: retry, child: const Text('重试')),
                   if (settings != null)
                     TextButton(onPressed: settings, child: const Text('去修改端口')),
+                  if (instance != null &&
+                      error is NetworkException &&
+                      (error.status == 401 ||
+                          (error.status == 404 &&
+                              error.message == ScoutApiClient.agentAccess)))
+                    TextButton(
+                        onPressed: () =>
+                            configureScoutToken(context, ref, instance),
+                        child: const Text('去填 Token')),
                 ]),
               ],
             )));
+  }
+}
+
+Future<void> configureScoutToken(
+    BuildContext context, WidgetRef ref, ScoutInstance instance) async {
+  // Use the active Navigator context because saving can refresh the error card.
+  final navigator = Navigator.of(context);
+  var value = '';
+  final token = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Agent API Token'),
+      content: TextField(
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'MEDIA_TRACK_AGENT_TOKEN'),
+        onChanged: (text) => value = text.trim(),
+        onSubmitted: (_) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, value),
+            child: const Text('保存 Token')),
+      ],
+    ),
+  );
+  if (!context.mounted || token == null || token.isEmpty) return;
+  try {
+    final client = await ref.read(scoutClientProvider(instance).future);
+    await client.saveToken(token);
+    if (context.mounted) {
+      ref.invalidate(scoutConfigProvider(instance));
+      refreshScout(ref, instance);
+    }
+    if (navigator.mounted) showMessage(navigator.context, 'Agent Token 已保存');
+  } catch (error) {
+    if (navigator.mounted) showFailure(navigator.context, error);
   }
 }
 

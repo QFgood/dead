@@ -112,10 +112,19 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
+          version="${RELEASE_TAG#v}"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Release tags must use vMAJOR.MINOR.PATCH, with an optional prerelease suffix."
+            exit 1
+          fi
+          # Start above legacy split APK codes and keep both downloadable variants upgrade-compatible.
+          # Flutter 3.29 adds 2000 to the arm64 output when --split-per-abi is enabled.
+          build_number=$((4000 + GITHUB_RUN_NUMBER))
+          arm64_build_number=$((build_number - 2000))
           mkdir -p dist
-          flutter build apk --release
+          flutter build apk --release --build-name "$version" --build-number "$build_number"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/DockDesk-${RELEASE_TAG}-universal.apk"
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi --build-name "$version" --build-number "$arm64_build_number"
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/DockDesk-${RELEASE_TAG}-arm64-v8a.apk"
           cd dist
           sha256sum -- "DockDesk-${RELEASE_TAG}-universal.apk" "DockDesk-${RELEASE_TAG}-arm64-v8a.apk" > SHA256SUMS.txt
