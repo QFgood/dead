@@ -11,6 +11,7 @@ import 'apps_desktop_tab.dart';
 import 'host_settings_tab.dart';
 import '../data/host_notice_providers.dart';
 import 'notifications_tab.dart';
+import 'widgets/ntfy_app_bridge.dart';
 
 class DesktopShellPage extends ConsumerStatefulWidget {
   const DesktopShellPage({super.key});
@@ -19,7 +20,6 @@ class DesktopShellPage extends ConsumerStatefulWidget {
 }
 
 class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
-  int _tab = 0;
   bool _switching = false;
 
   Future<void> _chooseNode(ServerNode current) async {
@@ -63,6 +63,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
   @override
   Widget build(BuildContext context) {
     final node = ref.watch(authProvider);
+    final tab = ref.watch(desktopTabProvider);
     final busy = ref.watch(syncBusyProvider) || _switching;
     final unread = ref.watch(hasUnreadHostNoticesProvider);
     if (node == null) return const SizedBox.shrink();
@@ -91,16 +92,16 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
       body: Column(children: [
         if (busy) const LinearProgressIndicator(),
         Expanded(
-            child: FadeIndexedStack(index: _tab, children: [
-          AppsDesktopTab(visible: _tab == 0),
+            child: FadeIndexedStack(index: tab, children: [
+          AppsDesktopTab(visible: tab == 0),
           NotificationsTab(key: ValueKey(node.id)),
           const HostSettingsTab(),
         ])),
       ]),
       bottomNavigationBar: GlassNavigationBar(
-        selectedIndex: _tab,
+        selectedIndex: tab,
         onDestinationSelected: (index) {
-          setState(() => _tab = index);
+          ref.read(desktopTabProvider.notifier).state = index;
           if (index == 1) ref.invalidate(hostNoticeFeedProvider);
         },
         destinations: [

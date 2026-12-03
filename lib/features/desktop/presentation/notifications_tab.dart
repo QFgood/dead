@@ -76,7 +76,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
     final feed = ref.watch(hostNoticeFeedProvider);
     final local = ref.watch(noticeDispositionProvider(node.id));
     final state = local.valueOrNull;
-    final notices = feed.valueOrNull?.notices ?? const <HostNotice>[];
+    final notices = ref.watch(visibleHostNoticesProvider);
     final remaining = state == null
         ? const <HostNotice>[]
         : notices.where((note) => !state.deleted.contains(note.id)).toList();

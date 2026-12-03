@@ -75,7 +75,8 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                         width: 96,
                         child: Hero(
                             tag: widget.heroTag,
-                            child: MediaPoster(media.poster, prefix: prefix))),
+                            child: MediaPoster(media.poster,
+                                instance: instance, prefix: prefix))),
                     const SizedBox(width: 14),
                     Expanded(
                         child: Column(

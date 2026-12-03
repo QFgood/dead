@@ -52,3 +52,8 @@ flutter run
 flutter analyze
 flutter test
 ```
+
+
+### 即时通知
+
+在宿主「设置 → 通知与推送」填写订阅 Topic。ntfy 地址可以由 Dockge 同步，也可手动指定。ntfy Token 按节点存入系统安全存储。Android 用户可开启后台常驻，打开「发送测试弹窗」核对系统通知权限。横幅和声音由系统通道设置控制，Android 15 的数据同步前台服务时限仍适用。iOS 在 App 被系统挂起时需要 APNs 才能持续收到推送，当前 WebSocket 接收需要 App 保持运行。

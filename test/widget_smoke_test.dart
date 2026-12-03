@@ -9,11 +9,13 @@ import 'package:dockdesk/features/desktop/domain/system_stats.dart';
 import 'package:dockdesk/features/desktop/presentation/widgets/host_system_card.dart';
 import 'package:dockdesk/features/desktop/presentation/widgets/system_history_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(AndroidFlutterLocalNotificationsPlugin.registerWith);
   _scoutFlow();
   testWidgets('Scout 401 offers a direct Token settings dialog',
       (tester) async {

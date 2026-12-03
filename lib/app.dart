@@ -6,24 +6,28 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/system_overlays.dart';
 import 'features/auth/presentation/auth_controller.dart';
+import 'features/desktop/presentation/widgets/ntfy_app_bridge.dart';
 
 class DockDeskApp extends ConsumerWidget {
   const DockDeskApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-        title: 'DockDesk',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system,
-        scrollBehavior: const _DockDeskScrollBehavior(),
-        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value: dockDeskOverlays(Theme.of(context).brightness),
-          child: child!,
-        ),
-        routerConfig: ref.watch(appRouterProvider),
-      );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+    return MaterialApp.router(
+      title: 'DockDesk',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system,
+      scrollBehavior: const _DockDeskScrollBehavior(),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: dockDeskOverlays(Theme.of(context).brightness),
+        child: NtfyAppBridge(router: router, child: child!),
+      ),
+      routerConfig: router,
+    );
+  }
 }
 
 class _DockDeskScrollBehavior extends MaterialScrollBehavior {

@@ -112,6 +112,7 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     await showScoutLogin(context, client,
         singleUser: bootstrap['singleUser'] == true);
     if (!mounted) return;
+    ref.read(scoutPosterAuthRevisionProvider(_instance).notifier).state++;
     ref.invalidate(scoutConfigProvider(_instance));
     refreshScout(ref, _instance);
     await _diagnostics();

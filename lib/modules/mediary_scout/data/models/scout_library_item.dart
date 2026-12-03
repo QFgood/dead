@@ -12,6 +12,7 @@ class ScoutLibraryItem {
       this.totalEpisodes = 0,
       this.obtainedCount = 0,
       this.storageId,
+      this.posterPath,
       Iterable<String> missingAired = const []})
       : missingAired = List.unmodifiable(missingAired);
 
@@ -19,7 +20,7 @@ class ScoutLibraryItem {
   final int? seasonNumber;
   final String status;
   final int totalEpisodes, obtainedCount;
-  final String? storageId;
+  final String? storageId, posterPath;
   final List<String> missingAired;
 
   String get category => media.anilistId != null
@@ -43,6 +44,8 @@ class ScoutLibraryItem {
         media: ScoutSearchItem.fromJson(json),
         seasonNumber: jsonInt(json['seasonNumber']),
         status: jsonString(json['status']),
+        posterPath:
+            json['posterPath'] is String ? json['posterPath'] as String : null,
         totalEpisodes: jsonInt(json['totalEpisodes']) ?? 0,
         obtainedCount: jsonInt(json['obtainedCount']) ?? 0,
         storageId: json['connectedStorageId'] is String
@@ -53,6 +56,7 @@ class ScoutLibraryItem {
 
   Json toJson() => {
         ...media.toJson(),
+        if (posterPath != null) 'posterPath': posterPath,
         'seasonNumber': seasonNumber,
         'status': status,
         'totalEpisodes': totalEpisodes,
@@ -68,6 +72,7 @@ class ScoutLibraryItem {
           int? totalEpisodes,
           int? obtainedCount,
           String? storageId,
+          String? posterPath,
           Iterable<String>? missingAired}) =>
       ScoutLibraryItem(
           media: media ?? this.media,
@@ -76,5 +81,6 @@ class ScoutLibraryItem {
           totalEpisodes: totalEpisodes ?? this.totalEpisodes,
           obtainedCount: obtainedCount ?? this.obtainedCount,
           storageId: storageId ?? this.storageId,
+          posterPath: posterPath ?? this.posterPath,
           missingAired: missingAired ?? this.missingAired);
 }
