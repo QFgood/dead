@@ -25,7 +25,7 @@ abstract final class AppTheme {
         outlineVariant: colors.borderSubtle,
         error: colors.statusError,
       ),
-      scaffoldBackgroundColor: colors.bgCanvas,
+      scaffoldBackgroundColor: Colors.transparent,
     );
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
@@ -61,6 +61,17 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xF0242C40),
+        contentTextStyle: const TextStyle(color: Color(0xFFF1F5FF)),
+        actionTextColor: const Color(0xFFAAC8FF),
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0x44FFFFFF)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

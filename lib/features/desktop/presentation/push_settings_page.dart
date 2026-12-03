@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/network_exceptions.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/shell_motion.dart';
+import '../../../core/widgets/liquid_glass_card.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/host_notice_providers.dart';
 import '../data/node_overview_client.dart';
@@ -61,13 +62,17 @@ class _PushFormState extends ConsumerState<_PushForm> {
   }
 
   Future<void> _save({bool? background}) async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || background == null && !_form.currentState!.validate()) {
+      return;
+    }
     setState(() => _saving = true);
     try {
       await savePushSettings(ref, widget.nodeId, (
-        url: _url.text.trim(),
-        topics: parseNtfyTopics(_topics.text)!,
-        token: _token.text.trim(),
+        url: background == null ? _url.text.trim() : widget.settings.url,
+        topics: background == null
+            ? parseNtfyTopics(_topics.text)!
+            : widget.settings.topics,
+        token: background == null ? _token.text.trim() : widget.settings.token,
         background: background ?? _background,
       ));
       if (!mounted) return;
@@ -129,91 +134,129 @@ class _PushFormState extends ConsumerState<_PushForm> {
 
   @override
   Widget build(BuildContext context) {
-    final detected = ref.watch(discoveredNtfyProvider);
     final registration = ref.watch(registeredPushChannelProvider);
     final channel = registration.valueOrNull;
-    final autoActive = channel != null && widget.settings.url.isEmpty;
+    final builtIn = channel?.builtIn == true;
+    final connected = ref.watch(ntfyConnectedProvider);
     final running = ref.watch(ntfyBackgroundActiveProvider);
-    return Form(
-      key: _form,
-      child: ListView(padding: shellListPadding(context), children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.hub_outlined),
-          title: Text(autoActive
-              ? '已由 Dockge 自动注册'
-              : registration.isLoading
-                  ? '正在注册 Dockge 推送通道'
-                  : channel != null
-                      ? '使用手动配置'
-                      : 'Dockge 自动通道未就绪'),
-          subtitle: Text(channel != null
-              ? channel.forwardConfigured
-                  ? '转发已启用'
-                  : '转发未启用'
-              : registration.hasError
-                  ? NetworkException.describe(registration.error!)
-                  : '可使用下方手动设置'),
-          trailing: channel == null && !registration.isLoading
-              ? IconButton(
-                  tooltip: '重新注册',
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () =>
-                      ref.invalidate(registeredPushChannelProvider))
-              : null,
-        ),
-        TextFormField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-                labelText: 'ntfy 地址',
-                helperText: autoActive
-                    ? channel.url.toString()
-                    : detected == null
-                        ? '留空时自动从 Dockge 发现'
-                        : '自动发现 $detected',
-                helperMaxLines: 2),
-            validator: (value) =>
-                (value?.trim().isNotEmpty ?? false) && webUri(value!) == null
-                    ? '请输入 HTTP 或 HTTPS 地址'
-                    : null),
-        const SizedBox(height: 12),
-        TextFormField(
-            controller: _topics,
-            decoration: const InputDecoration(
-                labelText: '订阅 Topic', helperText: '多个 Topic 用逗号分隔'),
-            validator: (value) => parseNtfyTopics(value ?? '') == null
-                ? '请填写有效的 Topic 名称'
-                : null),
-        const SizedBox(height: 12),
-        TextFormField(
-            controller: _token,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'ntfy Token（可选）')),
-        SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+    final mock = ref.watch(authProvider)?.isMock == true;
+    final String status;
+    if (mock) {
+      status = '演示模式';
+    } else if (builtIn) {
+      status = connected ? '已连接内置推送通道' : '正在连接内置推送通道';
+    } else if (connected) {
+      status = '已连接外部推送通道';
+    } else if (registration.isLoading) {
+      status = '正在连接 Dockge';
+    } else {
+      status = '推送通道未连接';
+    }
+
+    return ListView(padding: shellListPadding(context), children: [
+      LiquidGlassCard(
+        child: Column(children: [
+          ListTile(
+            leading: Icon(
+                connected ? Icons.check_circle_outline : Icons.hub_outlined),
+            title: Text(status),
+            subtitle: Text(channel?.url.toString() ??
+                (registration.hasError
+                    ? NetworkException.describe(registration.error!)
+                    : '登录支持内置推送的 Dockge 后自动连接')),
+            trailing: channel == null && !registration.isLoading && !mock
+                ? IconButton(
+                    tooltip: '重新连接',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () =>
+                        ref.invalidate(registeredPushChannelProvider),
+                  )
+                : null,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.phonelink_ring_outlined),
             title: const Text('后台常驻接收通知'),
             subtitle: Text(!supportsBackgroundPush
                 ? '当前平台仅支持前台订阅'
                 : running
                     ? 'Android 后台服务正在运行'
-                    : 'Android 会显示一条静默的常驻通知'),
+                    : '开启后显示一条静默常驻通知'),
             value: supportsBackgroundPush && _background,
-            onChanged: supportsBackgroundPush && !_saving
+            onChanged: supportsBackgroundPush && !_saving && !mock
                 ? (value) => _save(background: value)
-                : null),
-        FilledButton(
-            onPressed: _saving ? null : () => _save(),
-            child: const Text('保存通知设置')),
-        OutlinedButton.icon(
-            onPressed: supportsSystemPush && !_testing ? _test : null,
-            icon: const Icon(Icons.notifications_active_outlined),
-            label: const Text('本地测试弹窗')),
-        OutlinedButton.icon(
-            onPressed: autoActive && !_remoteTesting ? _testChannel : null,
-            icon: const Icon(Icons.send_outlined),
-            label: const Text('全链路测试推送')),
-      ]),
-    );
+                : null,
+          ),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: channel != null &&
+                !_remoteTesting &&
+                (builtIn || widget.settings.url.isEmpty)
+            ? _testChannel
+            : null,
+        icon: const Icon(Icons.send_outlined),
+        label: Text(_remoteTesting ? '正在测试…' : '全链路测试推送'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: supportsSystemPush && !_testing ? _test : null,
+        icon: const Icon(Icons.notifications_active_outlined),
+        label: const Text('本地测试弹窗'),
+      ),
+      const SizedBox(height: 12),
+      LiquidGlassCard(
+        child: ExpansionTile(
+          leading: const Icon(Icons.tune_rounded),
+          title: const Text('高级调试'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          children: [
+            if (builtIn)
+              Text('内置通道已自动配置。下方设置供旧版 Dockge 使用。',
+                  style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Form(
+              key: _form,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _url,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(labelText: 'ntfy 地址'),
+                      validator: (value) =>
+                          (value?.trim().isNotEmpty ?? false) &&
+                                  webUri(value!) == null
+                              ? '请输入 HTTP 或 HTTPS 地址'
+                              : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _topics,
+                      decoration: const InputDecoration(labelText: '订阅 Topic'),
+                      validator: (value) => parseNtfyTopics(value ?? '') == null
+                          ? '请填写有效的 Topic 名称'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: _token,
+                      obscureText: true,
+                      decoration:
+                          const InputDecoration(labelText: 'ntfy Token（可选）'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: _saving ? null : () => _save(),
+                      child: const Text('保存调试设置'),
+                    ),
+                  ]),
+            ),
+          ],
+        ),
+      ),
+    ]);
   }
 }

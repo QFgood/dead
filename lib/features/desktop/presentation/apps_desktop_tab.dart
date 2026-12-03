@@ -52,11 +52,12 @@ class AppsDesktopTab extends ConsumerWidget {
             const SectionTitle('已适配原生应用'),
             if (apps.isEmpty)
               const TactileCard(
+                  glass: true,
                   child: ListTile(
-                leading: Icon(Icons.apps_outlined),
-                title: Text('暂无已绑定的原生应用'),
-                subtitle: Text('可在设置中管理 Stack 与原生面板的绑定。'),
-              )),
+                    leading: Icon(Icons.apps_outlined),
+                    title: Text('暂无已绑定的原生应用'),
+                    subtitle: Text('可在设置中管理 Stack 与原生面板的绑定。'),
+                  )),
             if (apps.length <= 2)
               for (final (index, app) in apps.indexed)
                 Padding(
@@ -65,6 +66,7 @@ class AppsDesktopTab extends ConsumerWidget {
                   child: StaggeredEntrance(
                     index: index + 1,
                     child: TactileCard(
+                      glass: true,
                       onTap: () => _open(context, ref, app),
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -106,6 +108,7 @@ class AppsDesktopTab extends ConsumerWidget {
                     key: ValueKey(app.stackName),
                     index: index + 1,
                     child: TactileCard(
+                      glass: true,
                       onTap: () => _open(context, ref, app),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 7),

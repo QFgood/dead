@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show ValueChanged;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/io.dart';
 
@@ -136,6 +137,7 @@ class NtfyRealtimeService {
     required this.token,
     required this.onMessage,
     this.websocket,
+    this.onConnectionChanged,
   });
 
   final Uri base;
@@ -143,6 +145,7 @@ class NtfyRealtimeService {
   final List<String> topics;
   final String? token;
   final Future<void> Function(NtfyMessage) onMessage;
+  final ValueChanged<bool>? onConnectionChanged;
   final _random = Random();
   IOWebSocketChannel? _socket;
   StreamSubscription<dynamic>? _subscription;
@@ -175,7 +178,10 @@ class NtfyRealtimeService {
       if (!_active || !identical(_socket, socket) || frame is! String) return;
       try {
         final event = jsonDecode(frame);
-        if (jsonMap(event)['event'] == 'open') _attempt = 0;
+        if (jsonMap(event)['event'] == 'open') {
+          _attempt = 0;
+          onConnectionChanged?.call(true);
+        }
         final message = NtfyMessage.parse(event);
         if (message == null || !topics.contains(message.topic)) return;
         _since = message.id;
@@ -197,6 +203,7 @@ class NtfyRealtimeService {
   void _reconnect(IOWebSocketChannel socket) {
     if (!_active || !identical(_socket, socket)) return;
     _socket = null;
+    onConnectionChanged?.call(false);
     unawaited(_subscription?.cancel());
     _subscription = null;
     unawaited(socket.sink.close().catchError((Object _) {}));
@@ -207,6 +214,7 @@ class NtfyRealtimeService {
 
   Future<void> stop() async {
     _active = false;
+    onConnectionChanged?.call(false);
     _retry?.cancel();
     _retry = null;
     final socket = _socket;

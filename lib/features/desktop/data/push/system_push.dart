@@ -152,6 +152,20 @@ void startNtfyTask() {
 class _NtfyTask extends TaskHandler {
   final _inbox = NtfyInbox();
   NtfyRealtimeService? _connection;
+  String? _nodeId;
+  bool _connected = false;
+
+  void _reportConnection() {
+    FlutterForegroundTask.sendDataToMain({
+      'nodeId': _nodeId,
+      'connected': _connected,
+    });
+  }
+
+  @override
+  void onReceiveData(Object data) {
+    if (jsonMap(data)['request'] == 'push-status') _reportConnection();
+  }
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -163,6 +177,7 @@ class _NtfyTask extends TaskHandler {
     final topics = parseNtfyTopics(jsonString(config['topics']));
     final node = jsonString(config['nodeId']);
     if (base == null || topics == null || node.isEmpty) return;
+    _nodeId = node;
     final secure = const SecureStore();
     final token = await secure.read(activePushTokenKey(node)) ??
         await secure.read(pushTokenKey(node));
@@ -171,6 +186,10 @@ class _NtfyTask extends TaskHandler {
         websocket: parsePushWebsocket(jsonString(config['websocket'])),
         topics: topics,
         token: token,
+        onConnectionChanged: (connected) {
+          _connected = connected;
+          _reportConnection();
+        },
         onMessage: (message) async {
           if (!await _inbox.add(node, message)) return;
           FlutterForegroundTask.sendDataToMain({'nodeId': node});

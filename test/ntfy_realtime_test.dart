@@ -79,6 +79,22 @@ void main() {
     expect(scout.push, isEmpty);
   });
 
+  test('keeps the authenticated HTTPS origin for built-in push', () {
+    final channel = parseRegisteredPushChannel({
+      'enabled': true,
+      'builtIn': true,
+      'ntfyUrl': 'http://dockge:5001/ntfy',
+      'wsUrl': 'ws://dockge:5001/ntfy/dockdesk,system/ws',
+      'topics': ['dockdesk', 'system'],
+      'token': 'jwt',
+      'publishToken': 'publisher',
+    }, dockgeBase: Uri.parse('https://nas.example:8443'))!;
+    expect(channel.builtIn, isTrue);
+    expect(channel.websocket.toString(),
+        'wss://nas.example:8443/ntfy/dockdesk,system/ws');
+    expect(channel.publishUrl.toString(), 'https://nas.example:8443/ntfy');
+  });
+
   test('WebSocket authorizes, ignores control frames and reconnects', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

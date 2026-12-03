@@ -2,6 +2,7 @@ import 'package:dockdesk/app.dart';
 import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
 import 'package:dockdesk/core/widgets/glass_navigation_bar.dart';
+import 'package:dockdesk/core/widgets/liquid_glass_card.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
@@ -16,8 +17,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(AndroidFlutterLocalNotificationsPlugin.registerWith);
+  final dispatcher =
+      TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;
+  setUp(() {
+    dispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+  });
+  tearDown(dispatcher.clearAccessibilityFeaturesTestValue);
   _scoutFlow();
-  testWidgets('Scout 401 offers a direct Token settings dialog',
+  testWidgets(
+      'Scout 401 explains how to sign in without exposing a Token field',
       (tester) async {
     await tester.pumpWidget(const ProviderScope(
       child: MaterialApp(
@@ -30,10 +39,8 @@ void main() {
       ),
     ));
     expect(find.text('请求失败 (http://192.168.1.10:3004)'), findsOneWidget);
-    await tester.tap(find.text('去填 Token'));
-    await tester.pumpAndSettle();
-    expect(find.text('Agent API Token'), findsOneWidget);
-    expect(find.text('MEDIA_TRACK_AGENT_TOKEN'), findsOneWidget);
+    expect(find.text('请在巡影设置中登录 Web 会话后重试。'), findsOneWidget);
+    expect(find.text('去填 Token'), findsNothing);
   });
 
   testWidgets('Mock login can exercise a two-factor challenge', (tester) async {
@@ -64,11 +71,11 @@ void main() {
     expect(find.text('巡影 Scout'), findsOneWidget);
     final glass = find.byType(GlassNavigationBar);
     expect(tester.getRect(glass).bottom, 844);
-    final navigationButtons = find.descendant(
+    final dock = find.descendant(
       of: glass,
-      matching: find.byType(InkWell),
+      matching: find.byType(LiquidGlassCard),
     );
-    expect(tester.getRect(navigationButtons.first).bottom, 820);
+    expect(tester.getRect(dock), const Rect.fromLTRB(16, 758, 374, 820));
     expect(tester.takeException(), isNull);
   });
 

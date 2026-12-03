@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/liquid_glass_card.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/pulsing_dot.dart';
 import '../../../../core/widgets/service_icon_resolver.dart';
@@ -144,19 +146,7 @@ class _HostSystemCardState extends State<HostSystemCard>
     final memory = dark ? const Color(0xFF38D9A9) : const Color(0xFF087C64);
     final sample = _history.lastOrNull;
     final badge = widget.node.isMock ? 'Mock 演示' : 'LAN 直连';
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-            color: dark ? const Color(0x14FFFFFF) : const Color(0xFFC9D9F1)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? const [Color(0xFF1A2336), Color(0xFF121722)]
-              : const [Color(0xFFE8F0FF), Color(0xFFF8FAFF)],
-        ),
-      ),
+    return LiquidGlassCard(
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -317,18 +307,24 @@ class _Metric extends StatelessWidget {
                         fontWeight: FontWeight.w600))),
           ]),
           const SizedBox(height: 4),
-          AnimatedDefaultTextStyle(
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: percent),
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 220),
-            style: TextStyle(
+                : const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, child) => Text(
+              '${value.toStringAsFixed(1)}%',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
                 color: reading,
                 fontSize: 24,
                 height: 1.1,
                 fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()]),
-            child: Text('${percent.toStringAsFixed(1)}%',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(detail,

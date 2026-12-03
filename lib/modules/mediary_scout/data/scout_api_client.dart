@@ -87,7 +87,7 @@ class ScoutApiClient implements ScoutClient {
   String? _token;
 
   static String tokenKey(String scope) => 'scout-token:$scope';
-  static const agentAccess = '请配置 Agent API Token 以启用原生搜索与获取功能。';
+  static const agentAccess = '巡影接口需要登录，请在巡影设置中登录 Web 会话。';
 
   @override
   bool get isMock => false;
