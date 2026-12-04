@@ -285,7 +285,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       leading: const Icon(Icons.dns_outlined),
                       title: Text(node.label),
                       subtitle: Text(node.address),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const ListEndBadge.chevron(),
                       onTap: _busy ? null : () => _connect(node),
                     )),
                   const SizedBox(height: 14),

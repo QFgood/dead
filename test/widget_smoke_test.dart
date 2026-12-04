@@ -1,8 +1,7 @@
 import 'package:dockdesk/app.dart';
 import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
-import 'package:dockdesk/core/widgets/glass_navigation_bar.dart';
-import 'package:dockdesk/core/widgets/liquid_glass_card.dart';
+import 'package:dockdesk/core/widgets/oled_navigation_bar.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
@@ -69,14 +68,35 @@ void main() {
     await tester.tap(find.text('验证'));
     await tester.pumpAndSettle();
     expect(find.text('巡影 Scout'), findsOneWidget);
-    final glass = find.byType(GlassNavigationBar);
-    expect(tester.getRect(glass).bottom, 844);
+    final navigation = find.byType(OledNavigationBar);
+    expect(tester.getRect(navigation).bottom, 844);
     final dock = find.descendant(
-      of: glass,
-      matching: find.byType(LiquidGlassCard),
+      of: navigation,
+      matching: find.byKey(const ValueKey('oled-dock-surface')),
     );
-    expect(tester.getRect(dock), const Rect.fromLTRB(16, 758, 374, 820));
+    expect(tester.getRect(dock), const Rect.fromLTRB(16, 756, 374, 820));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('OLED dashboard rests when no metrics or interaction change',
+      (tester) async {
+    _mobileViewport(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures();
+    await _loginDemo(tester);
+    final navigation = find.byType(OledNavigationBar);
+    final glow =
+        find.descendant(of: navigation, matching: find.byType(CustomPaint));
+    expect(glow, paintsNothing);
+    expect(Theme.of(tester.element(navigation)).scaffoldBackgroundColor,
+        Colors.black);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await _tapTab(tester, '设置');
+    expect(tester.widget<OledNavigationBar>(navigation).selectedIndex, 2);
+    expect(glow, paintsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets(
@@ -298,7 +318,7 @@ void _reduceMotion(WidgetTester tester) {
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(find.descendant(
-      of: find.byType(GlassNavigationBar), matching: find.text(label)));
+      of: find.byType(OledNavigationBar), matching: find.text(label)));
   await tester.pumpAndSettle();
 }
 
@@ -360,7 +380,16 @@ void _scoutFlow() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await _tapTab(tester, '活动');
+    final dock = find.byType(OledNavigationBar);
+    final library = find.descendant(of: dock, matching: find.text('媒体库'));
+    final activity = find.descendant(of: dock, matching: find.text('活动'));
+    final drag = await tester.startGesture(tester.getCenter(library));
+    await drag.moveTo(tester.getCenter(activity));
+    await tester.pump();
+    expect(tester.widget<OledNavigationBar>(dock).selectedIndex, 1);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.widget<OledNavigationBar>(dock).selectedIndex, 2);
     expect(find.textContaining('正在校验'), findsOneWidget);
     await tester.tap(find.text('取消').hitTestable().first);
     await tester.pumpAndSettle();

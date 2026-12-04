@@ -120,7 +120,6 @@ class _HostNoticeCardState extends State<HostNoticeCard> {
                 const CustomSemanticsAction(label: '删除通知'): widget.onDelete,
               },
               child: TactileCard(
-                glass: true,
                 onTap: _open,
                 child: Padding(
                   padding: const EdgeInsets.all(13),

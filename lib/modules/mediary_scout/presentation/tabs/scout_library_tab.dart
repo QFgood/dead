@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../core/widgets/app_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
@@ -133,7 +135,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(
                             '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const ListEndBadge.chevron(),
                       ),
                     ),
                   ),

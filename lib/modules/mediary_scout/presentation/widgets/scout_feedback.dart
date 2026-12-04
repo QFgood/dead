@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shimmer/shimmer.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -19,14 +18,14 @@ class ScoutFeedback extends StatelessWidget {
     final colors = AppColors.of(context);
     final error = this.error;
     if (error == null) {
-      return Shimmer.fromColors(
-          baseColor: colors.bgSurfaceElevated,
-          highlightColor: colors.bgSurface,
-          child: const Column(children: [
-            SizedBox(width: double.infinity, height: 74, child: Card()),
-            SizedBox(height: 12),
-            SizedBox(width: double.infinity, height: 74, child: Card()),
-          ]));
+      return Semantics(
+        label: '正在加载',
+        child: const Column(children: [
+          SizedBox(width: double.infinity, height: 74, child: Card()),
+          SizedBox(height: 12),
+          SizedBox(width: double.infinity, height: 74, child: Card()),
+        ]),
+      );
     }
     final message = NetworkException.describeRequest(error);
     final instance = this.instance;

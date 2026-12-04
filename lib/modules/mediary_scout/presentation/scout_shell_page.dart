@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/app_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/glass_navigation_bar.dart';
+import '../../../core/widgets/oled_navigation_bar.dart';
 import '../../../core/widgets/shell_motion.dart';
 import '../../../core/module/bound_docker_app.dart';
 import '../../../core/network/network_exceptions.dart';
@@ -126,7 +128,23 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
-        title: const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
+            if (storages.length >= 2)
+              Text(
+                storages
+                        .where((drive) => drive.id == storage)
+                        .firstOrNull
+                        ?.label ??
+                    '工作区',
+                style: Theme.of(context).textTheme.labelSmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
         leading: IconButton(
             tooltip: '返回桌面',
             onPressed: () => Navigator.maybePop(context),
@@ -143,27 +161,11 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 for (final drive in storages)
                   PopupMenuItem(value: drive.id, child: Text(drive.label)),
               ],
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.cloud_outlined, size: 18),
-                      const SizedBox(width: 4),
-                      ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 85),
-                          child: Text(
-                              storages
-                                      .where((drive) => drive.id == storage)
-                                      .firstOrNull
-                                      ?.label ??
-                                  '工作区',
-                              overflow: TextOverflow.ellipsis)),
-                      const Icon(Icons.expand_more, size: 16),
-                    ],
-                  )),
+              style: AppBarAction.styleOf(context),
+              icon: const Icon(Icons.cloud_outlined, size: 19),
             ),
-          IconButton(
+          if (storages.length >= 2) const SizedBox(width: 8),
+          AppBarAction(
               tooltip: '打开原版 WebUI',
               onPressed: () =>
                   openWebPanel(context, '巡影 WebUI', instance.url, mock: mock),
@@ -199,7 +201,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           ]),
         ),
       ]),
-      bottomNavigationBar: GlassNavigationBar(
+      bottomNavigationBar: OledNavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: _select,
         destinations: [

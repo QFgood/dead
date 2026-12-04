@@ -16,13 +16,12 @@ class HostSettingsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system;
+    final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark;
     final node = ref.watch(authProvider);
     return ListView(padding: shellListPadding(context), children: [
       Text('设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('外观'),
       TactileCard(
-          glass: true,
           child: Padding(
               padding: const EdgeInsets.all(14),
               child: SegmentedButton<ThemeMode>(
@@ -44,7 +43,6 @@ class HostSettingsTab extends ConsumerWidget {
               ))),
       const SectionTitle('原生应用'),
       TactileCard(
-        glass: true,
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
           builder: (_) => const StackBindingsPage(),
         )),
@@ -52,52 +50,50 @@ class HostSettingsTab extends ConsumerWidget {
           leading: Icon(Icons.tune_rounded),
           title: Text('应用端口管理'),
           subtitle: Text('查看连接地址、覆盖端口或绑定原生面板'),
-          trailing: Icon(Icons.chevron_right_rounded),
+          trailing: ListEndBadge.chevron(),
         ),
       ),
       const SectionTitle('通知'),
       TactileCard(
-        glass: true,
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
           builder: (_) => const PushSettingsPage(),
         )),
         child: const ListTile(
           leading: Icon(Icons.notifications_outlined),
           title: Text('通知与推送'),
-          trailing: Icon(Icons.chevron_right_rounded),
+          trailing: ListEndBadge.chevron(),
         ),
       ),
       const SectionTitle('关于'),
       const AppUpdateTile(),
       const SectionTitle('节点'),
       TactileCard(
-          glass: true,
           child: Column(children: [
-            if (node != null)
-              ListTile(
-                  leading: const Icon(Icons.dns_outlined),
-                  title: Text(node.label),
-                  subtitle: Text(node.address)),
-            TactileCard(
-                surface: false,
-                child: const ListTile(
-                    leading: Icon(Icons.add), title: Text('添加节点')),
-                onTap: () => context.push('/login')),
-            TactileCard(
-                surface: false,
-                child: const ListTile(
-                    leading: Icon(Icons.logout), title: Text('退出登录')),
-                onTap: () async {
-                  if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
-                          action: '退出登录') ||
-                      !context.mounted) {
-                    return;
-                  }
-                  final auth = ref.read(authProvider.notifier);
-                  context.go('/login');
-                  await auth.logout();
-                }),
-          ])),
+        if (node != null)
+          ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: Text(node.label),
+              subtitle: Text(node.address)),
+        TactileCard(
+            surface: false,
+            child:
+                const ListTile(leading: Icon(Icons.add), title: Text('添加节点')),
+            onTap: () => context.push('/login')),
+        TactileCard(
+            surface: false,
+            child: const ListTile(
+                leading: Icon(Icons.logout), title: Text('退出登录')),
+            onTap: () async {
+              if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
+                      action: '退出登录') ||
+                  !context.mounted) {
+                return;
+              }
+              final auth = ref.read(authProvider.notifier);
+              context.go('/login');
+              await auth.logout();
+            }),
+      ])),
     ]);
   }
 }

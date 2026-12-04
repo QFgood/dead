@@ -1,7 +1,7 @@
 name: dockdesk
 description: Native mobile dashboard for private Docker services.
 publish_to: none
-version: 0.1.7+4008
+version: 0.1.8+4010
 environment:
   sdk: ^3.5.0
 dependencies:
@@ -23,7 +23,6 @@ dependencies:
   pub_semver: ^2.1.5
   url_launcher: ^6.3.1
   intl: ^0.19.0
-  shimmer: ^3.0.0
   flutter_local_notifications: 19.4.2
   flutter_foreground_task: 9.1.0
   web_socket_channel: ^3.0.3

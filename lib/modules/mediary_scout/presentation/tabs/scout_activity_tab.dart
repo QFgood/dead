@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -92,6 +93,15 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       if (!mounted || generation != _generation) return;
       final feed = await client.activity(widget.storage);
       if (mounted && generation == _generation) {
+        final previous = _feed;
+        if (_error == null &&
+            previous != null &&
+            previous.canManage == feed.canManage &&
+            _sameRows(previous.active, feed.active) &&
+            _sameRows(previous.recent, feed.recent)) {
+          _feed = feed;
+          return;
+        }
         setState(() {
           _feed = feed;
           _error = null;
@@ -102,6 +112,38 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
     } finally {
       if (generation == _generation) _busy = false;
     }
+  }
+
+  bool _sameRows(List<ScoutActivity> previous, List<ScoutActivity> next) {
+    if (previous.length != next.length) return false;
+    for (var i = 0; i < next.length; i++) {
+      final before = previous[i];
+      final after = next[i];
+      if ((
+                before.id,
+                before.title,
+                before.status,
+                before.seasonLabel,
+                before.position,
+                before.missing,
+                before.percent,
+                before.step
+              ) !=
+              (
+                after.id,
+                after.title,
+                after.status,
+                after.seasonLabel,
+                after.position,
+                after.missing,
+                after.percent,
+                after.step
+              ) ||
+          !listEquals(before.seasons, after.seasons)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> _manage(ScoutActivity item, {required bool cancel}) async {
@@ -168,15 +210,20 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
               detail: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                        value: item.percent == null
-                            ? null
-                            : item.percent!.clamp(0, 100) / 100),
+                    if (item.percent case final percent?) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: percent.clamp(0, 100) / 100,
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Text([
                       if (item.percent != null) '${item.percent}%',
-                      if (item.step.isNotEmpty) item.step
+                      if (item.step.isNotEmpty)
+                        item.step
+                      else if (item.percent == null)
+                        '正在获取',
                     ].join(' · ')),
                   ])),
         if (feed.active.every((item) => item.queued))
@@ -191,10 +238,9 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
                   spacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text([
-                      if (item.position != null) '第 ${item.position} 位',
-                      '缺 ${item.missing} 集'
-                    ].join(' · ')),
+                    if (item.position case final position?)
+                      Text('第 $position 位'),
+                    ListEndBadge(child: Text('缺 ${item.missing} 集')),
                     if (feed.canManage && item.id.isNotEmpty)
                       TextButton(
                           style: TextButton.styleFrom(
@@ -243,7 +289,7 @@ class _ActivityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: 12),
         child: StaggeredEntrance(
           key: ValueKey(item.id),
           index: index,

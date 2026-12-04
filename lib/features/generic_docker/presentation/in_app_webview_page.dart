@@ -101,25 +101,28 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
         appBar: AppBar(
             title: Text(widget.title, overflow: TextOverflow.ellipsis),
             actions: [
-              IconButton(
+              AppBarAction(
                   tooltip: '后退',
                   onPressed: widget.mock
                       ? (_page == 0 ? null : () => setState(() => _page = 0))
                       : () => _controller?.goBack(),
                   icon: const Icon(Icons.arrow_back_ios_new, size: 16)),
-              IconButton(
+              const SizedBox(width: 6),
+              AppBarAction(
                   tooltip: '前进',
                   onPressed: widget.mock
                       ? (_page == 1 ? null : () => setState(() => _page = 1))
                       : () => _controller?.goForward(),
                   icon: const Icon(Icons.arrow_forward_ios, size: 16)),
-              IconButton(
+              const SizedBox(width: 6),
+              AppBarAction(
                   tooltip: '刷新网页',
                   onPressed: widget.mock
                       ? () => showMessage(context, '已刷新模拟面板')
                       : () => _controller?.reload(),
                   icon: const Icon(Icons.refresh)),
-              IconButton(
+              const SizedBox(width: 6),
+              AppBarAction(
                   tooltip: '外部浏览器打开',
                   onPressed: _external,
                   icon: const Icon(Icons.open_in_new)),

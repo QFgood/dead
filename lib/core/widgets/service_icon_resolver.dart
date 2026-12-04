@@ -83,22 +83,7 @@ class ServiceIcon extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [style.start, style.end],
           ),
-          border: Border.all(color: const Color(0x32FFFFFF)),
-          boxShadow: [
-            BoxShadow(
-                color: style.start.withValues(alpha: .26),
-                blurRadius: 10,
-                offset: const Offset(0, 4)),
-          ],
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x29FFFFFF), Color(0x00FFFFFF)],
-            stops: [0, .42],
-          ),
+          border: Border.all(color: const Color(0x1AFFFFFF)),
         ),
         child: Icon(style.icon, size: size * .5, color: Colors.white),
       );

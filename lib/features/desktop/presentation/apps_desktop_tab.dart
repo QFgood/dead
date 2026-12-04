@@ -52,21 +52,19 @@ class AppsDesktopTab extends ConsumerWidget {
             const SectionTitle('已适配原生应用'),
             if (apps.isEmpty)
               const TactileCard(
-                  glass: true,
                   child: ListTile(
-                    leading: Icon(Icons.apps_outlined),
-                    title: Text('暂无已绑定的原生应用'),
-                    subtitle: Text('可在设置中管理 Stack 与原生面板的绑定。'),
-                  )),
+                leading: Icon(Icons.apps_outlined),
+                title: Text('暂无已绑定的原生应用'),
+                subtitle: Text('可在设置中管理 Stack 与原生面板的绑定。'),
+              )),
             if (apps.length <= 2)
               for (final (index, app) in apps.indexed)
                 Padding(
                   key: ValueKey(app.stackName),
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: StaggeredEntrance(
                     index: index + 1,
                     child: TactileCard(
-                      glass: true,
                       onTap: () => _open(context, ref, app),
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -82,7 +80,7 @@ class AppsDesktopTab extends ConsumerWidget {
                                 const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text('${app.stackName} · ${_endpoint(app)}',
                             maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: const Icon(Icons.chevron_right_rounded),
+                        trailing: const ListEndBadge.chevron(),
                       ),
                     ),
                   ),
@@ -97,8 +95,8 @@ class AppsDesktopTab extends ConsumerWidget {
               return SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: width >= 360 ? 3 : 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
                   mainAxisExtent: 118,
                 ),
                 itemCount: apps.length,
@@ -108,7 +106,6 @@ class AppsDesktopTab extends ConsumerWidget {
                     key: ValueKey(app.stackName),
                     index: index + 1,
                     child: TactileCard(
-                      glass: true,
                       onTap: () => _open(context, ref, app),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 7),
