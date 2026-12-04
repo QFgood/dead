@@ -1,7 +1,7 @@
 name: dockdesk
 description: Native mobile dashboard for private Docker services.
 publish_to: none
-version: 0.1.9+4012
+version: 0.1.10+4013
 environment:
   sdk: ^3.5.0
 dependencies:

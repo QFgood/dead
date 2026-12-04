@@ -17,6 +17,11 @@ bool get supportsSystemPush =>
 bool get supportsBackgroundPush =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+const _notificationDrawable = 'ic_stat_dockdesk';
+const _foregroundNotificationIcon = NotificationIcon(
+  metaDataName: 'com.qfgood.dockdesk.foreground_notification_icon',
+);
+
 class SystemPush {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
@@ -43,7 +48,7 @@ class SystemPush {
     if (!supportsSystemPush) return;
     await _plugin.initialize(
         const InitializationSettings(
-            android: AndroidInitializationSettings('ic_stat_dockdesk'),
+            android: AndroidInitializationSettings(_notificationDrawable),
             iOS: DarwinInitializationSettings(
                 requestAlertPermission: false,
                 requestSoundPermission: false,
@@ -127,7 +132,7 @@ class SystemPush {
                 playSound: true,
                 enableVibration: true,
                 category: AndroidNotificationCategory.message,
-                icon: 'ic_stat_dockdesk'),
+                icon: _notificationDrawable),
             iOS: DarwinNotificationDetails(
                 presentAlert: true,
                 presentBanner: true,
@@ -166,6 +171,12 @@ Future<void> startNtfyBackground(PushConnection config,
         'nodeId': config.nodeId,
         'topics': config.topics,
       }));
+  if (restart) {
+    // Restart reuses persisted notification options, including on upgrades.
+    final updated = await FlutterForegroundTask.updateService(
+        notificationIcon: _foregroundNotificationIcon);
+    if (updated is ServiceRequestFailure) throw updated.error;
+  }
   final result = restart
       ? await FlutterForegroundTask.restartService()
       : await FlutterForegroundTask.startService(
@@ -173,6 +184,7 @@ Future<void> startNtfyBackground(PushConnection config,
           serviceTypes: [ForegroundServiceTypes.dataSync],
           notificationTitle: 'DockDesk 正在接收通知',
           notificationText: '保持 ntfy 订阅连接',
+          notificationIcon: _foregroundNotificationIcon,
           callback: startNtfyTask);
   if (result is ServiceRequestFailure) throw result.error;
 }
