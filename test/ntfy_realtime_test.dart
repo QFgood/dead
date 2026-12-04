@@ -2,15 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/features/auth/data/dockge_client.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/desktop/data/host_notice_providers.dart';
 import 'package:dockdesk/features/desktop/data/push/ntfy_realtime_service.dart';
 import 'package:dockdesk/features/desktop/data/push/push_settings.dart';
+import 'package:dockdesk/features/desktop/data/push/system_push.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_config.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_poster.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -106,6 +110,11 @@ void main() {
       }
     });
     server.listen((request) async {
+      if (request.uri.path.endsWith('/sse')) {
+        request.response.statusCode = 404;
+        await request.response.close();
+        return;
+      }
       connections.add(request);
       final ordinal = connections.length;
       final socket = await WebSocketTransformer.upgrade(request);
@@ -143,6 +152,86 @@ void main() {
     expect(connections.last.uri.queryParameters['since'], 'm1');
   });
 
+  test('timed out WebSocket falls back to SSE and delivers the alert',
+      () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    const notifications =
+        MethodChannel('dexterous.com/flutter/local_notifications');
+    final pluginCalls = <MethodCall>[];
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(notifications,
+        (call) async {
+      pluginCalls.add(call);
+      return switch (call.method) {
+        'initialize' || 'areNotificationsEnabled' => true,
+        _ => null,
+      };
+    });
+    addTearDown(() => binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(notifications, null));
+    final push = SystemPush();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final requests = <String>[];
+    final transports = <String?>[];
+    final diagnostics = <String>[];
+    final connected = Completer<void>();
+    final delivered = Completer<NtfyMessage>();
+    server.listen((request) async {
+      requests.add(request.uri.path);
+      if (request.uri.path.endsWith('/ws')) return;
+      expect(request.headers.value('authorization'), 'Bearer private-token');
+      expect(request.headers.value('accept'), 'text/event-stream');
+      final response = request.response;
+      response.headers.contentType =
+          ContentType('text', 'event-stream', charset: 'utf-8');
+      response.bufferOutput = false;
+      response.write(': keepalive\n\n');
+      await response.flush();
+      await connected.future;
+      response
+          .write('data: {"event":"message","id":"sse-1","topic":"system",\n');
+      response.write(
+          'data: "time":1700000000,"title":"SSE alert","message":"hello"}\n\n');
+      await response.flush();
+    });
+    final service = NtfyRealtimeService(
+      base: Uri.parse('http://127.0.0.1:${server.port}/ntfy'),
+      topics: const ['system'],
+      token: 'private-token',
+      handshakeTimeout: const Duration(milliseconds: 200),
+      onTransportChanged: (transport) {
+        transports.add(transport);
+        if (transport == 'SSE') connected.complete();
+      },
+      onDiagnostic: diagnostics.add,
+      onMessage: (message) async {
+        try {
+          await push.show('node', message);
+          delivered.complete(message);
+        } catch (error, stack) {
+          delivered.completeError(error, stack);
+        }
+      },
+    );
+    addTearDown(service.stop);
+    final alert = await HttpOverrides.runWithHttpOverrides(() {
+      service.start();
+      return delivered.future.timeout(const Duration(seconds: 5));
+    }, _LoopbackHttpOverrides());
+    expect(alert.id, 'sse-1');
+    expect(alert.title, 'SSE alert');
+    final show = pluginCalls.singleWhere((call) => call.method == 'show');
+    final android = jsonMap(jsonMap(show.arguments)['platformSpecifics']);
+    expect(android['channelId'], 'dockdesk_heads_up_v2');
+    expect(android['importance'], Importance.max.value);
+    expect(android['playSound'], true);
+    expect(android['enableVibration'], true);
+    expect(requests, ['/ntfy/system/ws', '/ntfy/system/sse']);
+    expect(transports, [null, 'SSE']);
+    expect(diagnostics.join(' '), isNot(contains('private-token')));
+  });
+
   test(
       'bridged events replace the matching inbox entry without changing its local ID',
       () {
@@ -161,3 +250,5 @@ void main() {
     expect(merged.single.remoteId, '1');
   });
 }
+
+class _LoopbackHttpOverrides extends HttpOverrides {}

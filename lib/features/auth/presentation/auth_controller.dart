@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +21,50 @@ final recentNodesProvider = FutureProvider<List<ServerNode>>((ref) async {
       .map((node) => ServerNode.fromJson(jsonMap(node)))
       .where((node) => node.host.isNotEmpty)
       .toList();
+});
+
+const _lastSessionKey = 'dockdesk:last-session';
+typedef _SavedSession = ({
+  ServerNode node,
+  String? token,
+  String? password,
+  bool active
+});
+
+Future<_SavedSession?> _readLastSession(SecureStore secure) async {
+  final value =
+      await secure.read(_lastSessionKey).timeout(const Duration(seconds: 3));
+  if (value == null) return null;
+  final data = jsonMap(jsonDecode(value));
+  final node = ServerNode.fromJson(jsonMap(data['node']));
+  if (node.host.isEmpty ||
+      node.isMock ||
+      webUri(node.baseUrl) == null ||
+      node.port < 1 ||
+      node.port > 65535) {
+    return null;
+  }
+  return (
+    node: node,
+    token: data['token'] is String ? data['token'] as String : null,
+    password: data['password'] is String ? data['password'] as String : null,
+    active: data['active'] == true,
+  );
+}
+
+final lastLoginNodeProvider = FutureProvider<ServerNode?>((ref) async {
+  final recent = ref.watch(recentNodesProvider.future);
+  try {
+    final session = await _readLastSession(ref.watch(secureStoreProvider));
+    if (session != null) return session.node;
+  } catch (_) {
+    // Secure storage may be unavailable on this device.
+  }
+  return (await recent).firstOrNull;
+});
+
+final restoreSessionProvider = FutureProvider<void>((ref) async {
+  await ref.read(authProvider.notifier).restore();
 });
 
 final stacksProvider = StateProvider<List<BoundDockerApp>>((ref) => const []);
@@ -50,6 +96,8 @@ class AuthController extends Notifier<ServerNode?> {
   List<BoundDockerApp> _raw = const [];
   bool _connecting = false;
   int _bindingRevision = 0;
+  int _sessionRevision = 0;
+  Future<void> _credentialWrites = Future.value();
 
   @override
   ServerNode? build() {
@@ -60,28 +108,122 @@ class AuthController extends Notifier<ServerNode?> {
   String _key(ServerNode node) => 'dockge:${node.id}';
   String _bindingKey(ServerNode node, String stack) => 'app:${node.id}:$stack';
 
+  Future<void> _writeCredentials(Future<void> Function() write) {
+    final operation = _credentialWrites.then((_) => write());
+    _credentialWrites = operation.catchError((Object _) {});
+    return operation;
+  }
+
+  Future<void> _saveSession(SecureStore secure, ServerNode node,
+      {String? token, String? password, required bool active}) async {
+    await secure.write(
+        _lastSessionKey,
+        jsonEncode({
+          'node': node.toJson(),
+          'active': active,
+          if (token != null) 'token': token,
+          if (password != null) 'password': password,
+        }));
+    ref.invalidate(lastLoginNodeProvider);
+  }
+
+  Future<void> restore() async {
+    final revision = _sessionRevision;
+    final secure = ref.read(secureStoreProvider);
+    _SavedSession? saved;
+    try {
+      saved = await _readLastSession(secure);
+      if (saved == null) {
+        final node = (await ref.read(recentNodesProvider.future)).firstOrNull;
+        if (node == null) return;
+        final token = await secure.read(_key(node));
+        if (token == null) return;
+        saved = (node: node, token: token, password: null, active: true);
+      }
+    } catch (_) {
+      return;
+    }
+    if (!saved.active || _connecting || revision != _sessionRevision) return;
+    state ??= saved.node;
+    try {
+      await _connect(saved.node,
+          token: saved.token, password: saved.password, preferToken: true);
+    } catch (error) {
+      if (revision != _sessionRevision) return;
+      if (_authenticationFailure(error) || error is TwoFactorRequired) {
+        await logout(failedNode: saved.node);
+        return;
+      }
+      state = saved.node;
+      ref.read(syncErrorProvider.notifier).state =
+          NetworkException.describeRequest(error);
+      if (saved.token != null) {
+        ref.read(nodeSessionTokenProvider.notifier).state =
+            (nodeId: saved.node.id, token: saved.token!);
+      }
+    }
+  }
+
+  bool _authenticationFailure(Object error) =>
+      error is NetworkException && [401, 403].contains(error.status);
+
   Future<void> connect(ServerNode node,
       {String? password, String? totp}) async {
+    await _connect(node, password: password, totp: totp);
+  }
+
+  Future<void> _connect(ServerNode node,
+      {String? password,
+      String? totp,
+      String? token,
+      bool preferToken = false}) async {
     if (_connecting || ref.read(syncBusyProvider)) return;
     _connecting = true;
+    final revision = _sessionRevision;
     DockgeClient? pending;
     try {
       final secure = ref.read(secureStoreProvider);
-      final saved = !node.isMock && password == null
-          ? await secure.read(_key(node))
-          : null;
-      if (!node.isMock && password == null && saved == null) {
-        throw const NetworkException('请重新输入密码。', status: 401);
+      if (!node.isMock && password == null && token == null) {
+        token = await secure.read(_key(node));
+        if (token == null) {
+          throw const NetworkException('请重新输入密码。', status: 401);
+        }
       }
-      final (client, token, apps) = await ref
-          .read(dockgeRepositoryProvider)
-          .connect(node, password: password, totp: totp, token: saved);
+      final repository = ref.read(dockgeRepositoryProvider);
+      Future<(DockgeClient, String, List<BoundDockerApp>)> open(String? jwt) =>
+          repository.connect(node, password: password, totp: totp, token: jwt);
+      final (client, jwt, apps) = await (() async {
+        try {
+          return await open(token);
+        } catch (error) {
+          if (!preferToken ||
+              token == null ||
+              password == null ||
+              !_authenticationFailure(error)) {
+            rethrow;
+          }
+          return open(null);
+        }
+      })();
       pending = client;
+      if (revision != _sessionRevision) return;
       final bound = await _bind(node, apps);
+      if (revision != _sessionRevision) return;
       final prefs = ref.read(prefsStoreProvider);
       if (!node.isMock) {
-        await secure.write(_key(node), token);
+        final previous =
+            password == null ? await _readLastSession(secure) : null;
         final recent = await ref.read(recentNodesProvider.future);
+        await _writeCredentials(() async {
+          if (revision != _sessionRevision) return;
+          await secure.write(_key(node), jwt);
+          await _saveSession(secure, node,
+              token: jwt,
+              password: password ??
+                  (previous?.node.id == node.id ? previous?.password : null),
+              active: true);
+        });
+        if (revision != _sessionRevision) return;
         await prefs.writeJson('nodes', [
           node.toJson(),
           for (final old in recent)
@@ -89,6 +231,7 @@ class AuthController extends Notifier<ServerNode?> {
         ]);
         ref.invalidate(recentNodesProvider);
       }
+      if (revision != _sessionRevision) return;
       _client?.close();
       _client = client;
       pending = null;
@@ -96,7 +239,7 @@ class AuthController extends Notifier<ServerNode?> {
       ref.read(stacksProvider.notifier).state = bound;
       ref.read(transportProvider.notifier).state = client.transport;
       ref.read(nodeSessionTokenProvider.notifier).state =
-          node.isMock ? null : (nodeId: node.id, token: token);
+          node.isMock ? null : (nodeId: node.id, token: jwt);
       ref.read(syncErrorProvider.notifier).state = null;
       state = node;
     } finally {
@@ -191,10 +334,9 @@ class AuthController extends Notifier<ServerNode?> {
   Future<void> sync({String? stack, StackAction? action}) async {
     final client = _client;
     final node = state;
-    if (_connecting ||
-        ref.read(syncBusyProvider) ||
-        client == null ||
-        node == null) {
+    if (_connecting || ref.read(syncBusyProvider) || node == null) return;
+    if (client == null) {
+      await restore();
       return;
     }
     ref.read(syncBusyProvider.notifier).state = true;
@@ -218,6 +360,14 @@ class AuthController extends Notifier<ServerNode?> {
         ref.read(syncErrorProvider.notifier).state = null;
       }
     } catch (error) {
+      if (action == null &&
+          identical(_client, client) &&
+          !node.isMock &&
+          _authenticationFailure(error)) {
+        ref.read(syncBusyProvider.notifier).state = false;
+        await restore();
+        return;
+      }
       if (action == null && identical(_client, client)) {
         ref.read(syncErrorProvider.notifier).state =
             NetworkException.describe(error);
@@ -228,16 +378,24 @@ class AuthController extends Notifier<ServerNode?> {
     }
   }
 
-  Future<void> logout() async {
-    final node = state;
+  Future<void> logout({ServerNode? failedNode}) async {
+    final node = failedNode ?? state;
+    _sessionRevision++;
     _client?.close();
     _client = null;
     _raw = const [];
     ref.read(stacksProvider.notifier).state = const [];
+    ref.read(transportProvider.notifier).state = '';
     state = null;
     ref.read(nodeSessionTokenProvider.notifier).state = null;
-    if (node != null && !node.isMock) {
-      await ref.read(secureStoreProvider).delete(_key(node));
-    }
+    if (node == null) return;
+    final secure = ref.read(secureStoreProvider);
+    await _writeCredentials(() async {
+      final lastNode =
+          node.isMock ? (await _readLastSession(secure))?.node : node;
+      if (lastNode == null) return;
+      await _saveSession(secure, lastNode, active: false);
+      await secure.delete(_key(lastNode));
+    });
   }
 }

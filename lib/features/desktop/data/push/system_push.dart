@@ -20,19 +20,26 @@ bool get supportsBackgroundPush =>
 class SystemPush {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void>? _ready;
+  void Function(String? node)? _onTap;
   static const channel = AndroidNotificationChannel(
-    'dockdesk_alerts_v1',
-    'DockDesk 消息提醒',
+    'dockdesk_heads_up_v2',
+    'DockDesk 即时通知',
     description: 'Docker 和巡影的即时消息',
     importance: Importance.max,
     playSound: true,
     enableVibration: true,
   );
 
-  Future<void> initialize({void Function(String? node)? onTap}) =>
-      _ready ??= _initialize(onTap);
+  Future<void> initialize({void Function(String? node)? onTap}) {
+    if (onTap != null) _onTap = onTap;
+    return _ready ??=
+        _initialize().catchError((Object error, StackTrace stack) {
+      _ready = null;
+      Error.throwWithStackTrace(error, stack);
+    });
+  }
 
-  Future<void> _initialize(void Function(String?)? onTap) async {
+  Future<void> _initialize() async {
     if (!supportsSystemPush) return;
     await _plugin.initialize(
         const InitializationSettings(
@@ -42,7 +49,7 @@ class SystemPush {
                 requestSoundPermission: false,
                 requestBadgePermission: false)),
         onDidReceiveNotificationResponse: (response) =>
-            onTap?.call(response.payload));
+            _onTap?.call(response.payload));
     await _plugin
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
@@ -59,11 +66,10 @@ class SystemPush {
   Future<bool> requestPermission() async {
     await initialize();
     if (supportsBackgroundPush) {
-      return await _plugin
-              .resolvePlatformSpecificImplementation<
-                  AndroidFlutterLocalNotificationsPlugin>()
-              ?.requestNotificationsPermission() ??
-          false;
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (await android?.areNotificationsEnabled() == true) return true;
+      return await android?.requestNotificationsPermission() ?? false;
     }
     if (supportsSystemPush) {
       return await _plugin
@@ -75,9 +81,36 @@ class SystemPush {
     return false;
   }
 
+  Future<void> verifyBannerSettings() async {
+    if (!supportsBackgroundPush) return;
+    await initialize();
+    final android = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (await android?.areNotificationsEnabled() == false) {
+      throw const NetworkException(
+          'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。');
+    }
+    final channels = await android?.getNotificationChannels();
+    final configured =
+        channels?.where((item) => item.id == channel.id).firstOrNull;
+    if (configured != null &&
+        configured.importance.value < Importance.high.value) {
+      throw const NetworkException('系统已降低「DockDesk 即时通知」的重要性，请在系统或卓易通设置中开启横幅。');
+    }
+  }
+
   Future<void> show(String node, NtfyMessage event) async {
     if (!supportsSystemPush) return;
     await initialize();
+    if (supportsBackgroundPush &&
+        await _plugin
+                .resolvePlatformSpecificImplementation<
+                    AndroidFlutterLocalNotificationsPlugin>()
+                ?.areNotificationsEnabled() ==
+            false) {
+      throw const NetworkException(
+          'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。');
+    }
     var id = 0;
     for (final code in '$node:${event.key}'.codeUnits) {
       id = (id * 31 + code) & 0x3fffffff;
@@ -88,11 +121,12 @@ class SystemPush {
         event.body,
         const NotificationDetails(
             android: AndroidNotificationDetails(
-                'dockdesk_alerts_v1', 'DockDesk 消息提醒',
+                'dockdesk_heads_up_v2', 'DockDesk 即时通知',
                 importance: Importance.max,
                 priority: Priority.high,
                 playSound: true,
                 enableVibration: true,
+                category: AndroidNotificationCategory.message,
                 icon: 'ic_stat_dockdesk'),
             iOS: DarwinNotificationDetails(
                 presentAlert: true,
@@ -106,7 +140,7 @@ class SystemPush {
 final systemPush = SystemPush();
 const _activePushKey = 'dockdesk_ntfy_active';
 
-Future<bool> startNtfyBackground(PushConnection config,
+Future<void> startNtfyBackground(PushConnection config,
     {required bool restart}) async {
   FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
@@ -140,7 +174,7 @@ Future<bool> startNtfyBackground(PushConnection config,
           notificationTitle: 'DockDesk 正在接收通知',
           notificationText: '保持 ntfy 订阅连接',
           callback: startNtfyTask);
-  return result is ServiceRequestSuccess;
+  if (result is ServiceRequestFailure) throw result.error;
 }
 
 @pragma('vm:entry-point')
@@ -153,12 +187,13 @@ class _NtfyTask extends TaskHandler {
   final _inbox = NtfyInbox();
   NtfyRealtimeService? _connection;
   String? _nodeId;
-  bool _connected = false;
+  String? _transport;
 
   void _reportConnection() {
     FlutterForegroundTask.sendDataToMain({
       'nodeId': _nodeId,
-      'connected': _connected,
+      'transport': _transport,
+      'kind': 'connection',
     });
   }
 
@@ -186,10 +221,15 @@ class _NtfyTask extends TaskHandler {
         websocket: parsePushWebsocket(jsonString(config['websocket'])),
         topics: topics,
         token: token,
-        onConnectionChanged: (connected) {
-          _connected = connected;
+        onTransportChanged: (transport) {
+          _transport = transport;
           _reportConnection();
         },
+        onDiagnostic: (message) => FlutterForegroundTask.sendDataToMain({
+              'kind': 'diagnostic',
+              'nodeId': node,
+              'message': message,
+            }),
         onMessage: (message) async {
           if (!await _inbox.add(node, message)) return;
           FlutterForegroundTask.sendDataToMain({'nodeId': node});

@@ -61,12 +61,26 @@ class _PushFormState extends ConsumerState<_PushForm> {
     super.dispose();
   }
 
+  void _showPushError(Object error) {
+    final details = pushErrorDetails(error);
+    recordPushDiagnostic(ref, details);
+    showMessage(context, details);
+  }
+
   Future<void> _save({bool? background}) async {
     if (_saving || background == null && !_form.currentState!.validate()) {
       return;
     }
     setState(() => _saving = true);
     try {
+      if (background == true && !await systemPush.requestPermission()) {
+        if (mounted) {
+          _showPushError(const NetworkException(
+              'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
+        }
+        return;
+      }
+      if (!mounted) return;
       await savePushSettings(ref, widget.nodeId, (
         url: background == null ? _url.text.trim() : widget.settings.url,
         topics: background == null
@@ -80,7 +94,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
       if (background != null) setState(() => _background = background);
       showMessage(context, '通知设置已保存');
     } catch (error) {
-      if (mounted) showFailure(context, error);
+      if (mounted) _showPushError(error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -91,16 +105,20 @@ class _PushFormState extends ConsumerState<_PushForm> {
     setState(() => _testing = true);
     try {
       if (!await systemPush.requestPermission()) {
-        if (mounted) showMessage(context, '请在系统设置中允许 DockDesk 通知。');
+        if (mounted) {
+          _showPushError(
+              const NetworkException('通知权限未授权，请在系统或卓易通设置中允许 DockDesk 通知。'));
+        }
         return;
       }
+      await systemPush.verifyBannerSettings();
       final now = DateTime.now();
       await systemPush.show(
           widget.nodeId,
           NtfyMessage('${now.microsecondsSinceEpoch}', 'dockdesk',
               'DockDesk 测试通知', '点击横幅打开通知中心', now));
     } catch (error) {
-      if (mounted) showFailure(context, error);
+      if (mounted) _showPushError(error);
     } finally {
       if (mounted) setState(() => _testing = false);
     }
@@ -124,9 +142,15 @@ class _PushFormState extends ConsumerState<_PushForm> {
         }
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
-      if (mounted) showMessage(context, 'Dockge 已记录，但手机尚未收到实时消息。');
+      if (mounted) {
+        final last = ref.read(ntfyDiagnosticsProvider).firstOrNull;
+        showMessage(
+            context,
+            'Dockge 已记录，但手机尚未收到实时消息。'
+            '${last == null ? "" : "\n$last"}');
+      }
     } catch (error) {
-      if (mounted) showFailure(context, error);
+      if (mounted) _showPushError(error);
     } finally {
       if (mounted) setState(() => _remoteTesting = false);
     }
@@ -137,16 +161,18 @@ class _PushFormState extends ConsumerState<_PushForm> {
     final registration = ref.watch(registeredPushChannelProvider);
     final channel = registration.valueOrNull;
     final builtIn = channel?.builtIn == true;
-    final connected = ref.watch(ntfyConnectedProvider);
+    final transport = ref.watch(ntfyTransportProvider);
+    final connected = transport != null;
+    final diagnostics = ref.watch(ntfyDiagnosticsProvider);
     final running = ref.watch(ntfyBackgroundActiveProvider);
     final mock = ref.watch(authProvider)?.isMock == true;
     final String status;
     if (mock) {
       status = '演示模式';
     } else if (builtIn) {
-      status = connected ? '已连接内置推送通道' : '正在连接内置推送通道';
+      status = connected ? '已连接内置推送通道（$transport）' : '正在连接内置推送通道';
     } else if (connected) {
-      status = '已连接外部推送通道';
+      status = '已连接外部推送通道（$transport）';
     } else if (registration.isLoading) {
       status = '正在连接 Dockge';
     } else {
@@ -158,11 +184,12 @@ class _PushFormState extends ConsumerState<_PushForm> {
         child: Column(children: [
           ListTile(
             leading: Icon(
-                connected ? Icons.check_circle_outline : Icons.hub_outlined),
+                connected ? Icons.check_circle_outline : Icons.hub_outlined,
+                color: connected ? const Color(0xFF22C55E) : null),
             title: Text(status),
             subtitle: Text(channel?.url.toString() ??
                 (registration.hasError
-                    ? NetworkException.describe(registration.error!)
+                    ? pushErrorDetails(registration.error!)
                     : '登录支持内置推送的 Dockge 后自动连接')),
             trailing: channel == null && !registration.isLoading && !mock
                 ? IconButton(
@@ -180,7 +207,9 @@ class _PushFormState extends ConsumerState<_PushForm> {
                 ? '当前平台仅支持前台订阅'
                 : running
                     ? 'Android 后台服务正在运行'
-                    : '开启后显示一条静默常驻通知'),
+                    : _background
+                        ? '后台服务未运行，前台仍可接收通知'
+                        : '开启后显示一条静默常驻通知'),
             value: supportsBackgroundPush && _background,
             onChanged: supportsBackgroundPush && !_saving && !mock
                 ? (value) => _save(background: value)
@@ -216,6 +245,10 @@ class _PushFormState extends ConsumerState<_PushForm> {
             if (builtIn)
               Text('内置通道已自动配置。下方设置供旧版 Dockge 使用。',
                   style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            if (registration.hasError)
+              SelectableText(pushErrorDetails(registration.error!)),
+            if (diagnostics.isNotEmpty) SelectableText(diagnostics.join('\n')),
             const SizedBox(height: 8),
             Form(
               key: _form,

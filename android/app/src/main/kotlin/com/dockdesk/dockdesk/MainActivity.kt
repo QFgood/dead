@@ -1,6 +1,8 @@
 package com.dockdesk.dockdesk
 
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -9,10 +11,35 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.net.Inet4Address
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dockdesk/lan")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "wifiIPv4") {
+                    try {
+                        val manager = requireNotNull(getSystemService(ConnectivityManager::class.java))
+                        val networks = listOfNotNull(manager.activeNetwork) + manager.allNetworks
+                        val address = networks.asSequence().filter {
+                            manager.getNetworkCapabilities(it)?.hasTransport(
+                                NetworkCapabilities.TRANSPORT_WIFI
+                            ) == true
+                        }.mapNotNull { network ->
+                            manager.getLinkProperties(network)?.linkAddresses
+                                ?.map { it.address }
+                                ?.filterIsInstance<Inet4Address>()
+                                ?.firstOrNull()?.hostAddress
+                        }.firstOrNull()
+                        result.success(address)
+                    } catch (error: Exception) {
+                        result.error("wifi_unavailable", error.message, null)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dockdesk/app_update")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

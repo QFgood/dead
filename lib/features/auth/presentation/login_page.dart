@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import '../../../core/network/network_exceptions.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../data/dockge_client.dart';
+import '../data/lan_discovery.dart';
 import '../domain/server_node.dart';
 import 'auth_controller.dart';
 
@@ -18,6 +20,7 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _form = GlobalKey<FormState>();
+  final _scroll = ScrollController();
   final _host = TextEditingController();
   final _port = TextEditingController(text: '5001');
   final _name = TextEditingController();
@@ -27,17 +30,84 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   String _scheme = 'http';
   bool _hidden = true, _advanced = false, _busy = false;
   String? _error;
+  String? _scanStatus;
+  CancelToken? _scan;
+  final _discovered = <String, ServerNode>{};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
+  }
+
+  Future<void> _prepare() async {
+    if (!mounted || ref.read(authProvider) != null) return;
+    final node = await ref.read(lastLoginNodeProvider.future);
+    if (!mounted) return;
+    if (node != null) {
+      if (_host.text.isEmpty) _fill(node, account: true);
+    } else if (_scan == null) {
+      await _scanLan();
+    }
+  }
+
+  void _fill(ServerNode node, {bool account = false}) {
+    setState(() {
+      _scheme = node.scheme;
+      _host.text = node.host;
+      _port.text = '${node.port}';
+      _name.text = node.name;
+      if (account && _user.text.isEmpty) _user.text = node.username;
+      _error = null;
+    });
+  }
+
+  Future<void> _scanLan() async {
+    if (_scan != null) return;
+    final cancel = CancelToken();
+    setState(() {
+      _scan = cancel;
+      _scanStatus = '正在扫描当前 Wi-Fi…';
+      _discovered.clear();
+    });
+    try {
+      final available =
+          await ref.read(lanDiscoveryProvider).scan(cancel, (node) {
+        if (mounted) setState(() => _discovered[node.baseUrl] = node);
+      });
+      if (mounted) {
+        setState(() {
+          _scanStatus = !available
+              ? '未找到 Wi-Fi 的局域网 IPv4 地址。'
+              : _discovered.isEmpty
+                  ? '未发现 Dockge 节点。'
+                  : '找到 ${_discovered.length} 个节点';
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _scanStatus = '扫描失败 · $error');
+    } finally {
+      if (mounted) setState(() => _scan = null);
+    }
+  }
 
   @override
   void dispose() {
+    _scan?.cancel();
+    _scroll.dispose();
     for (final controller in [_host, _port, _name, _user, _password, _totp]) {
       controller.dispose();
     }
     super.dispose();
   }
 
-  String get _hostname =>
-      _host.text.trim().replaceFirst(RegExp(r'^\[(.*)\]$'), r'$1');
+  String get _hostname {
+    final host = _host.text.trim();
+    return host.startsWith('[') && host.endsWith(']')
+        ? host.substring(1, host.length - 1)
+        : host;
+  }
+
   String? _validateHost(String? value) {
     final host = _hostname;
     if (host.isEmpty || host.contains(RegExp(r'[\s/?#@]'))) return '请输入 IP 或域名';
@@ -115,191 +185,237 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: ListView(padding: const EdgeInsets.all(16), children: [
-                  const SizedBox(height: 18),
-                  Center(
-                      child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(22),
-                        gradient: const LinearGradient(
-                            colors: [Color(0xFF60A5FA), Color(0xFF2154DA)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight)),
-                    child: const Icon(Icons.dashboard_rounded,
-                        color: Colors.white, size: 36),
-                  )),
-                  const SizedBox(height: 12),
-                  Text('DockDesk',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  Text('连接你的私有 Docker 服务',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.textSecondary)),
-                  const SizedBox(height: 24),
-                  Card(
-                      child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Form(
-                            key: _form,
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  DropdownButtonFormField<String>(
-                                      value: _scheme,
-                                      decoration: const InputDecoration(
-                                          labelText: '协议'),
-                                      items: const [
-                                        DropdownMenuItem(
-                                            value: 'http', child: Text('HTTP')),
-                                        DropdownMenuItem(
-                                            value: 'https',
-                                            child: Text('HTTPS')),
+                child: ListView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      const SizedBox(height: 18),
+                      Center(
+                          child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(22),
+                            gradient: const LinearGradient(
+                                colors: [Color(0xFF60A5FA), Color(0xFF2154DA)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight)),
+                        child: const Icon(Icons.dashboard_rounded,
+                            color: Colors.white, size: 36),
+                      )),
+                      const SizedBox(height: 12),
+                      Text('DockDesk',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w700)),
+                      Text('连接你的私有 Docker 服务',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: colors.textSecondary)),
+                      const SizedBox(height: 24),
+                      Card(
+                          child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Form(
+                                key: _form,
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      DropdownButtonFormField<String>(
+                                          key: ValueKey(_scheme),
+                                          value: _scheme,
+                                          decoration: const InputDecoration(
+                                              labelText: '协议'),
+                                          items: const [
+                                            DropdownMenuItem(
+                                                value: 'http',
+                                                child: Text('HTTP')),
+                                            DropdownMenuItem(
+                                                value: 'https',
+                                                child: Text('HTTPS')),
+                                          ],
+                                          onChanged: _busy
+                                              ? null
+                                              : (value) => setState(
+                                                  () => _scheme = value!)),
+                                      const SizedBox(height: 12),
+                                      Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                                flex: 3,
+                                                child: TextFormField(
+                                                    controller: _host,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText:
+                                                                'IP / 域名'),
+                                                    keyboardType:
+                                                        TextInputType.url,
+                                                    validator: _validateHost)),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                                flex: 2,
+                                                child: TextFormField(
+                                                    controller: _port,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                            labelText: '端口'),
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                    inputFormatters: [
+                                                      FilteringTextInputFormatter
+                                                          .digitsOnly
+                                                    ],
+                                                    validator: (value) {
+                                                      final port = int.tryParse(
+                                                          value ?? '');
+                                                      return port != null &&
+                                                              port > 0 &&
+                                                              port <= 65535
+                                                          ? null
+                                                          : '端口无效';
+                                                    })),
+                                          ]),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                          controller: _user,
+                                          decoration: const InputDecoration(
+                                              labelText: '账号'),
+                                          autofillHints: const [
+                                            AutofillHints.username
+                                          ],
+                                          validator: _required),
+                                      const SizedBox(height: 12),
+                                      TextFormField(
+                                          controller: _password,
+                                          obscureText: _hidden,
+                                          validator: _required,
+                                          autofillHints: const [
+                                            AutofillHints.password
+                                          ],
+                                          onFieldSubmitted: (_) => _submit(),
+                                          decoration: InputDecoration(
+                                              labelText: '密码',
+                                              suffixIcon: IconButton(
+                                                  tooltip:
+                                                      _hidden ? '显示密码' : '隐藏密码',
+                                                  onPressed: () => setState(
+                                                      () => _hidden = !_hidden),
+                                                  icon: Icon(_hidden
+                                                      ? Icons
+                                                          .visibility_outlined
+                                                      : Icons
+                                                          .visibility_off_outlined)))),
+                                      TextButton.icon(
+                                          onPressed: () => setState(
+                                              () => _advanced = !_advanced),
+                                          icon: Icon(_advanced
+                                              ? Icons.expand_less
+                                              : Icons.expand_more),
+                                          label: const Text('高级选项')),
+                                      if (_advanced) ...[
+                                        TextFormField(
+                                            controller: _totp,
+                                            decoration: const InputDecoration(
+                                                labelText: '2FA 验证码'),
+                                            keyboardType: TextInputType.number,
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter
+                                                  .digitsOnly,
+                                              LengthLimitingTextInputFormatter(
+                                                  6)
+                                            ],
+                                            validator: (value) =>
+                                                value == null ||
+                                                        value.isEmpty ||
+                                                        value.length == 6
+                                                    ? null
+                                                    : '请输入 6 位验证码'),
+                                        const SizedBox(height: 12),
+                                        TextFormField(
+                                            controller: _name,
+                                            decoration: const InputDecoration(
+                                                labelText: '节点名')),
+                                        const SizedBox(height: 12),
                                       ],
-                                      onChanged: _busy
-                                          ? null
-                                          : (value) =>
-                                              setState(() => _scheme = value!)),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                            flex: 3,
-                                            child: TextFormField(
-                                                controller: _host,
-                                                decoration:
-                                                    const InputDecoration(
-                                                        labelText: 'IP / 域名'),
-                                                keyboardType: TextInputType.url,
-                                                validator: _validateHost)),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                            flex: 2,
-                                            child: TextFormField(
-                                                controller: _port,
-                                                decoration:
-                                                    const InputDecoration(
-                                                        labelText: '端口'),
-                                                keyboardType:
-                                                    TextInputType.number,
-                                                inputFormatters: [
-                                                  FilteringTextInputFormatter
-                                                      .digitsOnly
-                                                ],
-                                                validator: (value) {
-                                                  final port =
-                                                      int.tryParse(value ?? '');
-                                                  return port != null &&
-                                                          port > 0 &&
-                                                          port <= 65535
-                                                      ? null
-                                                      : '端口无效';
-                                                })),
-                                      ]),
-                                  const SizedBox(height: 12),
-                                  TextFormField(
-                                      controller: _user,
-                                      decoration: const InputDecoration(
-                                          labelText: '账号'),
-                                      autofillHints: const [
-                                        AutofillHints.username
-                                      ],
-                                      validator: _required),
-                                  const SizedBox(height: 12),
-                                  TextFormField(
-                                      controller: _password,
-                                      obscureText: _hidden,
-                                      validator: _required,
-                                      autofillHints: const [
-                                        AutofillHints.password
-                                      ],
-                                      onFieldSubmitted: (_) => _submit(),
-                                      decoration: InputDecoration(
-                                          labelText: '密码',
-                                          suffixIcon: IconButton(
-                                              tooltip:
-                                                  _hidden ? '显示密码' : '隐藏密码',
-                                              onPressed: () => setState(
-                                                  () => _hidden = !_hidden),
-                                              icon: Icon(_hidden
-                                                  ? Icons.visibility_outlined
-                                                  : Icons
-                                                      .visibility_off_outlined)))),
-                                  TextButton.icon(
-                                      onPressed: () => setState(
-                                          () => _advanced = !_advanced),
-                                      icon: Icon(_advanced
-                                          ? Icons.expand_less
-                                          : Icons.expand_more),
-                                      label: const Text('高级选项')),
-                                  if (_advanced) ...[
-                                    TextFormField(
-                                        controller: _totp,
-                                        decoration: const InputDecoration(
-                                            labelText: '2FA 验证码'),
-                                        keyboardType: TextInputType.number,
-                                        inputFormatters: [
-                                          FilteringTextInputFormatter
-                                              .digitsOnly,
-                                          LengthLimitingTextInputFormatter(6)
-                                        ],
-                                        validator: (value) => value == null ||
-                                                value.isEmpty ||
-                                                value.length == 6
-                                            ? null
-                                            : '请输入 6 位验证码'),
-                                    const SizedBox(height: 12),
-                                    TextFormField(
-                                        controller: _name,
-                                        decoration: const InputDecoration(
-                                            labelText: '节点名')),
-                                    const SizedBox(height: 12),
-                                  ],
-                                  if (_error != null)
-                                    Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 12),
-                                        child: Text(_error!,
-                                            style: TextStyle(
-                                                color: colors.statusError))),
-                                  FilledButton(
-                                      onPressed: _busy ? null : _submit,
-                                      child: _busy
-                                          ? const SizedBox.square(
-                                              dimension: 20,
-                                              child: CircularProgressIndicator(
-                                                  strokeWidth: 2))
-                                          : const Text('登录并同步 Docker 项目')),
-                                ]),
-                          ))),
-                  if (recent.isNotEmpty) const SectionTitle('最近连接的节点'),
-                  for (final node in recent)
-                    Card(
+                                      if (_error != null)
+                                        Padding(
+                                            padding: const EdgeInsets.only(
+                                                bottom: 12),
+                                            child: Text(_error!,
+                                                style: TextStyle(
+                                                    color:
+                                                        colors.statusError))),
+                                      FilledButton(
+                                          onPressed: _busy ? null : _submit,
+                                          child: _busy
+                                              ? const SizedBox.square(
+                                                  dimension: 20,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                          strokeWidth: 2))
+                                              : const Text('登录并同步 Docker 项目')),
+                                    ]),
+                              ))),
+                      if (recent.isNotEmpty) const SectionTitle('最近连接的节点'),
+                      for (final node in recent)
+                        Card(
+                            child: ListTile(
+                          leading: const Icon(Icons.dns_outlined),
+                          title: Text(node.label),
+                          subtitle: Text(node.address),
+                          trailing: const ListEndBadge.chevron(),
+                          onTap: _busy ? null : () => _connect(node),
+                        )),
+                      const SizedBox(height: 14),
+                      TextButton.icon(
+                          onPressed:
+                              _busy ? null : () => _connect(ServerNode.demo),
+                          icon: const Icon(Icons.play_circle_outline),
+                          label: const Text('进入 Mock 演示模式')),
+                      if (_advanced)
+                        TextButton(
+                            onPressed: _busy
+                                ? null
+                                : () =>
+                                    _connect(ServerNode.demo, password: '2fa'),
+                            child: const Text('演示双重验证')),
+                      const SizedBox(height: 16),
+                      Card(
                         child: ListTile(
-                      leading: const Icon(Icons.dns_outlined),
-                      title: Text(node.label),
-                      subtitle: Text(node.address),
-                      trailing: const ListEndBadge.chevron(),
-                      onTap: _busy ? null : () => _connect(node),
-                    )),
-                  const SizedBox(height: 14),
-                  TextButton.icon(
-                      onPressed: _busy ? null : () => _connect(ServerNode.demo),
-                      icon: const Icon(Icons.play_circle_outline),
-                      label: const Text('进入 Mock 演示模式')),
-                  if (_advanced)
-                    TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => _connect(ServerNode.demo, password: '2fa'),
-                        child: const Text('演示双重验证')),
-                ]),
+                          leading: const Icon(Icons.wifi_find),
+                          title: const Text('局域网自动发现'),
+                          subtitle: Text(_scanStatus ?? '查找当前 Wi-Fi 上的 Dockge'),
+                          trailing: TextButton(
+                            onPressed:
+                                _scan == null && !_busy ? _scanLan : null,
+                            child: const Text('扫描'),
+                          ),
+                        ),
+                      ),
+                      for (final node in _discovered.values)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.dns_outlined),
+                            title: Text(node.label),
+                            subtitle: Text(node.address),
+                            trailing: const ListEndBadge.chevron(),
+                            onTap: _busy
+                                ? null
+                                : () {
+                                    _fill(node);
+                                    _scroll.animateTo(0,
+                                        curve: Curves.easeOut,
+                                        duration:
+                                            const Duration(milliseconds: 180));
+                                  },
+                          ),
+                        ),
+                    ]),
               ))),
     );
   }
