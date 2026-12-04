@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/desktop/presentation/desktop_shell_page.dart';
+import '../../features/desktop/presentation/widgets/startup_app_update.dart';
 import '../module/app_module_registry.dart';
 import '../module/bound_docker_app.dart';
 
@@ -37,7 +38,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
           path: '/desktop',
-          builder: (context, state) => const DesktopShellPage(),
+          builder: (context, state) =>
+              const StartupAppUpdate(child: DesktopShellPage()),
           routes: [
             GoRoute(
                 path: 'app/:stack',

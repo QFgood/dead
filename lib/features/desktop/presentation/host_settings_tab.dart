@@ -64,7 +64,7 @@ class HostSettingsTab extends ConsumerWidget {
           trailing: ListEndBadge.chevron(),
         ),
       ),
-      const SectionTitle('关于'),
+      const SectionTitle('关于与更新'),
       const AppUpdateTile(),
       const SectionTitle('节点'),
       TactileCard(
