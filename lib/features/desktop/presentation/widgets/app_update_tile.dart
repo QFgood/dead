@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/tactile_card.dart';
+import '../../data/app_update.dart';
 import '../../data/app_update_controller.dart';
 import 'app_update_dialog.dart';
 
@@ -30,7 +31,7 @@ class _AppUpdateTileState extends ConsumerState<AppUpdateTile> {
       }
       await showAppUpdate(context, ref, update, automatic: false);
     } catch (error) {
-      if (mounted) showFailure(context, error);
+      if (mounted) showMessage(context, appUpdateErrorDetails(error));
     } finally {
       if (mounted && _checking) setState(() => _checking = false);
     }
