@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../data/app_update.dart';
-
 import '../../data/app_update_controller.dart';
 
 Future<void> showAppUpdate(
@@ -30,11 +29,16 @@ Future<void> showAppUpdate(
       }
     }
     if (!context.mounted) return;
+    final url = update.release.apk(supportsArm64: arm64);
+    final relay = ref.read(dockgeUpdateRelayProvider);
+    final relayUrl = update.release.relayPaths[url];
     await showDialog<void>(
       context: context,
       builder: (_) => _UpdateDialog(
         update: update,
-        url: update.release.apk(supportsArm64: arm64),
+        url: url,
+        relay: relayUrl?.origin == relay?.base.origin ? relay : null,
+        relayUrl: relayUrl,
         android: android,
         client: client,
         onSkip: () => controller.skip(update.release.version),
@@ -48,13 +52,16 @@ class _UpdateDialog extends StatefulWidget {
     required this.update,
     required this.onSkip,
     required this.url,
+    required this.relay,
+    required this.relayUrl,
     required this.android,
     required this.client,
   });
 
   final AvailableAppUpdate update;
   final Future<void> Function() onSkip;
-  final Uri? url;
+  final Uri? url, relayUrl;
+  final AppUpdateRelay? relay;
   final bool android;
   final AppUpdateClient client;
 
@@ -66,6 +73,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   final _cancel = CancelToken();
   File? _apk;
   double? _progress;
+  final _transfer = Stopwatch();
+  String? _speed;
+  bool? _usingRelay;
   String? _message;
   bool _busy = false, _downloading = false;
 
@@ -82,14 +92,36 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _busy = true;
       _downloading = _apk == null;
       _progress = null;
+      _speed = null;
       _message = null;
     });
     try {
-      _apk ??= await widget.client.download(url, cancel: _cancel,
-          onProgress: (received, total) {
-        if (mounted && total > 0) {
-          setState(() => _progress = (received / total).clamp(0.0, 1.0));
+      _apk ??= await widget.client.downloadWithRelay(url,
+          relay: widget.relay,
+          relayUrl: widget.relayUrl,
+          cancel: _cancel, onSourceChanged: (relayed) {
+        _transfer
+          ..reset()
+          ..start();
+        if (mounted) {
+          setState(() {
+            _usingRelay = relayed;
+            _progress = null;
+            _speed = null;
+          });
         }
+      }, onProgress: (received, total) {
+        if (!mounted) return;
+        final seconds = _transfer.elapsedMilliseconds / 1000;
+        setState(() {
+          _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+          if (seconds >= 0.2) {
+            final kib = received / seconds / 1024;
+            _speed = kib >= 1024
+                ? '${(kib / 1024).toStringAsFixed(1)} MiB/s'
+                : '${kib.toStringAsFixed(0)} KiB/s';
+          }
+        });
       });
       if (!mounted) return;
       setState(() => _downloading = false);
@@ -102,9 +134,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       if (mounted) {
         setState(() => _message = error is PlatformException
             ? error.message ?? '无法打开系统安装器'
-            : NetworkException.describeRequest(error));
+            : appUpdateErrorDetails(error));
       }
     } finally {
+      _transfer.stop();
       if (mounted) {
         setState(() {
           _busy = false;
@@ -170,19 +203,28 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 const SizedBox(height: 16),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Text(widget.update.release.notes.isEmpty
-                        ? '此版本没有更新日志。'
-                        : widget.update.release.notes),
+                    child:
+                        Text(_formatReleaseNotes(widget.update.release.notes)),
                   ),
                 ),
                 if (widget.url == null) const Text('此版本没有适合设备的 APK。'),
+                if (widget.relay != null || _usingRelay != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                      _usingRelay ?? widget.relay != null
+                          ? '通过 Dockge 节点中转'
+                          : '通过 GitHub 直连',
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF9CA3AF))),
+                ],
                 if (_downloading) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   LinearProgressIndicator(
                       value: _progress, semanticsLabel: 'APK 下载进度'),
                   Text(_progress == null
                       ? '正在下载…'
-                      : '已下载 ${(_progress! * 100).floor()}%'),
+                      : '已下载 ${(_progress! * 100).floor()}%'
+                          '${_speed == null ? '' : ' · $_speed'}'),
                 ],
                 if (_message != null) ...[
                   const SizedBox(height: 12),
@@ -217,6 +259,16 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 child: Text(_apk == null ? '立即更新' : '打开安装器')),
         ],
       );
+}
+
+String _formatReleaseNotes(String notes) {
+  if (notes.isEmpty) return '此版本没有更新日志。';
+  return notes
+      .replaceAll(RegExp(r'^ {0,3}#{1,6}[ \t]+', multiLine: true), '')
+      .replaceAllMapped(RegExp(r'\*\*([^*\n]+)\*\*'), (match) => match[1]!)
+      .replaceAll(RegExp(r'^[ \t]*[-*][ \t]+', multiLine: true), '• ')
+      .replaceAllMapped(
+          RegExp(r'\[([^\]\n]+)\]\(https?://[^)\n]+\)'), (match) => match[1]!);
 }
 
 class _VersionBadge extends StatelessWidget {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -8,6 +9,22 @@ import 'package:pub_semver/pub_semver.dart';
 import '../../../core/network/network_exceptions.dart';
 
 const dockDeskReleaseRepository = 'QFgood/dead';
+
+typedef AppUpdateRelay = ({Uri base, String token});
+
+String appUpdateErrorDetails(Object error) {
+  if (error is DioException) {
+    final response = error.response;
+    final reason = jsonString(jsonMap(response?.data)['msg']);
+    if (response?.statusCode case final status?) {
+      return 'HTTP $status${reason.isEmpty ? '' : ' · $reason'}';
+    }
+    return error.message ?? error.error?.toString() ?? error.type.name;
+  }
+  if (error is TimeoutException) return error.message ?? '连接超时';
+  if (error is NetworkException) return NetworkException.describeRequest(error);
+  return error.toString();
+}
 
 Version? releaseVersion(String value) {
   final normalized = value.trim().replaceFirst(RegExp(r'^[vV]'), '');
@@ -24,11 +41,13 @@ class AppRelease {
     required this.notes,
     this.arm64,
     this.universal,
+    this.relayPaths = const {},
   });
 
   final Version version;
   final String notes;
   final Uri? arm64, universal;
+  final Map<Uri, Uri> relayPaths;
 
   Uri? apk({required bool supportsArm64}) =>
       supportsArm64 ? arm64 ?? universal : universal;
@@ -54,7 +73,9 @@ class AppRelease {
         continue;
       }
       if (name.endsWith('-arm64-v8a.apk')) arm64 ??= url;
-      if (name.endsWith('-universal.apk')) universal ??= url;
+      if (name.endsWith('-universal.apk') || name == 'DockDesk-$tag.apk') {
+        universal ??= url;
+      }
     }
     return AppRelease(
       version: version,
@@ -63,11 +84,79 @@ class AppRelease {
       universal: universal,
     );
   }
+
+  factory AppRelease.fromDockge(Json json, Uri base) {
+    final tag = jsonString(json['tagName']);
+    final version = releaseVersion(tag);
+    if (json['ok'] != true ||
+        version == null ||
+        releaseVersion(jsonString(json['version'])) != version) {
+      throw const FormatException('Dockge 返回了无效的版本信息');
+    }
+    final paths = <Uri, Uri>{};
+    Uri? arm64;
+    Uri? universal;
+    final assets = jsonList(json['assets']);
+    for (final raw in assets.isEmpty ? [json] : assets) {
+      final asset = jsonMap(raw);
+      final path = Uri.tryParse(jsonString(asset['downloadPath']));
+      final direct = webUri(jsonString(asset['directDownloadUrl']));
+      final name = jsonString(asset['assetName']);
+      if (!RegExp(r'^[\w.-]{1,180}\.apk$', caseSensitive: false)
+              .hasMatch(name) ||
+          path == null ||
+          path.hasAuthority ||
+          path.hasScheme ||
+          path.hasFragment ||
+          path.path != '/api/app-update/download' ||
+          path.queryParameters['tag'] != tag ||
+          path.queryParametersAll.values.any((values) => values.length != 1) ||
+          path.queryParameters.keys
+              .any((key) => key != 'tag' && key != 'asset') ||
+          (path.queryParameters['asset'] != null &&
+              path.queryParameters['asset'] != name) ||
+          direct == null ||
+          direct.scheme != 'https' ||
+          direct.host != 'github.com' ||
+          direct.port != 443 ||
+          direct.hasQuery ||
+          direct.hasFragment) {
+        continue;
+      }
+      final segments = direct.pathSegments;
+      if (segments.length != 6 ||
+          segments[2] != 'releases' ||
+          segments[3] != 'download' ||
+          segments[4] != tag ||
+          segments[5] != name) {
+        continue;
+      }
+      if (name.endsWith('-arm64-v8a.apk')) {
+        arm64 ??= direct;
+      } else if (name.endsWith('-universal.apk') ||
+          !name.contains(RegExp(r'-(armeabi-v7a|x86_64|x86)\.apk$',
+              caseSensitive: false))) {
+        universal ??= direct;
+      }
+      paths[direct] = base.resolveUri(path);
+    }
+    if (arm64 == null && universal == null) {
+      throw const FormatException('Dockge 未返回可使用的 APK 地址');
+    }
+    return AppRelease(
+      version: version,
+      notes: jsonString(json['releaseNotes']).trim(),
+      arm64: arm64,
+      universal: universal,
+      relayPaths: Map.unmodifiable(paths),
+    );
+  }
 }
 
 class AppUpdateClient {
-  AppUpdateClient({Dio? dio})
-      : _dio = dio ??
+  AppUpdateClient({Dio? dio, Future<Directory> Function()? temporaryDirectory})
+      : _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+        _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 10),
               receiveTimeout: const Duration(seconds: 30),
@@ -75,6 +164,7 @@ class AppUpdateClient {
 
   static const _installer = MethodChannel('dockdesk/app_update');
   final Dio _dio;
+  final Future<Directory> Function() _temporaryDirectory;
 
   Future<AppRelease> latest() async {
     final response = await _dio.get<dynamic>(
@@ -83,20 +173,98 @@ class AppUpdateClient {
     return AppRelease.fromJson(jsonMap(response.data));
   }
 
+  Future<AppRelease> latestWithRelay(AppUpdateRelay? relay) async {
+    if (relay == null) return latest();
+    final cancel = CancelToken();
+    try {
+      final response = await _dio
+          .get<dynamic>(
+        relay.base.resolve('/api/app-update/latest').toString(),
+        options: _relayOptions(relay.token),
+        cancelToken: cancel,
+      )
+          .timeout(const Duration(seconds: 8), onTimeout: () {
+        cancel.cancel();
+        throw TimeoutException('Dockge 中转检查超时');
+      });
+      return AppRelease.fromDockge(jsonMap(response.data), relay.base);
+    } catch (relayError) {
+      try {
+        return await latest();
+      } catch (directError) {
+        throw NetworkException('Dockge 中转：${appUpdateErrorDetails(relayError)}'
+            '\nGitHub 直连：${appUpdateErrorDetails(directError)}');
+      }
+    }
+  }
+
+  Options _relayOptions(String token) => Options(
+      headers: {'Authorization': 'Bearer $token'}, followRedirects: false);
+
+  Future<File> downloadWithRelay(Uri direct,
+      {required Uri? relayUrl,
+      required AppUpdateRelay? relay,
+      required ValueChanged<bool> onSourceChanged,
+      required ProgressCallback onProgress,
+      required CancelToken cancel}) async {
+    if (relayUrl != null &&
+        relay != null &&
+        relayUrl.origin == relay.base.origin &&
+        relayUrl.path == '/api/app-update/download') {
+      onSourceChanged(true);
+      try {
+        return await _download(relayUrl,
+            cancel: cancel,
+            onProgress: onProgress,
+            options: _relayOptions(relay.token)
+                .copyWith(receiveTimeout: const Duration(seconds: 25)));
+      } catch (relayError) {
+        if (cancel.isCancelled) rethrow;
+        onSourceChanged(false);
+        try {
+          return await download(direct, cancel: cancel, onProgress: onProgress);
+        } catch (directError) {
+          if (cancel.isCancelled) rethrow;
+          throw NetworkException(
+              'Dockge 中转：${appUpdateErrorDetails(relayError)}'
+              '\nGitHub 直连：${appUpdateErrorDetails(directError)}');
+        }
+      }
+    }
+    onSourceChanged(false);
+    return download(direct, cancel: cancel, onProgress: onProgress);
+  }
+
   Future<bool> supportsArm64() async =>
       await _installer.invokeMethod<bool>('supportsArm64') ?? false;
 
   Future<File> download(Uri url,
+          {required ProgressCallback onProgress,
+          required CancelToken cancel}) =>
+      _download(url, cancel: cancel, onProgress: onProgress);
+
+  Future<File> _download(Uri url,
       {required ProgressCallback onProgress,
-      required CancelToken cancel}) async {
-    final cache = await getTemporaryDirectory();
+      required CancelToken cancel,
+      Options? options}) async {
+    final cache = await _temporaryDirectory();
     final updates = Directory('${cache.path}/dockdesk-updates');
     await updates.create(recursive: true);
     final folder = await updates.createTemp('apk-');
     final file = File('${folder.path}/update.apk');
     try {
-      await _dio.download(url.toString(), file.path,
-          onReceiveProgress: onProgress, cancelToken: cancel);
+      final response = await _dio.download(url.toString(), file.path,
+          onReceiveProgress: onProgress, cancelToken: cancel, options: options);
+      if (options != null) {
+        final contentType = response.headers.value(Headers.contentTypeHeader);
+        final size = int.tryParse(
+            response.headers.value(Headers.contentLengthHeader) ?? '');
+        if (contentType?.split(';').first !=
+                'application/vnd.android.package-archive' ||
+            (size != null && size != await file.length())) {
+          throw const NetworkException('Dockge 返回的 APK 类型或长度不正确。');
+        }
+      }
       return file;
     } catch (_) {
       await folder.delete(recursive: true);

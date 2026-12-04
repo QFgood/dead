@@ -8,7 +8,7 @@ DockDesk 是面向 Android 和 iOS 的 Flutter 应用。连接 Dockge 节点后�
 
 在 [GitHub Releases](https://github.com/QFgood/dead/releases) 下载与版本标签对应的 APK。大多数近年的 Android 设备可用 `arm64-v8a.apk`。不确定设备架构时选择 `universal.apk`。同一 Release 提供 `SHA256SUMS.txt`，下载后可用 `sha256sum -c SHA256SUMS.txt` 校验两个 APK。
 
-Android 版也可从宿主「设置 → 检查更新」查看最新正式版本与更新日志，下载后由系统安装器确认。跨版本覆盖安装要求两份 APK 使用同一签名。
+Android 版也可从宿主「设置 → 检查更新」查看最新正式版本与更新日志，下载后由系统安装器确认。跨版本覆盖安装要求两份 APK 使用同一签名。已登录且 Dockge 支持更新中转时，检查和 APK 下载优先通过 NAS。中转失败时自动回退到 GitHub 直连。
 
 ## 触发发版与配置正式签名
 

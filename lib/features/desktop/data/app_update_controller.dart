@@ -4,12 +4,27 @@ import 'package:pub_semver/pub_semver.dart';
 
 import '../../../core/network/network_exceptions.dart';
 import '../../../core/storage/prefs_store.dart';
+import '../../auth/presentation/auth_controller.dart';
 import 'app_update.dart';
 
 final appUpdateClientProvider = Provider((ref) {
   final client = AppUpdateClient();
   ref.onDispose(client.close);
   return client;
+});
+
+final dockgeUpdateRelayProvider = Provider<AppUpdateRelay?>((ref) {
+  final node = ref.watch(authProvider);
+  final session = ref.watch(nodeSessionTokenProvider);
+  if (node == null ||
+      node.isMock ||
+      session == null ||
+      session.nodeId != node.id ||
+      session.token.isEmpty) {
+    return null;
+  }
+  final base = webUri(node.baseUrl);
+  return base == null ? null : (base: base, token: session.token);
 });
 
 final appVersionProvider = FutureProvider<Version>((ref) async {
@@ -79,7 +94,17 @@ class AppUpdateController extends Notifier<AppRelease?> {
 
   Future<AvailableAppUpdate?> _fetchUpdate() async {
     final installed = await ref.read(appVersionProvider.future);
-    final release = await ref.read(appUpdateClientProvider).latest();
+    var relay = ref.read(dockgeUpdateRelayProvider);
+    final node = ref.read(authProvider);
+    if (relay == null &&
+        node != null &&
+        !node.isMock &&
+        ref.read(restoreSessionProvider).isLoading) {
+      await ref.read(restoreSessionProvider.future);
+      relay = ref.read(dockgeUpdateRelayProvider);
+    }
+    final release =
+        await ref.read(appUpdateClientProvider).latestWithRelay(relay);
     state = release.isNewerThan(installed) ? release : null;
     return state == null ? null : (installed: installed, release: release);
   }
