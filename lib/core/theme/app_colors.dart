@@ -36,14 +36,14 @@ class AppColors {
   );
 
   static const dark = AppColors(
-    bgCanvas: Color(0xFF0E1117),
-    bgSurface: Color(0xFF161B22),
-    bgSurfaceElevated: Color(0xFF1F2630),
-    borderSubtle: Color(0xFF2A323E),
+    bgCanvas: Color(0xFF000000),
+    bgSurface: Color(0xFF151517),
+    bgSurfaceElevated: Color(0xFF1C1C20),
+    borderSubtle: Color(0x14FFFFFF),
     primary: Color(0xFF3B82F6),
-    textPrimary: Color(0xFFF1F5F9),
-    textSecondary: Color(0xFF94A3B8),
-    statusRunning: Color(0xFF34D399),
+    textPrimary: Color(0xFFF4F4F5),
+    textSecondary: Color(0xFFA1A1A6),
+    statusRunning: Color(0xFF22C55E),
     statusWarning: Color(0xFFFBBF24),
     statusError: Color(0xFFF87171),
   );

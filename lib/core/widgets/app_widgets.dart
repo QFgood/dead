@@ -33,7 +33,7 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 10),
+        padding: const EdgeInsets.only(top: 22, bottom: 12),
         child: Row(children: [
           Expanded(
               child:
@@ -83,4 +83,83 @@ class AppGlyph extends StatelessWidget {
             borderRadius: BorderRadius.circular(18)),
         child: Icon(icon, color: color, size: size * .5),
       );
+}
+
+/// Compact circular control for trailing app bar actions.
+class AppBarAction extends StatelessWidget {
+  const AppBarAction({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget icon;
+
+  static ButtonStyle styleOf(BuildContext context) {
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton.styleFrom(
+      fixedSize: const Size.square(40),
+      iconSize: 19,
+      padding: EdgeInsets.zero,
+      foregroundColor: colors.textPrimary,
+      backgroundColor: colors.bgSurface,
+      disabledBackgroundColor: colors.bgSurface,
+      disabledForegroundColor: colors.textSecondary,
+      side: BorderSide(
+        color: dark ? const Color(0x1AFFFFFF) : colors.borderSubtle,
+      ),
+      shape: const CircleBorder(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        style: styleOf(context),
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: icon,
+      );
+}
+
+class ListEndBadge extends StatelessWidget {
+  const ListEndBadge({super.key, required this.child});
+  const ListEndBadge.chevron({super.key})
+      : child = const Icon(Icons.chevron_right_rounded, size: 17);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+      width: child is Icon ? 26 : null,
+      padding: child is Icon
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF0A0A0C) : colors.bgCanvas,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: IconTheme.merge(
+            data: IconThemeData(color: colors.textSecondary),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(
+                color: colors.textSecondary,
+                fontSize: 11,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              child: child,
+            ),
+          )),
+    );
+  }
 }

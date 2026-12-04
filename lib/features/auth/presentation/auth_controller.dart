@@ -35,8 +35,8 @@ class ThemeController extends AsyncNotifier<ThemeMode> {
   @override
   Future<ThemeMode> build() async {
     final name = await ref.watch(prefsStoreProvider).read('theme');
-    return ThemeMode.values.firstWhere((mode) => mode.name == name,
-        orElse: () => ThemeMode.system);
+    return ThemeMode.values
+        .firstWhere((mode) => mode.name == name, orElse: () => ThemeMode.dark);
   }
 
   Future<void> select(ThemeMode mode) async {

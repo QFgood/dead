@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/liquid_glass_card.dart';
-
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/pulsing_dot.dart';
+import '../../../../core/widgets/surface_card.dart';
 import '../../../../core/widgets/service_icon_resolver.dart';
 import '../../data/node_overview_client.dart';
 import '../../domain/system_stats.dart';
@@ -107,6 +105,20 @@ class _HostSystemCardState extends State<HostSystemCard>
     try {
       final sample = await client.systemStats();
       if (!mounted || generation != _generation) return;
+      final last = _history.lastOrNull;
+      if (!_stale &&
+          sample != null &&
+          last != null &&
+          _history.length == SystemStats.historyLimit &&
+          sample.cpuCores == last.cpuCores &&
+          sample.loadAvg == last.loadAvg &&
+          sample.memoryUsedBytes == last.memoryUsedBytes &&
+          sample.memoryTotalBytes == last.memoryTotalBytes &&
+          _history.every((value) =>
+              value.cpuPercent == sample.cpuPercent &&
+              value.memoryPercent == sample.memoryPercent)) {
+        return;
+      }
       setState(() {
         _stale = false;
         if (sample == null) {
@@ -146,7 +158,7 @@ class _HostSystemCardState extends State<HostSystemCard>
     final memory = dark ? const Color(0xFF38D9A9) : const Color(0xFF087C64);
     final sample = _history.lastOrNull;
     final badge = widget.node.isMock ? 'Mock 演示' : 'LAN 直连';
-    return LiquidGlassCard(
+    return SurfaceCard(
       child: Padding(
         padding: const EdgeInsets.all(15),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -208,12 +220,7 @@ class _HostSystemCardState extends State<HostSystemCard>
           ),
           const SizedBox(height: 9),
           Row(children: [
-            PulsingDot(
-                color: status,
-                pulsing: connected &&
-                    widget.visible &&
-                    _routeVisible &&
-                    _foreground),
+            Icon(Icons.circle, size: 8, color: status),
             const SizedBox(width: 4),
             Text(connected ? '已连接' : '同步失败',
                 style: TextStyle(
@@ -286,9 +293,8 @@ class _Metric extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: (Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF080F1B)
-                : const Color(0xFFDDE8FA))
-            .withValues(alpha: .52),
+            ? const Color(0xFF0A0A0C)
+            : const Color(0xFFDDE8FA)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
@@ -307,22 +313,24 @@ class _Metric extends StatelessWidget {
                         fontWeight: FontWeight.w600))),
           ]),
           const SizedBox(height: 4),
-          TweenAnimationBuilder<double>(
-            tween: Tween(end: percent),
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, child) => Text(
-              '${value.toStringAsFixed(1)}%',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: reading,
-                fontSize: 24,
-                height: 1.1,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
+          RepaintBoundary(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: percent),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => Text(
+                '${value.toStringAsFixed(1)}%',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: reading,
+                  fontSize: 24,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),

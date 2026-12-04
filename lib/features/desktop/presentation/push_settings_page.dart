@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/network_exceptions.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/shell_motion.dart';
-import '../../../core/widgets/liquid_glass_card.dart';
+import '../../../core/widgets/surface_card.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/host_notice_providers.dart';
 import '../data/node_overview_client.dart';
@@ -154,7 +154,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
     }
 
     return ListView(padding: shellListPadding(context), children: [
-      LiquidGlassCard(
+      SurfaceCard(
         child: Column(children: [
           ListTile(
             leading: Icon(
@@ -205,7 +205,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
         label: const Text('本地测试弹窗'),
       ),
       const SizedBox(height: 12),
-      LiquidGlassCard(
+      SurfaceCard(
         child: ExpansionTile(
           leading: const Icon(Icons.tune_rounded),
           title: const Text('高级调试'),

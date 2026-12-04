@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/system_stats.dart';
 
-class SystemHistoryChart extends StatefulWidget {
+class SystemHistoryChart extends StatelessWidget {
   const SystemHistoryChart({
     super.key,
     required this.samples,
@@ -15,48 +15,20 @@ class SystemHistoryChart extends StatefulWidget {
   final Color cpu, memory;
 
   @override
-  State<SystemHistoryChart> createState() => _SystemHistoryChartState();
-}
-
-class _SystemHistoryChartState extends State<SystemHistoryChart> {
-  List<SystemStats> _previous = const [];
-  int _revision = 0;
-
-  @override
-  void didUpdateWidget(covariant SystemHistoryChart oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(widget.samples, oldWidget.samples)) {
-      _previous = oldWidget.samples;
-      _revision++;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final motion = MediaQuery.disableAnimationsOf(context) || _previous.isEmpty
-        ? Duration.zero
-        : const Duration(milliseconds: 460);
     return Semantics(
-      label: 'CPU 和内存曲线，最近 ${widget.samples.length} 个采样点',
+      label: 'CPU 和内存曲线，最近 ${samples.length} 个采样点',
       child: RepaintBoundary(
         child: SizedBox(
           height: 92,
           width: double.infinity,
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey(_revision),
-            tween: Tween(begin: motion == Duration.zero ? 1 : 0, end: 1),
-            duration: motion,
-            curve: Curves.easeOutCubic,
-            builder: (context, blend, _) => CustomPaint(
-              painter: _HistoryPainter(
-                samples: widget.samples,
-                previous: _previous,
-                blend: blend,
-                cpu: widget.cpu,
-                memory: widget.memory,
-                grid: colors.onSurface.withValues(alpha: .09),
-              ),
+          child: CustomPaint(
+            painter: _HistoryPainter(
+              samples: samples,
+              cpu: cpu,
+              memory: memory,
+              grid: colors.onSurface.withValues(alpha: .09),
             ),
           ),
         ),
@@ -68,15 +40,12 @@ class _SystemHistoryChartState extends State<SystemHistoryChart> {
 class _HistoryPainter extends CustomPainter {
   const _HistoryPainter({
     required this.samples,
-    required this.previous,
-    required this.blend,
     required this.cpu,
     required this.memory,
     required this.grid,
   });
 
-  final List<SystemStats> samples, previous;
-  final double blend;
+  final List<SystemStats> samples;
   final Color cpu, memory, grid;
 
   @override
@@ -100,13 +69,7 @@ class _HistoryPainter extends CustomPainter {
       double Function(SystemStats) value) {
     final dx = rect.width / (SystemStats.historyLimit - 1);
     final points = List.generate(samples.length, (index) {
-      final current = value(samples[index]);
-      // Align the previous sample at the same horizontal position.
-      final oldIndex = index + previous.length - samples.length;
-      final old = oldIndex >= 0 && oldIndex < previous.length
-          ? value(previous[oldIndex])
-          : current;
-      final percent = (old + (current - old) * blend).clamp(0, 100);
+      final percent = value(samples[index]).clamp(0, 100);
       return Offset(rect.right - (samples.length - 1 - index) * dx,
           rect.bottom - percent * rect.height / 100);
     });
@@ -145,8 +108,6 @@ class _HistoryPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HistoryPainter old) =>
       !listEquals(samples, old.samples) ||
-      !listEquals(previous, old.previous) ||
-      blend != old.blend ||
       grid != old.grid ||
       cpu != old.cpu ||
       memory != old.memory;

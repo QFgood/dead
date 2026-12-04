@@ -88,7 +88,6 @@ dependencies:
   webview_flutter: ^4.10.0          # 通用 Docker WebUI 及 Mediary Scout 低频页面兜底
   url_launcher: ^6.3.1              # 外部浏览器打开链接
   intl: ^0.19.0                     # 日期格式化（通知日报分组）
-  shimmer: ^3.0.0                   # 骨架屏加载动画
 
 dev_dependencies:
   flutter_test:
@@ -260,7 +259,7 @@ abstract class DockerAppModule {
 ```
 
 #### 页面 C：容器运维页（`StacksPage`）
-* 卡片式列表展示所有从 `dockge-o0521` 同步来的 Stack：名称、状态呼吸灯、运行容器数、映射端口胶囊（点击可复制或打开）。
+* 卡片式列表展示所有从 `dockge-o0521` 同步来的 Stack：名称、静态状态点、运行容器数、映射端口胶囊（点击可复制或打开）。
 * 右侧提供快捷按钮：**启动 / 停止 / 重启**（仅在后端支持控制接口时启用，带二次确认弹窗）。
 
 #### 页面 D：通用 Docker 详情页（`GenericDockerAppPage`）

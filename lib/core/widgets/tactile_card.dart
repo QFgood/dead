@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'liquid_glass_card.dart';
+import 'surface_card.dart';
 
 class TactileCard extends StatefulWidget {
   const TactileCard({
@@ -10,13 +10,12 @@ class TactileCard extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.surface = true,
-    this.glass = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
-  final bool surface, glass;
+  final bool surface;
 
   @override
   State<TactileCard> createState() => _TactileCardState();
@@ -39,7 +38,9 @@ class _TactileCardState extends State<TactileCard> {
     final child = interactive
         ? InkWell(
             enableFeedback: false,
-            borderRadius: BorderRadius.circular(16),
+            highlightColor: Colors.transparent,
+            splashFactory: NoSplash.splashFactory,
+            borderRadius: BorderRadius.circular(22),
             onTap: tap == null ? null : () => _activate(tap),
             onLongPress: longPress == null ? null : () => _activate(longPress),
             onHighlightChanged: (pressed) {
@@ -50,11 +51,9 @@ class _TactileCardState extends State<TactileCard> {
             child: widget.child,
           )
         : widget.child;
-    final card = !widget.surface
-        ? child
-        : widget.glass
-            ? LiquidGlassCard(child: child)
-            : Card(child: child);
+    final card = widget.surface
+        ? SurfaceCard(pressed: interactive && _pressed, child: child)
+        : child;
     if (!interactive || reduceMotion) return card;
 
     return AnimatedScale(

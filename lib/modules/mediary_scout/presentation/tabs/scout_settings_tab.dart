@@ -209,28 +209,27 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
       Text('巡影设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('连接配置'),
       TactileCard(
-          glass: true,
           child: Column(children: [
-            ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: const Text('实例地址'),
-              subtitle: Text('${_instance.url}\n${widget.app.endpointSource}'),
-              isThreeLine: true,
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: widget.editConnection,
-            ),
-            ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(_auth),
-                subtitle: Text(_cookie ? '可重新登录' : '管理 Web 会话'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _busy ? null : () => _run(_login)),
-            ListTile(
-                leading: const Icon(Icons.image_outlined),
-                title: const Text('TMDB 海报镜像'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _poster),
-          ])),
+        ListTile(
+          leading: const Icon(Icons.dns_outlined),
+          title: const Text('实例地址'),
+          subtitle: Text('${_instance.url}\n${widget.app.endpointSource}'),
+          isThreeLine: true,
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: widget.editConnection,
+        ),
+        ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: Text(_auth),
+            subtitle: Text(_cookie ? '可重新登录' : '管理 Web 会话'),
+            trailing: const ListEndBadge.chevron(),
+            onTap: _busy ? null : () => _run(_login)),
+        ListTile(
+            leading: const Icon(Icons.image_outlined),
+            title: const Text('TMDB 海报镜像'),
+            trailing: const ListEndBadge.chevron(),
+            onTap: _poster),
+      ])),
       if (_pingError != null)
         Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -250,25 +249,23 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         ),
       const SectionTitle('网盘绑定'),
       TactileCard(
-          glass: true,
           child: Column(children: [
-            for (final drive
-                in config.valueOrNull?.storages ?? const <ScoutStorage>[])
-              ListTile(
-                  leading: const Icon(Icons.cloud_outlined),
-                  title: Text(drive.label),
-                  trailing: drive.id == storage
-                      ? const Icon(Icons.check_circle_outline)
-                      : null),
-            ListTile(
-                leading: const Icon(Icons.qr_code_scanner),
-                title: const Text('扫码添加网盘'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _busy ? null : () => _run(_bind)),
-          ])),
+        for (final drive
+            in config.valueOrNull?.storages ?? const <ScoutStorage>[])
+          ListTile(
+              leading: const Icon(Icons.cloud_outlined),
+              title: Text(drive.label),
+              trailing: drive.id == storage
+                  ? const Icon(Icons.check_circle_outline)
+                  : null),
+        ListTile(
+            leading: const Icon(Icons.qr_code_scanner),
+            title: const Text('扫码添加网盘'),
+            trailing: const ListEndBadge.chevron(),
+            onTap: _busy ? null : () => _run(_bind)),
+      ])),
       const SectionTitle('巡检'),
       TactileCard(
-        glass: true,
         onTap: _busy
             ? null
             : () => _run((client) async {
@@ -281,38 +278,36 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
         child: const ListTile(
           leading: Icon(Icons.radar),
           title: Text('立即全量巡检'),
-          trailing: Icon(Icons.chevron_right_rounded),
+          trailing: ListEndBadge.chevron(),
         ),
       ),
       const SectionTitle('元数据连接'),
       TactileCard(
-          glass: true,
           child: Column(children: [
-            if (_metadata.isEmpty) const ListTile(title: Text('暂无健康状态')),
-            for (final service in _metadata)
-              ListTile(
-                leading: Icon(Icons.circle,
-                    size: 10,
-                    color: service['ok'] == true
-                        ? AppColors.of(context).statusRunning
-                        : AppColors.of(context).statusError),
-                title: Text(jsonString(service['service'])),
-                trailing: Text(service['latencyMs'] == null
-                    ? '—'
-                    : '${service['latencyMs']} ms'),
-              ),
-          ])),
+        if (_metadata.isEmpty) const ListTile(title: Text('暂无健康状态')),
+        for (final service in _metadata)
+          ListTile(
+            leading: Icon(Icons.circle,
+                size: 10,
+                color: service['ok'] == true
+                    ? AppColors.of(context).statusRunning
+                    : AppColors.of(context).statusError),
+            title: Text(jsonString(service['service'])),
+            trailing: Text(service['latencyMs'] == null
+                ? '—'
+                : '${service['latencyMs']} ms'),
+          ),
+      ])),
       if ((jsonInt(_attention['count']) ?? 0) > 0) ...[
         const SectionTitle('待处理提醒'),
         TactileCard(
-            glass: true,
             child: Column(children: [
-              for (final item in jsonList(_attention['items']).map(jsonMap))
-                ListTile(
-                    leading: Icon(Icons.warning_amber,
-                        color: AppColors.of(context).statusWarning),
-                    title: Text(jsonString(item['title'], '请检查工作区状态'))),
-            ])),
+          for (final item in jsonList(_attention['items']).map(jsonMap))
+            ListTile(
+                leading: Icon(Icons.warning_amber,
+                    color: AppColors.of(context).statusWarning),
+                title: Text(jsonString(item['title'], '请检查工作区状态'))),
+        ])),
       ],
       const SizedBox(height: 12),
       OutlinedButton.icon(

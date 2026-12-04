@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/glass_navigation_bar.dart';
+import '../../../core/widgets/oled_navigation_bar.dart';
 import '../../../core/widgets/shell_motion.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/domain/server_node.dart';
@@ -71,6 +71,9 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
       extendBody: true,
       appBar: AppBar(
         title: TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.onSurface,
+          ),
           onPressed: busy ? null : () => _chooseNode(node),
           icon: const Icon(Icons.dns_outlined),
           label: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -79,11 +82,12 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
           ]),
         ),
         actions: [
-          IconButton(
+          AppBarAction(
               tooltip: '刷新同步',
               onPressed: busy ? null : _refresh,
               icon: const Icon(Icons.refresh)),
-          IconButton(
+          const SizedBox(width: 8),
+          AppBarAction(
               tooltip: '添加节点',
               onPressed: busy ? null : () => context.push('/login'),
               icon: const Icon(Icons.add)),
@@ -98,7 +102,7 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
           const HostSettingsTab(),
         ])),
       ]),
-      bottomNavigationBar: GlassNavigationBar(
+      bottomNavigationBar: OledNavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (index) {
           ref.read(desktopTabProvider.notifier).state = index;

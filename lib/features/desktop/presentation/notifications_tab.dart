@@ -168,7 +168,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                 final isUnread = state!.isUnread(notice);
                 return Padding(
                   key: ValueKey(notice.id),
-                  padding: const EdgeInsets.only(bottom: 9),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: StaggeredEntrance(
                     index: index - 1,
                     child: HostNoticeCard(

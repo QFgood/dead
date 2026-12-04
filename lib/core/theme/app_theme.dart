@@ -8,6 +8,7 @@ abstract final class AppTheme {
   static final dark = _build(Brightness.dark, AppColors.dark);
 
   static ThemeData _build(Brightness brightness, AppColors colors) {
+    final dark = brightness == Brightness.dark;
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -25,16 +26,20 @@ abstract final class AppTheme {
         outlineVariant: colors.borderSubtle,
         error: colors.statusError,
       ),
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: colors.bgCanvas,
     );
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: colors.borderSubtle),
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(
+          color: dark ? const Color(0x1AFFFFFF) : colors.borderSubtle),
     );
     return base.copyWith(
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgCanvas,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        actionsPadding: const EdgeInsets.only(right: 12),
         systemOverlayStyle: dockDeskOverlays(brightness),
       ),
       textTheme: base.textTheme
@@ -59,27 +64,40 @@ abstract final class AppTheme {
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: colors.borderSubtle),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xF0242C40),
+        backgroundColor: const Color(0xFF1A1A1E),
         contentTextStyle: const TextStyle(color: Color(0xFFF1F5FF)),
         actionTextColor: const Color(0xFFAAC8FF),
-        elevation: 8,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Color(0x44FFFFFF)),
+          side: const BorderSide(color: Color(0x1FFFFFFF)),
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
+      dialogTheme: DialogThemeData(
         backgroundColor: colors.bgSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.bgSurface,
+        surfaceTintColor: Colors.transparent,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colors.bgSurface,
+        surfaceTintColor: Colors.transparent,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colors.bgSurfaceElevated,
+        fillColor: dark ? const Color(0xFF121214) : colors.bgSurface,
         border: inputBorder,
         enabledBorder: inputBorder,
       ),
