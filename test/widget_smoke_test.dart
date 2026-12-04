@@ -11,6 +11,7 @@ import 'package:dockdesk/features/desktop/presentation/widgets/system_history_ch
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +20,7 @@ void main() {
   final dispatcher =
       TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher;
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
     dispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
   });
@@ -52,6 +54,7 @@ void main() {
     _reduceMotion(tester);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('高级选项'));
     await tester.pumpAndSettle();
     final demoTwoFactor = find.text('演示双重验证');

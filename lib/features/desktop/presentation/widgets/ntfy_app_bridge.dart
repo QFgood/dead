@@ -15,7 +15,15 @@ import '../../data/push/system_push.dart';
 
 final desktopTabProvider = StateProvider<int>((ref) => 0);
 final ntfyBackgroundActiveProvider = StateProvider<bool>((ref) => false);
-final ntfyConnectedProvider = StateProvider<bool>((ref) => false);
+final ntfyTransportProvider = StateProvider<String?>((ref) => null);
+final ntfyDiagnosticsProvider = StateProvider<List<String>>((ref) => const []);
+
+void recordPushDiagnostic(WidgetRef ref, String message) {
+  final logs = ref.read(ntfyDiagnosticsProvider.notifier);
+  final timestamp =
+      DateTime.now().toLocal().toIso8601String().substring(11, 19);
+  logs.state = ['[$timestamp] $message', ...logs.state.take(19)];
+}
 
 class NtfyAppBridge extends ConsumerStatefulWidget {
   const NtfyAppBridge({super.key, required this.router, required this.child});
@@ -34,8 +42,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
   Future<void> _pending = Future.value();
   Timer? _refresh;
   bool _visible = true;
-  bool _asked = false;
-  bool _loggingInFromPush = false;
+  bool _askedPermission = false;
 
   @override
   void initState() {
@@ -58,50 +65,41 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     } on MissingPluginException {
       // Host-side Flutter tests have no mobile plugins registered.
     } on PlatformException catch (error) {
-      debugPrint('DockDesk notification setup: ${error.code}');
+      if (mounted) {
+        recordPushDiagnostic(ref, '初始化系统通知 · ${pushErrorDetails(error)}');
+      }
     }
   }
 
   Future<void> _openNotices(String? nodeId) async {
-    if (!mounted || _loggingInFromPush) return;
-    ref.read(desktopTabProvider.notifier).state = 1;
-    if (ref.read(authProvider) != null) {
-      widget.router.go('/desktop');
-      return;
-    }
-    if (nodeId == null || nodeId.isEmpty || nodeId == 'mock') return;
-    _loggingInFromPush = true;
-    try {
-      final nodes = await ref.read(recentNodesProvider.future);
+    if (!mounted || nodeId == null || nodeId.isEmpty) return;
+    if (ref.read(authProvider) == null) {
+      await ref.read(restoreSessionProvider.future);
       if (!mounted) return;
-      final node = nodes.where((node) => node.id == nodeId).firstOrNull;
-      if (node != null && ref.read(authProvider) == null) {
-        await ref.read(authProvider.notifier).connect(node);
-        if (mounted && ref.read(authProvider) != null) {
-          widget.router.go('/desktop');
-        }
-      }
-    } catch (_) {
-      // The existing login screen handles expired sessions.
-    } finally {
-      _loggingInFromPush = false;
     }
+    if (ref.read(authProvider)?.id != nodeId) return;
+    ref.read(desktopTabProvider.notifier).state = 1;
+    widget.router.go('/desktop');
   }
 
   void _onBackgroundMessage(Object data) {
+    if (!mounted) return;
     final payload = jsonMap(data);
     final nodeId = jsonString(payload['nodeId']);
-    final connected = payload['connected'];
-    if (connected is bool) {
-      _connectionChanged(nodeId, connected);
-    } else {
-      _noticeChanged(nodeId);
+    if (nodeId != ref.read(authProvider)?.id) return;
+    switch (payload['kind']) {
+      case 'connection':
+        _connectionChanged(nodeId, payload['transport'] as String?);
+      case 'diagnostic':
+        recordPushDiagnostic(ref, jsonString(payload['message']));
+      default:
+        _noticeChanged(nodeId);
     }
   }
 
-  void _connectionChanged(String nodeId, bool connected) {
+  void _connectionChanged(String nodeId, String? transport) {
     if (mounted && ref.read(authProvider)?.id == nodeId) {
-      ref.read(ntfyConnectedProvider.notifier).state = connected;
+      ref.read(ntfyTransportProvider.notifier).state = transport;
     }
   }
 
@@ -124,8 +122,8 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     }).catchError((Object error) {
       if (mounted) {
         ref.read(ntfyBackgroundActiveProvider.notifier).state = false;
-        ref.read(ntfyConnectedProvider.notifier).state = false;
-        debugPrint('DockDesk ntfy connection: ${error.runtimeType}');
+        ref.read(ntfyTransportProvider.notifier).state = null;
+        recordPushDiagnostic(ref, pushErrorDetails(error));
       }
     });
   }
@@ -136,24 +134,39 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     await _socket?.stop();
     _socket = null;
     if (!mounted) return;
-    if (old != config) ref.read(ntfyConnectedProvider.notifier).state = false;
+    if (old != config) ref.read(ntfyTransportProvider.notifier).state = null;
     if (supportsBackgroundPush) {
-      final running = await FlutterForegroundTask.isRunningService;
-      if (!mounted) return;
-      if (running && (stopBackground || config != null && !config.background)) {
-        await FlutterForegroundTask.stopService();
-      }
-      var background = running && config?.background == true;
-      if (config != null &&
-          config.background &&
-          _visible &&
-          (config != old || !running)) {
-        if (!_asked) {
-          _asked = true;
-          await systemPush.requestPermission();
-        }
+      var background = false;
+      try {
+        var running = await FlutterForegroundTask.isRunningService;
         if (!mounted) return;
-        background = await startNtfyBackground(config, restart: running);
+        if (running &&
+            (stopBackground || config != null && !config.background)) {
+          await FlutterForegroundTask.stopService();
+          running = false;
+        }
+        background = running && config?.background == true;
+        if (config != null &&
+            config.background &&
+            _visible &&
+            (config != old || !running)) {
+          background = false;
+          if (!await systemPush.requestPermission()) {
+            throw const NetworkException(
+                'POST_NOTIFICATIONS 未授权，请在系统或卓易通设置中允许 DockDesk 通知。');
+          }
+          if (!mounted) return;
+          await startNtfyBackground(config, restart: running);
+          background = true;
+        }
+      } catch (error) {
+        if (!mounted) return;
+        final message = '后台服务启动或切换失败，继续使用前台订阅 · ${pushErrorDetails(error)}';
+        recordPushDiagnostic(ref, message);
+        if (_visible) {
+          ScaffoldMessenger.maybeOf(context)
+              ?.showSnackBar(SnackBar(content: Text(message)));
+        }
       }
       if (!mounted) return;
       ref.read(ntfyBackgroundActiveProvider.notifier).state = background;
@@ -165,24 +178,38 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     }
     _configured = config;
     if (config == null || !_visible || !mounted) return;
-    if (!_asked) {
-      _asked = true;
-      await systemPush.requestPermission();
-    }
-    if (!mounted) return;
     _socket = NtfyRealtimeService(
         base: config.url,
         websocket: config.websocket,
         topics: config.topics.split(','),
         token: config.token,
-        onConnectionChanged: (connected) =>
-            _connectionChanged(config.nodeId, connected),
+        onTransportChanged: (transport) =>
+            _connectionChanged(config.nodeId, transport),
+        onDiagnostic: (message) {
+          if (mounted && ref.read(authProvider)?.id == config.nodeId) {
+            recordPushDiagnostic(ref, message);
+          }
+        },
         onMessage: (message) async {
           if (!await _inbox.add(config.nodeId, message)) return;
           _noticeChanged(config.nodeId);
           await systemPush.show(config.nodeId, message);
         })
       ..start();
+    if (!_askedPermission && !config.background) {
+      _askedPermission = true;
+      unawaited(_requestPermission());
+    }
+  }
+
+  Future<void> _requestPermission() async {
+    try {
+      if (!await systemPush.requestPermission() && mounted) {
+        recordPushDiagnostic(ref, '系统未允许通知，请在系统或卓易通设置中开启。');
+      }
+    } catch (error) {
+      if (mounted) recordPushDiagnostic(ref, pushErrorDetails(error));
+    }
   }
 
   @override
@@ -201,8 +228,10 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
           (before, after) =>
               _queue(after, stopBackground: before != null && after == null));
       ref.listen(authProvider, (before, after) {
-        if (before != null && before.id != after?.id && after == null) {
-          _queue(null, stopBackground: true);
+        if (before?.id != after?.id) {
+          ref.read(ntfyTransportProvider.notifier).state = null;
+          ref.read(ntfyDiagnosticsProvider.notifier).state = const [];
+          if (after == null) _queue(null, stopBackground: true);
         }
       });
     }

@@ -10,17 +10,26 @@ import '../module/app_module_registry.dart';
 import '../module/bound_docker_app.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final changes = ValueNotifier(0);
+  ref.listen(authProvider, (_, __) => changes.value++);
   final router = GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/startup',
+    refreshListenable: changes,
     redirect: (context, state) {
-      if (state.uri.path == '/') return '/login';
-      if (state.uri.path.startsWith('/desktop') &&
-          ref.read(authProvider) == null) {
-        return '/login';
+      final path = state.uri.path;
+      if (path == '/') return '/startup';
+      if (path.startsWith('/desktop') && ref.read(authProvider) == null) {
+        return ref.read(restoreSessionProvider).isLoading
+            ? '/startup'
+            : '/login';
       }
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/startup',
+        builder: (context, state) => const _StartupPage(),
+      ),
       GoRoute(
         path: '/login',
         pageBuilder: (context, state) =>
@@ -71,8 +80,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref.onDispose(router.dispose);
+  ref.onDispose(changes.dispose);
   return router;
 });
+
+class _StartupPage extends ConsumerWidget {
+  const _StartupPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final restoring = ref.watch(restoreSessionProvider);
+    final hasSession = ref.watch(authProvider) != null;
+    if (hasSession || !restoring.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) context.go(hasSession ? '/desktop' : '/login');
+      });
+    }
+    return const Scaffold(
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
 
 BoundDockerApp? _findStack(Ref ref, String stack) =>
     ref.read(stacksProvider).where((app) => app.stackName == stack).firstOrNull;
