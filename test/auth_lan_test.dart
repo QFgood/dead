@@ -204,8 +204,9 @@ class _Client implements DockgeClient {
   @override
   Future<void> resume(String token) async {
     operations.add('jwt:$token');
-    if (token == 'expired')
+    if (token == 'expired') {
       throw const NetworkException('expired', status: 401);
+    }
   }
 
   @override
