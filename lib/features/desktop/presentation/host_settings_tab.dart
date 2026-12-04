@@ -22,6 +22,7 @@ class HostSettingsTab extends ConsumerWidget {
       Text('设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('外观'),
       TactileCard(
+          glass: true,
           child: Padding(
               padding: const EdgeInsets.all(14),
               child: SegmentedButton<ThemeMode>(
@@ -43,6 +44,7 @@ class HostSettingsTab extends ConsumerWidget {
               ))),
       const SectionTitle('原生应用'),
       TactileCard(
+        glass: true,
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
           builder: (_) => const StackBindingsPage(),
         )),
@@ -55,6 +57,7 @@ class HostSettingsTab extends ConsumerWidget {
       ),
       const SectionTitle('通知'),
       TactileCard(
+        glass: true,
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
           builder: (_) => const PushSettingsPage(),
         )),
@@ -68,32 +71,33 @@ class HostSettingsTab extends ConsumerWidget {
       const AppUpdateTile(),
       const SectionTitle('节点'),
       TactileCard(
+          glass: true,
           child: Column(children: [
-        if (node != null)
-          ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: Text(node.label),
-              subtitle: Text(node.address)),
-        TactileCard(
-            surface: false,
-            child:
-                const ListTile(leading: Icon(Icons.add), title: Text('添加节点')),
-            onTap: () => context.push('/login')),
-        TactileCard(
-            surface: false,
-            child: const ListTile(
-                leading: Icon(Icons.logout), title: Text('退出登录')),
-            onTap: () async {
-              if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
-                      action: '退出登录') ||
-                  !context.mounted) {
-                return;
-              }
-              final auth = ref.read(authProvider.notifier);
-              context.go('/login');
-              await auth.logout();
-            }),
-      ])),
+            if (node != null)
+              ListTile(
+                  leading: const Icon(Icons.dns_outlined),
+                  title: Text(node.label),
+                  subtitle: Text(node.address)),
+            TactileCard(
+                surface: false,
+                child: const ListTile(
+                    leading: Icon(Icons.add), title: Text('添加节点')),
+                onTap: () => context.push('/login')),
+            TactileCard(
+                surface: false,
+                child: const ListTile(
+                    leading: Icon(Icons.logout), title: Text('退出登录')),
+                onTap: () async {
+                  if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
+                          action: '退出登录') ||
+                      !context.mounted) {
+                    return;
+                  }
+                  final auth = ref.read(authProvider.notifier);
+                  context.go('/login');
+                  await auth.logout();
+                }),
+          ])),
     ]);
   }
 }

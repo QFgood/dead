@@ -141,42 +141,35 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
     if (mounted) showMessage(context, '${brand.label}已绑定');
   }
 
-  Future<void> _editPreferences(ScoutClient client, ScoutConfig config) async {
-    final patch = await showDialog<Json>(
-        context: context,
-        builder: (context) => _PreferencesDialog(config: config));
-    if (patch == null || patch.isEmpty || !mounted) return;
-    await client.updateConfig(patch);
-    if (!mounted) return;
-    ref.invalidate(scoutConfigProvider(_instance));
-    showMessage(context, '获取偏好已保存');
-  }
-
   Future<void> _syncPush(ScoutClient client) async {
     final existing = await client.config();
     if (!mounted) return;
-    if (existing.ntfyUrl.isNotEmpty) {
-      showMessage(context, '巡影已配置 ntfy 推送。');
-      return;
-    }
     final channel = await ref.read(registeredPushChannelProvider.future);
     if (!mounted) return;
-    if (channel?.publishUrl == null || channel!.publishToken.isEmpty) {
-      showMessage(context, '请先在宿主设置中注册 Dockge 推送通道。');
+    final publishUrl = channel?.publishUrl;
+    if (channel == null || publishUrl == null || channel.publishToken.isEmpty) {
+      showMessage(context, '请先连接支持推送的 Dockge 节点。');
       return;
+    }
+    if (existing.ntfyUrl.isNotEmpty &&
+        Uri.tryParse(existing.ntfyUrl) != publishUrl) {
+      final confirmed = await confirmAction(context, '切换巡影推送通道',
+          '巡影当前使用 ${existing.ntfyUrl}。是否切换到 ${publishUrl.toString()}？',
+          action: '同步通道');
+      if (!confirmed || !mounted) return;
     }
     final configured = await client.updateConfig({
       'push': {
         'ntfy': {
-          'url': channel.publishUrl.toString(),
+          'url': publishUrl.toString(),
           'topic': 'mediary-scout',
           'token': channel.publishToken,
-          'onlyIfUnset': true,
+          'onlyIfUnset': existing.ntfyUrl.isEmpty,
         }
       }
     });
     if (!mounted) return;
-    if (configured.ntfyUrl.isEmpty) {
+    if (Uri.tryParse(configured.ntfyUrl) != publishUrl) {
       showMessage(context, '巡影未保存 ntfy 设置，请确认已升级巡影。');
       return;
     }
@@ -216,39 +209,28 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
       Text('巡影设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('连接配置'),
       TactileCard(
+          glass: true,
           child: Column(children: [
-        ListTile(
-          leading: const Icon(Icons.dns_outlined),
-          title: const Text('实例地址'),
-          subtitle: Text('${_instance.url}\n${widget.app.endpointSource}'),
-          isThreeLine: true,
-          trailing: const Icon(Icons.edit_outlined),
-          onTap: widget.editConnection,
-        ),
-        ListTile(
-            leading: const Icon(Icons.key_outlined),
-            title: const Text('Agent API Token'),
-            subtitle: Text(mock
-                ? '使用演示凭据'
-                : client?.hasToken == true
-                    ? '已配置'
-                    : '未配置'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _busy
-                ? null
-                : () => configureScoutToken(context, ref, _instance)),
-        ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: Text(_auth),
-            subtitle: Text(_cookie ? '可重新登录' : '管理 Web 会话'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _busy ? null : () => _run(_login)),
-        ListTile(
-            leading: const Icon(Icons.image_outlined),
-            title: const Text('TMDB 海报镜像'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _poster),
-      ])),
+            ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: const Text('实例地址'),
+              subtitle: Text('${_instance.url}\n${widget.app.endpointSource}'),
+              isThreeLine: true,
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: widget.editConnection,
+            ),
+            ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: Text(_auth),
+                subtitle: Text(_cookie ? '可重新登录' : '管理 Web 会话'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy ? null : () => _run(_login)),
+            ListTile(
+                leading: const Icon(Icons.image_outlined),
+                title: const Text('TMDB 海报镜像'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _poster),
+          ])),
       if (_pingError != null)
         Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -264,100 +246,73 @@ class _ScoutSettingsTabState extends ConsumerState<ScoutSettingsTab> {
           subtitle: Text(config.valueOrNull!.ntfyUrl.isNotEmpty
               ? '巡影已配置 ntfy 推送'
               : '将巡影通知发送到手机横幅'),
-          onTap: _busy || config.valueOrNull!.ntfyUrl.isNotEmpty
-              ? null
-              : () => _run(_syncPush),
+          onTap: _busy ? null : () => _run(_syncPush),
         ),
       const SectionTitle('网盘绑定'),
       TactileCard(
+          glass: true,
           child: Column(children: [
-        for (final drive
-            in config.valueOrNull?.storages ?? const <ScoutStorage>[])
-          ListTile(
-              leading: const Icon(Icons.cloud_outlined),
-              title: Text(drive.label),
-              trailing: drive.id == storage
-                  ? const Icon(Icons.check_circle_outline)
-                  : null),
-        ListTile(
-            leading: const Icon(Icons.qr_code_scanner),
-            title: const Text('扫码添加网盘'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _busy ? null : () => _run(_bind)),
-      ])),
-      const SectionTitle('快捷配置'),
-      config.when(
-        loading: () => const ScoutFeedback(),
-        error: (error, _) => ScoutFeedback(
-            error: error,
-            instance: _instance,
-            settings: widget.editConnection,
-            retry: () => ref.invalidate(scoutConfigProvider(_instance))),
-        data: (data) => TactileCard(
-            child: Column(children: [
-          ListTile(
-              leading: const Icon(Icons.tune),
-              title: const Text('画质、语言与每日巡检'),
-              subtitle: Text([
-                data.quality == 'high'
-                    ? '高画质'
-                    : data.quality == 'medium'
-                        ? '均衡'
-                        : '默认画质',
-                if (data.language.isNotEmpty) data.language,
-                if (data.sweepTime.isNotEmpty) data.sweepTime
-              ].join(' · ')),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: _busy
-                  ? null
-                  : () => _run((client) => _editPreferences(client, data))),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _run((client) async {
-                                await client.patrol();
-                                if (mounted) {
-                                  refreshScout(ref, _instance);
-                                  if (context.mounted) {
-                                    showMessage(context, '已触发全量巡检');
-                                  }
-                                }
-                              }),
-                      icon: const Icon(Icons.radar),
-                      label: const Text('立即全量巡检')))),
-        ])),
+            for (final drive
+                in config.valueOrNull?.storages ?? const <ScoutStorage>[])
+              ListTile(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: Text(drive.label),
+                  trailing: drive.id == storage
+                      ? const Icon(Icons.check_circle_outline)
+                      : null),
+            ListTile(
+                leading: const Icon(Icons.qr_code_scanner),
+                title: const Text('扫码添加网盘'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _busy ? null : () => _run(_bind)),
+          ])),
+      const SectionTitle('巡检'),
+      TactileCard(
+        glass: true,
+        onTap: _busy
+            ? null
+            : () => _run((client) async {
+                  await client.patrol();
+                  if (mounted) {
+                    refreshScout(ref, _instance);
+                    showMessage(this.context, '已触发全量巡检');
+                  }
+                }),
+        child: const ListTile(
+          leading: Icon(Icons.radar),
+          title: Text('立即全量巡检'),
+          trailing: Icon(Icons.chevron_right_rounded),
+        ),
       ),
       const SectionTitle('元数据连接'),
       TactileCard(
+          glass: true,
           child: Column(children: [
-        if (_metadata.isEmpty) const ListTile(title: Text('暂无健康状态')),
-        for (final service in _metadata)
-          ListTile(
-            leading: Icon(Icons.circle,
-                size: 10,
-                color: service['ok'] == true
-                    ? AppColors.of(context).statusRunning
-                    : AppColors.of(context).statusError),
-            title: Text(jsonString(service['service'])),
-            trailing: Text(service['latencyMs'] == null
-                ? '—'
-                : '${service['latencyMs']} ms'),
-          ),
-      ])),
+            if (_metadata.isEmpty) const ListTile(title: Text('暂无健康状态')),
+            for (final service in _metadata)
+              ListTile(
+                leading: Icon(Icons.circle,
+                    size: 10,
+                    color: service['ok'] == true
+                        ? AppColors.of(context).statusRunning
+                        : AppColors.of(context).statusError),
+                title: Text(jsonString(service['service'])),
+                trailing: Text(service['latencyMs'] == null
+                    ? '—'
+                    : '${service['latencyMs']} ms'),
+              ),
+          ])),
       if ((jsonInt(_attention['count']) ?? 0) > 0) ...[
         const SectionTitle('待处理提醒'),
         TactileCard(
+            glass: true,
             child: Column(children: [
-          for (final item in jsonList(_attention['items']).map(jsonMap))
-            ListTile(
-                leading: Icon(Icons.warning_amber,
-                    color: AppColors.of(context).statusWarning),
-                title: Text(jsonString(item['title'], '请检查工作区状态'))),
-        ])),
+              for (final item in jsonList(_attention['items']).map(jsonMap))
+                ListTile(
+                    leading: Icon(Icons.warning_amber,
+                        color: AppColors.of(context).statusWarning),
+                    title: Text(jsonString(item['title'], '请检查工作区状态'))),
+            ])),
       ],
       const SizedBox(height: 12),
       OutlinedButton.icon(
@@ -391,66 +346,4 @@ Future<String?> _input(BuildContext context,
                   child: const Text('保存')),
             ],
           ));
-}
-
-class _PreferencesDialog extends StatefulWidget {
-  const _PreferencesDialog({required this.config});
-  final ScoutConfig config;
-  @override
-  State<_PreferencesDialog> createState() => _PreferencesDialogState();
-}
-
-class _PreferencesDialogState extends State<_PreferencesDialog> {
-  late String _quality = widget.config.quality;
-  late String _language = widget.config.language;
-  late String _time = widget.config.sweepTime;
-  String? _error;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('编辑获取偏好'),
-        content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(
-              value: ['high', 'medium'].contains(_quality) ? _quality : null,
-              decoration: const InputDecoration(labelText: '画质偏好'),
-              items: const [
-                DropdownMenuItem(value: 'high', child: Text('高画质')),
-                DropdownMenuItem(value: 'medium', child: Text('均衡'))
-              ],
-              onChanged: (value) => setState(() => _quality = value!)),
-          const SizedBox(height: 12),
-          TextFormField(
-              initialValue: _language,
-              decoration:
-                  const InputDecoration(labelText: '语言偏好', hintText: 'zh-CN'),
-              onChanged: (value) => _language = value.trim()),
-          const SizedBox(height: 12),
-          TextFormField(
-              initialValue: _time,
-              decoration: InputDecoration(
-                  labelText: '每日巡检时间', hintText: 'HH:mm', errorText: _error),
-              onChanged: (value) => _time = value.trim()),
-        ])),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('取消')),
-          FilledButton(
-              onPressed: () {
-                if (_time != widget.config.sweepTime &&
-                    !RegExp(r'^([01]\d|2[0-3]):[0-5]\d$').hasMatch(_time)) {
-                  setState(() => _error = '请输入 HH:mm');
-                  return;
-                }
-                Navigator.pop(context, {
-                  if (_quality != widget.config.quality)
-                    'qualityPreference': _quality,
-                  if (_language != widget.config.language)
-                    'preferredLanguage': _language,
-                  if (_time != widget.config.sweepTime) 'dailySweepTime': _time,
-                });
-              },
-              child: const Text('保存偏好')),
-        ],
-      );
 }

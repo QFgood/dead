@@ -45,11 +45,13 @@ typedef RegisteredPushChannel = ({
   String topics,
   String token,
   bool forwardConfigured,
+  bool builtIn,
   Uri? publishUrl,
   String publishToken
 });
 
-RegisteredPushChannel? parseRegisteredPushChannel(Json data) {
+RegisteredPushChannel? parseRegisteredPushChannel(Json data,
+    {Uri? dockgeBase}) {
   if (data['enabled'] != true) return null;
   final url = webUri(jsonString(data['ntfyUrl']));
   final websocket = parsePushWebsocket(jsonString(data['wsUrl']));
@@ -73,13 +75,23 @@ RegisteredPushChannel? parseRegisteredPushChannel(Json data) {
           topics.join(',')) {
     throw const FormatException('Dockge 返回的推送通道无效。');
   }
+  final builtIn = data['builtIn'] == true;
+  final endpoint =
+      builtIn && dockgeBase != null ? dockgeBase.replace(path: url.path) : url;
+  final subscription = builtIn && dockgeBase != null
+      ? endpoint.replace(
+          scheme: endpoint.scheme == 'https' ? 'wss' : 'ws',
+          path: websocket.path,
+        )
+      : websocket;
   return (
-    url: url,
-    websocket: websocket,
+    url: endpoint,
+    websocket: subscription,
     topics: topics.join(','),
     token: token,
     forwardConfigured: data['forwardConfigured'] == true,
-    publishUrl: webUri(jsonString(data['publishUrl'])),
+    builtIn: builtIn,
+    publishUrl: builtIn ? endpoint : webUri(jsonString(data['publishUrl'])),
     publishToken: jsonString(data['publishToken']),
   );
 }
@@ -99,12 +111,16 @@ Uri? parsePushWebsocket(String value) {
 
 final registeredPushChannelProvider =
     FutureProvider.autoDispose<RegisteredPushChannel?>((ref) async {
+  final node = ref.watch(authProvider);
   final client = ref.watch(nodeOverviewProvider);
   if (client is! RestNodeOverviewClient || client.token?.isNotEmpty != true) {
     return null;
   }
   final data = await client.registerPushChannel();
-  return data == null ? null : parseRegisteredPushChannel(data);
+  return data == null
+      ? null
+      : parseRegisteredPushChannel(data,
+          dockgeBase: webUri(node?.baseUrl ?? ''));
 });
 
 String activePushTokenKey(String nodeId) =>
@@ -117,12 +133,14 @@ final pushConnectionProvider = Provider<PushConnection?>((ref) {
   if (settings == null) return null;
   final registration = ref.watch(registeredPushChannelProvider);
   final manual = webUri(settings.url);
-  final automatic = manual == null ? registration.valueOrNull : null;
-  if (manual == null && registration.isLoading && automatic == null) {
+  final registered = registration.valueOrNull;
+  final automatic =
+      registered?.builtIn == true || manual == null ? registered : null;
+  if (registration.isLoading && automatic == null) {
     return null;
   }
   final detected = ref.watch(discoveredNtfyProvider);
-  final url = manual ?? automatic?.url ?? detected;
+  final url = automatic?.url ?? manual ?? detected;
   if (url == null) return null;
   return (
     nodeId: node.id,

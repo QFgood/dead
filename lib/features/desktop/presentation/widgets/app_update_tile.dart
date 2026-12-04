@@ -69,6 +69,7 @@ class _AppUpdateTileState extends ConsumerState<AppUpdateTile> {
   Widget build(BuildContext context) {
     final version = ref.watch(_appVersionProvider).valueOrNull?.version;
     return TactileCard(
+      glass: true,
       onTap: version == null || _checking ? null : _check,
       child: ListTile(
         leading: const Icon(Icons.system_update_outlined),

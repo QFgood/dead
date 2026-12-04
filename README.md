@@ -18,7 +18,26 @@ Android 版也可从宿主「设置 → 检查更新」查看最新正式版本�
 - 手动发版可在 **Actions → Release Android APK → Run workflow** 填写 `tag_name`（默认 `v0.1.0`）和 `prerelease`（默认关闭）。已有标签会构建该标签的提交。新标签会指向所选分支或标签的提交。APK 的版本名取自标签，构建号随 Actions 运行编号递增，通用版与 ARM64 版保持一致。
 - 正式签名可在 **Settings → Secrets and variables → Actions** 配置 `ANDROID_KEYSTORE_BASE64`（keystore 文件的 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。本地也可通过 `android/key.properties` 设置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，其中相对 `storeFile` 路径以 `android/` 为基准。
 
-缺少任意签名 Secret 时，工作流仍会用 Android 调试密钥生成可安装的 APK。GitHub 托管 Runner 的调试密钥可能随运行变化。需要覆盖安装和持续升级时，请使用同一套正式签名密钥。
+### 一分钟配置正式签名
+
+已有正式发版密钥时继续使用原密钥。首次配置可以运行：
+
+```sh
+keytool -genkeypair -storetype PKCS12 -keystore dockdesk-release.p12 \
+  -alias dockdesk -keyalg RSA -keysize 2048 -validity 10000
+base64 < dockdesk-release.p12 | tr -d '\n'
+```
+
+在 GitHub 的 **Settings → Secrets and variables → Actions** 添加四个仓库 Secret。
+
+| Secret | 填写内容 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | 上述 Base64 命令输出 |
+| `ANDROID_KEYSTORE_PASSWORD` | 生成 keystore 时输入的密码 |
+| `ANDROID_KEY_ALIAS` | `dockdesk`，或已有密钥的别名 |
+| `ANDROID_KEY_PASSWORD` | 私钥密码。上述 PKCS12 命令使用与 keystore 相同的密码 |
+
+离线备份 keystore 和密码。工作流会记录 `release-keystore` 或 `debug-fallback`，并在上传前校验两种 APK 的签名证书一致。四项全空时使用调试签名，仅填写部分时构建会失败。已安装调试签名版的设备首次切换到正式签名时需要重新安装，之后持续使用同一正式密钥即可覆盖更新。
 
 ## 运行
 
@@ -37,7 +56,7 @@ flutter run
 
 输入 Dockge 的 IP 或域名、协议、端口和账号。客户端优先使用规范第 5.1 节的 REST 接口，REST 不可用时走现有 Socket.IO。自签名 HTTPS 实例需要设备信任对应证书，或经由带受信证书的反向代理访问。
 
-在巡影模块的 **设置 → Agent API Token** 中填写服务端的 `MEDIA_TRACK_AGENT_TOKEN`，以启用原生搜索、获取和库管理。需要 Web 账号时可以在同一页登录，以使用 Web 会话支持的活动操作和网盘绑定。
+巡影在单用户局域网直连模式下可直接使用。需要 Web 账号时，可从巡影设置登录 Web 会话。画质、语言和巡检计划在「打开完整 Web 设置页」中修改。
 
 在 **设置 → 应用绑定与端口** 可为自定义命名的 Stack 选择原生面板，也可覆盖其端口和 URL。
 
@@ -56,6 +75,6 @@ flutter test
 
 ### 即时通知
 
-在宿主「设置 → 通知与推送」填写订阅 Topic。ntfy 地址可以由 Dockge 同步，也可手动指定。ntfy Token 按节点存入系统安全存储。Android 用户可开启后台常驻，打开「发送测试弹窗」核对系统通知权限。横幅和声音由系统通道设置控制，Android 15 的数据同步前台服务时限仍适用。iOS 在 App 被系统挂起时需要 APNs 才能持续收到推送，当前 WebSocket 接收需要 App 保持运行。
+支持内置推送的 Dockge 会在手机登录后自动建立订阅。前往宿主「设置 → 通知与推送」查看连接状态、测手机系统通知，或发送同时验证订阅与 Dockge 历史的全链路测试推送。「高级调试」保留旧版节点的外部 ntfy 配置。
 
-支持新版 Dockge 时，登录后会自动注册 ntfy 通道。在宿主「设置 → 通知与推送」可查看转发状态、发送本地测试弹窗，或发送全链路测试消息并检查 Dockge 是否收到回调。已发现巡影且巡影尚未配置 ntfy 时，可在「巡影设置 → 同步 DockDesk 推送通道」配置巡影的发布地址与专用 Token。
+在「巡影设置 → 同步 DockDesk 推送通道」可让巡影直接向 Dockge 内置通道发布。Android 支持静默后台常驻，受系统前台服务时限约束。iOS 在 App 运行时可通过 WebSocket 实时接收。

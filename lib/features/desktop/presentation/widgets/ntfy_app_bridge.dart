@@ -15,6 +15,7 @@ import '../../data/push/system_push.dart';
 
 final desktopTabProvider = StateProvider<int>((ref) => 0);
 final ntfyBackgroundActiveProvider = StateProvider<bool>((ref) => false);
+final ntfyConnectedProvider = StateProvider<bool>((ref) => false);
 
 class NtfyAppBridge extends ConsumerStatefulWidget {
   const NtfyAppBridge({super.key, required this.router, required this.child});
@@ -87,8 +88,22 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     }
   }
 
-  void _onBackgroundMessage(Object data) =>
-      _noticeChanged(jsonString(jsonMap(data)['nodeId']));
+  void _onBackgroundMessage(Object data) {
+    final payload = jsonMap(data);
+    final nodeId = jsonString(payload['nodeId']);
+    final connected = payload['connected'];
+    if (connected is bool) {
+      _connectionChanged(nodeId, connected);
+    } else {
+      _noticeChanged(nodeId);
+    }
+  }
+
+  void _connectionChanged(String nodeId, bool connected) {
+    if (mounted && ref.read(authProvider)?.id == nodeId) {
+      ref.read(ntfyConnectedProvider.notifier).state = connected;
+    }
+  }
 
   void _noticeChanged(String nodeId) {
     if (!mounted || ref.read(authProvider)?.id != nodeId) return;
@@ -109,6 +124,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     }).catchError((Object error) {
       if (mounted) {
         ref.read(ntfyBackgroundActiveProvider.notifier).state = false;
+        ref.read(ntfyConnectedProvider.notifier).state = false;
         debugPrint('DockDesk ntfy connection: ${error.runtimeType}');
       }
     });
@@ -120,6 +136,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
     await _socket?.stop();
     _socket = null;
     if (!mounted) return;
+    if (old != config) ref.read(ntfyConnectedProvider.notifier).state = false;
     if (supportsBackgroundPush) {
       final running = await FlutterForegroundTask.isRunningService;
       if (!mounted) return;
@@ -141,6 +158,7 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
       if (!mounted) return;
       ref.read(ntfyBackgroundActiveProvider.notifier).state = background;
       if (background) {
+        FlutterForegroundTask.sendDataToTask({'request': 'push-status'});
         _configured = config;
         return;
       }
@@ -157,6 +175,8 @@ class _NtfyAppBridgeState extends ConsumerState<NtfyAppBridge>
         websocket: config.websocket,
         topics: config.topics.split(','),
         token: config.token,
+        onConnectionChanged: (connected) =>
+            _connectionChanged(config.nodeId, connected),
         onMessage: (message) async {
           if (!await _inbox.add(config.nodeId, message)) return;
           _noticeChanged(config.nodeId);

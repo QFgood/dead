@@ -99,8 +99,8 @@ void main() {
     expect(result.candidates.single.type, 'movie');
     await expectLater(
         client.config(),
-        throwsA(isA<NetworkException>().having((error) => error.message,
-            'guidance', contains('Agent API Token'))));
+        throwsA(isA<NetworkException>().having(
+            (error) => error.message, 'guidance', contains('登录 Web 会话'))));
     await expectLater(
         client.notifications(),
         throwsA(isA<NetworkException>()

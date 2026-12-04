@@ -1,9 +1,8 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
+import 'liquid_glass_card.dart';
 
 class GlassNavigationBar extends StatelessWidget {
   const GlassNavigationBar({
@@ -21,39 +20,68 @@ class GlassNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    final highlight = dark ? const Color(0xFF70A7FF) : colors.primary;
+    final highlight = dark ? const Color(0xFFB1CAFF) : colors.primary;
     final motion = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 200);
-
-    return RepaintBoundary(
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: (dark ? const Color(0xFF131A27) : colors.bgSurface)
-                  .withValues(alpha: dark ? .88 : .86),
-              border: Border(
-                  top: BorderSide(
-                color: dark ? const Color(0x22FFFFFF) : colors.borderSubtle,
-                width: .5,
-              )),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  height: 64,
-                  child: Row(children: [
+        : const Duration(milliseconds: 240);
+    final alignment = destinations.length == 1
+        ? 0.0
+        : 2 * selectedIndex / (destinations.length - 1) - 1;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: LiquidGlassCard(
+        radius: 28,
+        sigma: 26,
+        floating: true,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: SizedBox(
+            height: 52,
+            child: LayoutBuilder(builder: (context, constraints) {
+              final width = constraints.maxWidth / destinations.length;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  AnimatedAlign(
+                    alignment: Alignment(alignment, 0),
+                    duration: motion,
+                    curve: Curves.easeOutCubic,
+                    child: SizedBox(
+                      width: width,
+                      height: 50,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(23),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: dark
+                                  ? const [Color(0x4A9AB8FF), Color(0x185963CE)]
+                                  : const [
+                                      Color(0x3972A2F5),
+                                      Color(0x198CAFFF)
+                                    ],
+                            ),
+                            border: Border.all(
+                                width: .8,
+                                color: dark
+                                    ? const Color(0x42B9CDFF)
+                                    : const Color(0x4793ACD9)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Row(children: [
                     for (var index = 0; index < destinations.length; index++)
                       Expanded(
                         child: _Destination(
                           destination: destinations[index],
                           selected: selectedIndex == index,
                           highlight: highlight,
-                          duration: motion,
                           onTap: () {
                             if (index == selectedIndex) return;
                             FocusManager.instance.primaryFocus?.unfocus();
@@ -63,9 +91,9 @@ class GlassNavigationBar extends StatelessWidget {
                         ),
                       ),
                   ]),
-                ),
-              ),
-            ),
+                ],
+              );
+            }),
           ),
         ),
       ),
@@ -78,14 +106,12 @@ class _Destination extends StatelessWidget {
     required this.destination,
     required this.selected,
     required this.highlight,
-    required this.duration,
     required this.onTap,
   });
 
   final NavigationDestination destination;
   final bool selected;
   final Color highlight;
-  final Duration duration;
   final VoidCallback onTap;
 
   @override
@@ -96,6 +122,7 @@ class _Destination extends StatelessWidget {
       selected: selected,
       label: destination.tooltip ?? destination.label,
       child: InkWell(
+        borderRadius: BorderRadius.circular(23),
         enableFeedback: false,
         onTap: onTap,
         child: ExcludeSemantics(
@@ -103,7 +130,7 @@ class _Destination extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconTheme(
-                data: IconThemeData(color: color, size: 23),
+                data: IconThemeData(color: color, size: 22),
                 child: selected
                     ? destination.selectedIcon ?? destination.icon
                     : destination.icon,
@@ -117,22 +144,6 @@ class _Destination extends StatelessWidget {
                   color: color,
                   fontSize: 11,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 3),
-              AnimatedOpacity(
-                duration: duration,
-                opacity: selected ? 1 : 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: highlight,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                          color: highlight.withValues(alpha: .6), blurRadius: 7)
-                    ],
-                  ),
-                  child: const SizedBox.square(dimension: 4),
                 ),
               ),
             ],

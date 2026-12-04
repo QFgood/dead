@@ -72,17 +72,31 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Configure optional release signing
+      - name: Configure APK signing
+        id: signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" ||
-                -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
-            echo "Signing secrets are incomplete or absent. Using the Android debug signing configuration."
+          set -euo pipefail
+          provided=0
+          for secret in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -n "${!secret-}" ]]; then
+              provided=$((provided + 1))
+            fi
+          done
+
+          if [[ "$provided" -eq 0 ]]; then
+            echo "APK signing mode: debug-fallback"
+            echo "::notice::No release keystore configured. Android can upgrade only between APKs signed with the same certificate."
+            echo "mode=debug-fallback" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [[ "$provided" -ne 4 ]]; then
+            echo "::error::Configure all four Android signing secrets together."
+            exit 1
           fi
 
           umask 077
@@ -108,6 +122,12 @@ jobs:
           )
           PY
 
+          fingerprint=$(keytool -exportcert -keystore android/upload-keystore.jks \
+            -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)
+          echo "APK signing mode: release-keystore"
+          echo "mode=release-keystore" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
+
       - name: Build universal and ARM64 APKs
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -128,6 +148,35 @@ jobs:
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/DockDesk-${RELEASE_TAG}-arm64-v8a.apk"
           cd dist
           sha256sum -- "DockDesk-${RELEASE_TAG}-universal.apk" "DockDesk-${RELEASE_TAG}-arm64-v8a.apk" > SHA256SUMS.txt
+
+      - name: Verify APK signing certificates
+        env:
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          EXPECTED_FINGERPRINT: ${{ steps.signing.outputs.fingerprint }}
+        run: |
+          set -euo pipefail
+          apksigner=$(find "${ANDROID_HOME:?}/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$apksigner"
+          reference=""
+          for apk in dist/*.apk; do
+            result=$("$apksigner" verify --print-certs "$apk")
+            fingerprint=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$result")
+            [[ "$fingerprint" =~ ^[0-9a-fA-F]{64}$ ]]
+            if [[ -n "$reference" && "$reference" != "$fingerprint" ]]; then
+              echo "::error::The ARM64 and universal APKs use different signing certificates."
+              exit 1
+            fi
+            if [[ "$SIGNING_MODE" == "release-keystore" && "$fingerprint" != "$EXPECTED_FINGERPRINT" ]]; then
+              echo "::error::APK certificate does not match the release keystore."
+              exit 1
+            fi
+            if [[ "$SIGNING_MODE" == "debug-fallback" ]] && ! grep -q '^Signer #1 certificate DN: .*CN=Android Debug' <<< "$result"; then
+              echo "::error::APK certificate does not match the debug signing mode."
+              exit 1
+            fi
+            reference="$fingerprint"
+          done
+          echo "Verified APK signature ($SIGNING_MODE, SHA-256 $reference)."
 
       - uses: actions/upload-artifact@v4
         with:
