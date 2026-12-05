@@ -7,6 +7,7 @@ import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/tabs/scout_search_tab.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/tabs/scout_library_tab.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_media_detail_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,8 +78,9 @@ class _Client extends ScoutMockClient {
   }
 }
 
-Future<void> _mount(WidgetTester tester, _Client client, Widget body) async {
-  SharedPreferences.setMockInitialValues({});
+Future<void> _mount(WidgetTester tester, _Client client, Widget body,
+    {bool resetPrefs = true}) async {
+  if (resetPrefs) SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -99,6 +101,25 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body) async {
 }
 
 void main() {
+  testWidgets('media library starts as a list and remembers a selected grid',
+      (tester) async {
+    final client = _Client();
+    final screen =
+        Scaffold(body: ScoutLibraryTab(instance: _instance, settings: () {}));
+    await _mount(tester, client, screen);
+    expect(find.byTooltip('切换网格'), findsOneWidget);
+    expect(find.byType(SliverGrid), findsNothing);
+    expect(find.widgetWithText(ListTile, _partial.media.title), findsOneWidget);
+
+    await tester.tap(find.byTooltip('切换网格'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SliverGrid), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _mount(tester, client, screen, resetPrefs: false);
+    expect(find.byTooltip('切换列表'), findsOneWidget);
+    expect(find.byType(SliverGrid), findsOneWidget);
+  });
+
   testWidgets(
       'a future reservation is upcoming and cannot send replacement feedback',
       (tester) async {

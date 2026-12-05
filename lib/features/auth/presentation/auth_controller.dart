@@ -165,12 +165,21 @@ class AuthController extends Notifier<ServerNode?> {
   }
 
   bool _authenticationFailure(Object error) =>
+      error is LanLoginUnavailable ||
       error is NetworkException && [401, 403].contains(error.status);
 
   Future<void> connect(ServerNode node,
       {String? password, String? totp}) async {
-    await _connect(node, password: password, totp: totp);
+    await _connect(
+        password == null
+            ? node
+            : node.copyWith(authMode: NodeAuthMode.password),
+        password: password,
+        totp: totp);
   }
+
+  Future<void> connectLan(ServerNode node) =>
+      _connect(node.copyWith(authMode: NodeAuthMode.lan));
 
   Future<void> _connect(ServerNode node,
       {String? password,
@@ -183,22 +192,29 @@ class AuthController extends Notifier<ServerNode?> {
     DockgeClient? pending;
     try {
       final secure = ref.read(secureStoreProvider);
-      if (!node.isMock && password == null && token == null) {
+      final lan = node.authMode == NodeAuthMode.lan && !node.isMock;
+      if (!node.isMock && !lan && password == null && token == null) {
         token = await secure.read(_key(node));
         if (token == null) {
           throw const NetworkException('请重新输入密码。', status: 401);
         }
       }
       final repository = ref.read(dockgeRepositoryProvider);
-      Future<(DockgeClient, String, List<BoundDockerApp>)> open(String? jwt) =>
-          repository.connect(node, password: password, totp: totp, token: jwt);
-      final (client, jwt, apps) = await (() async {
+      Future<(ServerNode, DockgeClient, String, List<BoundDockerApp>)> open(
+          String? jwt) async {
+        if (lan && jwt == null) return repository.connectLan(node);
+        final (client, issued, apps) = await repository.connect(node,
+            password: password, totp: totp, token: jwt);
+        return (node, client, issued, apps);
+      }
+
+      final (signedIn, client, jwt, apps) = await (() async {
         try {
           return await open(token);
         } catch (error) {
           if (!preferToken ||
               token == null ||
-              password == null ||
+              (!lan && password == null) ||
               !_authenticationFailure(error)) {
             rethrow;
           }
@@ -207,27 +223,29 @@ class AuthController extends Notifier<ServerNode?> {
       })();
       pending = client;
       if (revision != _sessionRevision) return;
-      final bound = await _bind(node, apps);
+      final bound = await _bind(signedIn, apps);
       if (revision != _sessionRevision) return;
       final prefs = ref.read(prefsStoreProvider);
-      if (!node.isMock) {
+      if (!signedIn.isMock) {
         final previous =
-            password == null ? await _readLastSession(secure) : null;
+            !lan && password == null ? await _readLastSession(secure) : null;
         final recent = await ref.read(recentNodesProvider.future);
         await _writeCredentials(() async {
           if (revision != _sessionRevision) return;
-          await secure.write(_key(node), jwt);
-          await _saveSession(secure, node,
+          await secure.write(_key(signedIn), jwt);
+          await _saveSession(secure, signedIn,
               token: jwt,
               password: password ??
-                  (previous?.node.id == node.id ? previous?.password : null),
+                  (previous?.node.id == signedIn.id
+                      ? previous?.password
+                      : null),
               active: true);
         });
         if (revision != _sessionRevision) return;
         await prefs.writeJson('nodes', [
-          node.toJson(),
+          signedIn.toJson(),
           for (final old in recent)
-            if (old.id != node.id) old.toJson()
+            if (old.id != signedIn.id) old.toJson()
         ]);
         ref.invalidate(recentNodesProvider);
       }
@@ -239,9 +257,9 @@ class AuthController extends Notifier<ServerNode?> {
       ref.read(stacksProvider.notifier).state = bound;
       ref.read(transportProvider.notifier).state = client.transport;
       ref.read(nodeSessionTokenProvider.notifier).state =
-          node.isMock ? null : (nodeId: node.id, token: jwt);
+          signedIn.isMock ? null : (nodeId: signedIn.id, token: jwt);
       ref.read(syncErrorProvider.notifier).state = null;
-      state = node;
+      state = signedIn;
     } finally {
       pending?.close();
       _connecting = false;

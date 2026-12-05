@@ -11,6 +11,29 @@ import '../domain/server_node.dart';
 
 final lanDiscoveryProvider = Provider((ref) => LanDiscovery());
 
+bool isLanAddress(String host) {
+  final address = InternetAddress.tryParse(host);
+  if (address == null) return false;
+  final bytes = address.rawAddress;
+  if (bytes.length == 16) {
+    if (bytes.take(10).every((byte) => byte == 0) &&
+        bytes[10] == 255 &&
+        bytes[11] == 255) {
+      return _isLanIpv4(bytes[12], bytes[13]);
+    }
+    return address.isLoopback ||
+        (bytes[0] & 0xfe) == 0xfc ||
+        (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80);
+  }
+  return _isLanIpv4(bytes[0], bytes[1]);
+}
+
+bool _isLanIpv4(int a, int b) =>
+    a == 127 ||
+    a == 10 ||
+    (a == 172 && b >= 16 && b <= 31) ||
+    (a == 192 && b == 168);
+
 String? privateSubnet24(String address) {
   final parts = address.split('.').map(int.tryParse).toList();
   if (parts.length != 4 ||

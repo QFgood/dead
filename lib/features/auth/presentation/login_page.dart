@@ -29,7 +29,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _totp = TextEditingController();
   String _scheme = 'http';
   bool _hidden = true, _advanced = false, _busy = false;
-  String? _error;
+  String? _error, _lanTarget;
+  (String, String, String)? _lanRejectedEndpoint;
+
+  (String, String, String) get _endpoint =>
+      (_scheme, _hostname, _port.text.trim());
+
+  bool get _canLanLogin =>
+      _endpoint != _lanRejectedEndpoint &&
+      isLanAddress(_hostname) &&
+      _user.text.trim().isEmpty &&
+      _password.text.isEmpty;
   String? _scanStatus;
   CancelToken? _scan;
   final _discovered = <String, ServerNode>{};
@@ -45,7 +55,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final node = await ref.read(lastLoginNodeProvider.future);
     if (!mounted) return;
     if (node != null) {
-      if (_host.text.isEmpty) _fill(node, account: true);
+      if (_host.text.isEmpty) {
+        _fill(node, account: node.authMode != NodeAuthMode.lan);
+      }
     } else if (_scan == null) {
       await _scanLan();
     }
@@ -122,17 +134,43 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? '请填写此项' : null;
 
+  String? _validateCredentials(String? value) =>
+      _canLanLogin ? null : _required(value);
+
+  void _revealLoginForm() {
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0,
+          curve: Curves.easeOut, duration: const Duration(milliseconds: 180));
+    }
+  }
+
+  Future<void> _openDiscovered(ServerNode node) async {
+    _fill(node);
+    _user.clear();
+    _password.clear();
+    _totp.clear();
+    await _connect(node, lan: true, discovered: true);
+  }
+
   Future<void> _connect(ServerNode node,
-      {String? password, String? totp}) async {
+      {String? password,
+      String? totp,
+      bool lan = false,
+      bool discovered = false}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _lanTarget = discovered ? node.id : null;
       _error = null;
     });
     final auth = ref.read(authProvider.notifier);
     try {
       try {
-        await auth.connect(node, password: password, totp: totp);
+        if (lan) {
+          await auth.connectLan(node);
+        } else {
+          await auth.connect(node, password: password, totp: totp);
+        }
       } on TwoFactorRequired {
         if (!mounted) return;
         final code = await showDialog<String>(
@@ -144,33 +182,41 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       if (mounted) context.go('/desktop');
     } catch (error) {
       if (mounted) {
-        if (password == null &&
-            error is NetworkException &&
-            error.status == 401) {
-          _host.text = node.host;
-          _port.text = '${node.port}';
-          _user.text = node.username;
-          _name.text = node.name;
-          _scheme = node.scheme;
+        final fallback = error is LanLoginUnavailable;
+        if (fallback ||
+            (password == null &&
+                error is NetworkException &&
+                error.status == 401)) {
+          _fill(node, account: !lan);
+          if (fallback) _lanRejectedEndpoint = _endpoint;
+          _revealLoginForm();
         }
         setState(() => _error = NetworkException.describe(error));
+        if (fallback) _form.currentState?.validate();
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _lanTarget = null;
+        });
+      }
     }
   }
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
+    final lan = _canLanLogin;
     _connect(
         ServerNode(
             host: _hostname,
-            port: int.parse(_port.text),
+            port: int.parse(_port.text.trim()),
             scheme: _scheme,
             username: _user.text.trim(),
             name: _name.text.trim()),
-        password: _password.text,
-        totp: _totp.text.isEmpty ? null : _totp.text);
+        password: lan ? null : _password.text,
+        totp: _totp.text.isEmpty ? null : _totp.text,
+        lan: lan);
   }
 
   @override
@@ -288,12 +334,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           autofillHints: const [
                                             AutofillHints.username
                                           ],
-                                          validator: _required),
+                                          validator: _validateCredentials),
                                       const SizedBox(height: 12),
                                       TextFormField(
                                           controller: _password,
                                           obscureText: _hidden,
-                                          validator: _required,
+                                          validator: _validateCredentials,
                                           autofillHints: const [
                                             AutofillHints.password
                                           ],
@@ -403,16 +449,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             leading: const Icon(Icons.dns_outlined),
                             title: Text(node.label),
                             subtitle: Text(node.address),
-                            trailing: const ListEndBadge.chevron(),
-                            onTap: _busy
-                                ? null
-                                : () {
-                                    _fill(node);
-                                    _scroll.animateTo(0,
-                                        curve: Curves.easeOut,
-                                        duration:
-                                            const Duration(milliseconds: 180));
-                                  },
+                            trailing: _lanTarget == node.id
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : const ListEndBadge.chevron(),
+                            onTap: _busy ? null : () => _openDiscovered(node),
                           ),
                         ),
                     ]),

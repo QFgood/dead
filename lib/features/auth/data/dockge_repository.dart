@@ -16,6 +16,23 @@ class DockgeRepository {
   final DockgeClient Function(ServerNode node) rest, socket;
   final _mock = DockgeMockClient();
 
+  Future<(ServerNode, DockgeClient, String, List<BoundDockerApp>)> connectLan(
+      ServerNode node) async {
+    final client = rest(node);
+    try {
+      if (client is! LanDockgeClient) {
+        throw const LanLoginUnavailable(status: 404);
+      }
+      final session = await (client as LanDockgeClient).lanLogin();
+      final signedIn =
+          node.copyWith(username: session.username, authMode: NodeAuthMode.lan);
+      return (signedIn, client, session.token, await client.sync());
+    } catch (_) {
+      client.close();
+      rethrow;
+    }
+  }
+
   Future<(DockgeClient, String, List<BoundDockerApp>)> connect(ServerNode node,
       {String? password, String? totp, String? token}) async {
     Future<(DockgeClient, String, List<BoundDockerApp>)> run(
