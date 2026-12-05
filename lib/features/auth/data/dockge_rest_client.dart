@@ -6,7 +6,7 @@ import '../../../core/network/network_exceptions.dart';
 import '../domain/server_node.dart';
 import 'dockge_client.dart';
 
-class DockgeRestClient implements DockgeClient {
+class DockgeRestClient implements DockgeClient, LanDockgeClient {
   DockgeRestClient(this.node, {Dio? dio})
       : _dio = dio ?? DioFactory.create(node.baseUrl);
 
@@ -40,6 +40,26 @@ class DockgeRestClient implements DockgeClient {
     final token = readDockgeToken(data);
     _token = token;
     return token;
+  }
+
+  @override
+  Future<({String token, String username})> lanLogin() async {
+    final response = await _dio.post<dynamic>('/api/auth/lan-login',
+        options: Options(
+            followRedirects: false,
+            validateStatus: (status) => status != null && status < 600));
+    final status = response.statusCode ?? 0;
+    if (status == 403 || status == 404 || _isHtml(response)) {
+      throw LanLoginUnavailable(status: status == 403 ? 403 : 404);
+    }
+    final data = _checked(response);
+    final username = jsonString(data['username']).trim();
+    final token = jsonString(data['token']);
+    if (data['authMode'] != 'lan' || username.isEmpty || token.isEmpty) {
+      throw const NetworkException('Dockge 返回了无效的局域网登录会话。');
+    }
+    _token = token;
+    return (token: token, username: username);
   }
 
   @override

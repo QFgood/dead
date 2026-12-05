@@ -19,6 +19,15 @@ class RestUnavailable implements Exception {
   const RestUnavailable();
 }
 
+abstract interface class LanDockgeClient {
+  Future<({String token, String username})> lanLogin();
+}
+
+class LanLoginUnavailable extends NetworkException {
+  const LanLoginUnavailable({required int status})
+      : super('此节点无法使用局域网免密登录，请输入账号和密码。', status: status);
+}
+
 abstract class DockgeClient {
   bool get supportsActions;
   String get transport;

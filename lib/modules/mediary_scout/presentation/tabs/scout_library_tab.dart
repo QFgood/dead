@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/widgets/app_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/storage/prefs_store.dart';
+import '../../../../core/widgets/app_widgets.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
@@ -11,6 +13,23 @@ import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
 import '../widgets/scout_feedback.dart';
 import '../widgets/scout_media_detail_page.dart';
+
+final _libraryViewProvider =
+    AsyncNotifierProvider<_LibraryViewController, bool>(
+        _LibraryViewController.new);
+
+class _LibraryViewController extends AsyncNotifier<bool> {
+  static const _key = 'scout:library-view';
+
+  @override
+  Future<bool> build() async =>
+      await ref.watch(prefsStoreProvider).read(_key) == 'grid';
+
+  Future<void> select(bool grid) async {
+    state = AsyncData(grid);
+    await ref.read(prefsStoreProvider).write(_key, grid ? 'grid' : 'list');
+  }
+}
 
 class ScoutLibraryTab extends ConsumerStatefulWidget {
   const ScoutLibraryTab(
@@ -24,7 +43,6 @@ class ScoutLibraryTab extends ConsumerStatefulWidget {
 
 class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
   String _query = '', _category = '全部', _status = '全部';
-  bool _grid = true;
 
   bool _matches(ScoutLibraryItem item) {
     if (![item.media.title, item.media.originalTitle]
@@ -57,6 +75,8 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
   @override
   Widget build(BuildContext context) {
     final instance = widget.instance;
+    final view = ref.watch(_libraryViewProvider);
+    final grid = view.valueOrNull ?? false;
     final library = ref.watch(scoutLibraryProvider(instance));
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
@@ -70,10 +90,13 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                   child: Text('媒体库',
                       style: Theme.of(context).textTheme.headlineSmall)),
               IconButton(
-                  tooltip: _grid ? '切换列表' : '切换网格',
-                  icon:
-                      Icon(_grid ? Icons.view_list_outlined : Icons.grid_view),
-                  onPressed: () => setState(() => _grid = !_grid)),
+                  tooltip: grid ? '切换列表' : '切换网格',
+                  icon: Icon(grid ? Icons.view_list_outlined : Icons.grid_view),
+                  onPressed: view.isLoading
+                      ? null
+                      : () => ref
+                          .read(_libraryViewProvider.notifier)
+                          .select(!grid)),
             ]),
             const SizedBox(height: 8),
             TextField(
@@ -125,7 +148,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                     child:
                         TactileCard(child: ListTile(title: Text('没有匹配的作品'))));
               }
-              if (!_grid) {
+              if (!grid) {
                 return SliverList.builder(
                   itemCount: shown.length,
                   itemBuilder: (context, index) {
