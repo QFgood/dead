@@ -164,8 +164,11 @@ class ScoutApiClient implements ScoutClient {
         body['ok'] == false ||
         response.data is! Map) {
       throw NetworkException(
-          jsonString(body['error'],
-              jsonString(body['message'], '巡影请求失败，请检查实例地址或稍后重试。')),
+          status >= 500
+              ? NetworkException.serverErrorSummary(response.data) ??
+                  '巡影请求失败，请检查实例地址或稍后重试。'
+              : jsonString(body['error'],
+                  jsonString(body['message'], '巡影请求失败，请检查实例地址或稍后重试。')),
           status: status);
     }
     return body;

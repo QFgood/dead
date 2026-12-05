@@ -7,6 +7,8 @@ import 'package:dockdesk/modules/mediary_scout/data/models/scout_config.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_search_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const base = 'http://scout.local:3000';
@@ -58,6 +60,29 @@ void main() {
           ]
         }).notifications.single.createdAt,
         isNull);
+  });
+
+  testWidgets('library feedback displays a short JSON error with HTTP 500',
+      (tester) async {
+    final client = _fixture((options) => (
+          500,
+          '{"error":"database unavailable\\nserver stack"}',
+        ));
+    addTearDown(client.close);
+    final failure = await tester.runAsync(() async {
+      try {
+        await client.library(null);
+        return null;
+      } catch (error) {
+        return error;
+      }
+    });
+    expect(failure, isA<NetworkException>());
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: ScoutFeedback(error: failure)),
+    ));
+    expect(find.text('HTTP 500 · database unavailable'), findsOneWidget);
+    expect(find.textContaining('server stack'), findsNothing);
   });
 
   test('Agent API keeps the search source and parses ambiguity and guidance',

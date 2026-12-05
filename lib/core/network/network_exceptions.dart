@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io' show HandshakeException, SocketException;
 
 import 'package:dio/dio.dart';
@@ -18,6 +19,23 @@ class NetworkException implements Exception {
     return status != null && status >= 400
         ? 'HTTP $status · $message'
         : message;
+  }
+
+  static String? serverErrorSummary(Object? body) {
+    if (body is String && body.trimLeft().startsWith('{')) {
+      try {
+        body = jsonDecode(body);
+      } on FormatException {
+        return null;
+      }
+    }
+    final details = jsonMap(body);
+    for (final value in [details['error'], details['message']]) {
+      if (value is! String || value.trim().isEmpty) continue;
+      final summary = value.trim().split(RegExp(r'[\r\n]')).first;
+      return String.fromCharCodes(summary.runes.take(240));
+    }
+    return null;
   }
 
   static String describe(Object error) {
@@ -40,6 +58,10 @@ class NetworkException implements Exception {
       }
       if (error.response?.statusCode == 401) return '登录凭据已失效，请重新登录。';
       if (error.response?.statusCode == 403) return '当前账号没有此操作的权限。';
+      if ((error.response?.statusCode ?? 0) >= 500) {
+        final summary = serverErrorSummary(error.response?.data);
+        if (summary != null) return summary;
+      }
       return switch (error.type) {
         DioExceptionType.connectionTimeout ||
         DioExceptionType.sendTimeout ||
