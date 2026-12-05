@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,13 +15,18 @@ import '../../data/models/scout_search_item.dart';
 import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
 import '../widgets/scout_feedback.dart';
+import '../widgets/scout_media_detail_page.dart';
 import '../widgets/season_picker_sheet.dart';
 
 class ScoutSearchTab extends ConsumerStatefulWidget {
   const ScoutSearchTab(
-      {super.key, required this.instance, required this.settings});
+      {super.key,
+      required this.instance,
+      required this.settings,
+      this.visible = true});
   final ScoutInstance instance;
   final VoidCallback settings;
+  final bool visible;
 
   @override
   ConsumerState<ScoutSearchTab> createState() => _ScoutSearchTabState();
@@ -33,7 +41,29 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
   List<Json> _health = const [];
   Object? _error;
   int _request = 0;
-  bool _loading = false, _acquiring = false;
+  bool _loading = false, _submittingQuery = false;
+  final _submittingKeys = <String>{};
+  final _queuedKeys = <String>{};
+  Timer? _statusPoll;
+  String _displayedQuery = '';
+
+  @override
+  void didUpdateWidget(covariant ScoutSearchTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible != widget.visible) _scheduleStatus();
+  }
+
+  void _scheduleStatus() {
+    _statusPoll?.cancel();
+    if (!widget.visible ||
+        !(_items ?? []).any((item) =>
+            _queuedKeys.contains(item.key) ||
+            item.libraryStatus == ScoutLibraryStatus.acquiring)) {
+      return;
+    }
+    _statusPoll =
+        Timer(const Duration(seconds: 12), () => _search(silent: true));
+  }
 
   String get _historyKey => scoutPreferenceKey(
       ref.read(authProvider)?.id ?? '', widget.instance, 'search');
@@ -61,12 +91,14 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
 
   @override
   void dispose() {
+    _statusPoll?.cancel();
     _query.dispose();
     super.dispose();
   }
 
-  Future<void> _search() async {
-    final query = _query.text.trim();
+  Future<void> _search({bool silent = false}) async {
+    if (!silent) _statusPoll?.cancel();
+    final query = silent ? _displayedQuery : _query.text.trim();
     final generation = ++_request;
     if (query.isEmpty) {
       setState(() {
@@ -78,32 +110,55 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     }
     final source = _source;
     final type = source == ScoutSource.tmdb ? _type : null;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final client =
           await ref.read(scoutClientProvider(widget.instance).future);
-      final response = await client.search(query, source, type: type);
+      final response = await client.search(query, source,
+          type: type, storage: ref.read(scoutStorageProvider(widget.instance)));
       if (!mounted || generation != _request) return;
       setState(() {
         _items = response;
-        _history = [query, ..._history.where((item) => item != query)]
-            .take(8)
-            .toList();
+        _displayedQuery = query;
+        for (final item in response) {
+          _queuedKeys.remove(item.key);
+        }
+        if (!silent) {
+          _history = [query, ..._history.where((item) => item != query)]
+              .take(8)
+              .toList();
+        }
       });
-      await ref.read(prefsStoreProvider).writeJson(_historyKey, _history);
+      if (!silent) {
+        await ref.read(prefsStoreProvider).writeJson(_historyKey, _history);
+      }
     } catch (error) {
-      if (mounted && generation == _request) setState(() => _error = error);
+      if (mounted && generation == _request && !silent) {
+        setState(() => _error = error);
+      }
     } finally {
-      if (mounted && generation == _request) setState(() => _loading = false);
+      if (mounted && generation == _request) {
+        if (!silent) setState(() => _loading = false);
+        _scheduleStatus();
+      }
     }
   }
 
   Future<void> _acquire({ScoutSearchItem? item}) async {
-    if (_acquiring) return;
-    setState(() => _acquiring = true);
+    final key = item?.key;
+    if (key == null ? _submittingQuery : _submittingKeys.contains(key)) return;
+    setState(() {
+      if (key == null) {
+        _submittingQuery = true;
+      } else {
+        _submittingKeys.add(key);
+      }
+    });
     try {
       final instance = widget.instance;
       final client = await ref.read(scoutClientProvider(instance).future);
@@ -145,6 +200,11 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
               candidate.acquireParameters(season: season, storageId: storage));
           if (!mounted) return;
         }
+        if (result.status == 'requested' ||
+            result.status == 'already_running' ||
+            result.status == 'queued') {
+          _queuedKeys.add(item.key);
+        }
         showMessage(
             context,
             result.message.isNotEmpty
@@ -160,7 +220,16 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     } catch (error) {
       if (mounted) showFailure(context, error);
     } finally {
-      if (mounted) setState(() => _acquiring = false);
+      if (mounted) {
+        setState(() {
+          if (key == null) {
+            _submittingQuery = false;
+          } else {
+            _submittingKeys.remove(key);
+          }
+        });
+        _scheduleStatus();
+      }
     }
   }
 
@@ -285,7 +354,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                  onPressed: _acquiring || _query.text.trim().isEmpty
+                  onPressed: _submittingQuery || _query.text.trim().isEmpty
                       ? null
                       : () => _acquire(),
                   child: const Text('按关键词获取'))),
@@ -295,7 +364,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: StaggeredEntrance(
-              key: ValueKey((item.tmdbId, item.anilistId, item.title)),
+              key: ValueKey(item.key),
               index: index,
               child: TactileCard(
                   child: Padding(
@@ -305,13 +374,34 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                         children: [
                           SizedBox(
                               width: 74,
-                              child: MediaPoster(item.poster,
-                                  instance: widget.instance, prefix: prefix)),
+                              child: Hero(
+                                tag: _heroTag(item),
+                                child: MediaPoster(item.poster,
+                                    instance: widget.instance, prefix: prefix),
+                              )),
                           const SizedBox(width: 12),
                           Expanded(
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                if (item.lastSavedAt case final date?)
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                          color: const Color(0xFF26262A),
+                                          borderRadius:
+                                              BorderRadius.circular(12)),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        child: Text('上次保存 ${_date(date)}',
+                                            style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFFD1D5DB))),
+                                      ),
+                                    ),
+                                  ),
                                 Text(item.title,
                                     style: Theme.of(context)
                                         .textTheme
@@ -331,16 +421,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 6),
-                                FilledButton.tonal(
-                                    onPressed: _acquiring
-                                        ? null
-                                        : () => _acquire(item: item),
-                                    child: Text(item.reserve
-                                        ? '预定'
-                                        : item.type != 'movie' &&
-                                                item.seasonNumbers.isNotEmpty
-                                            ? '选季获取'
-                                            : '获取')),
+                                _acquireButton(item),
                               ])),
                         ],
                       ))),
@@ -348,5 +429,78 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           ),
       ],
     ]);
+  }
+
+  String _date(DateTime instant) {
+    final local = instant.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
+  }
+
+  Widget _acquireButton(ScoutSearchItem item) {
+    final busy = _submittingKeys.contains(item.key) ||
+        _queuedKeys.contains(item.key) ||
+        item.libraryStatus == ScoutLibraryStatus.acquiring;
+    final acquired = item.libraryStatus == ScoutLibraryStatus.acquired;
+    final missing = item.libraryStatus == ScoutLibraryStatus.missing;
+    final seasons = item.type != 'movie' && item.seasonNumbers.isNotEmpty;
+    final background =
+        acquired ? const Color(0xFF26262A) : const Color(0xFF16A34A);
+    final foreground = acquired ? const Color(0xFFD1D5DB) : Colors.white;
+    return FilledButton.icon(
+      key: ValueKey('acquire:${item.key}'),
+      style: FilledButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        disabledBackgroundColor: background,
+        disabledForegroundColor: foreground,
+      ),
+      onPressed: busy
+          ? null
+          : acquired || missing
+              ? () => _openWork(item)
+              : () => _acquire(item: item),
+      icon: busy
+          ? SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: foreground,
+                  value: MediaQuery.disableAnimationsOf(context) ? .65 : null))
+          : Icon(acquired ? Icons.check : Icons.download_rounded, size: 16),
+      label: Text(busy
+          ? '正在获取...'
+          : acquired
+              ? '已获取'
+              : missing
+                  ? '查看缺集 / 重试'
+                  : item.reserve
+                      ? '预定'
+                      : seasons
+                          ? '选季获取'
+                          : '获取'),
+    );
+  }
+
+  String _heroTag(ScoutSearchItem item) => 'scout-search:${item.key}';
+
+  Future<void> _openWork(ScoutSearchItem item) async {
+    try {
+      final library =
+          await ref.read(scoutLibraryProvider(widget.instance).future);
+      if (!mounted) return;
+      final matched = library.where((entry) => entry.matches(item)).toList();
+      if (matched.isEmpty) {
+        showMessage(context, '媒体库状态已变化，请查看刷新后的搜索结果。');
+        await _search(silent: true);
+        return;
+      }
+      await Navigator.of(context).push(CupertinoPageRoute<void>(
+        builder: (_) => ScoutMediaDetailPage(
+            instance: widget.instance, items: matched, heroTag: _heroTag(item)),
+      ));
+      if (mounted) await _search(silent: true);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
   }
 }

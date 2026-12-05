@@ -50,9 +50,11 @@ abstract class ScoutClient {
   Future<Json> bootstrap();
   Future<void> login(String username, String password);
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
-      {String? type});
+      {String? type, String? storage});
   Future<ScoutResult> acquire(Json parameters);
   Future<List<ScoutLibraryItem>> library(String? storage);
+  Future<Json> retryWork(String id, String? storage);
+  Future<Json> refetchWork(String id, String? storage, String message);
   Future<ScoutActivityFeed> activity(String? storage);
   Future<List<ScoutNotification>> notifications();
   Future<List<DateTime>> notificationMeta(String? storage);
@@ -194,10 +196,11 @@ class ScoutApiClient implements ScoutClient {
 
   @override
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
-      {String? type}) async {
+      {String? type, String? storage}) async {
     final result = await _agent('GET', 'search', query: {
       'query': query,
       'source': source.name,
+      if (storage != null) 'storageId': storage,
       if (source == ScoutSource.tmdb && type != null) 'type': type
     });
     return jsonList(result['items'])
@@ -219,6 +222,16 @@ class ScoutApiClient implements ScoutClient {
               .map((item) => ScoutSearchItem.fromJson(jsonMap(item)))),
     );
   }
+
+  @override
+  Future<Json> retryWork(String id, String? storage) =>
+      _agent('POST', 'library/${Uri.encodeComponent(id)}/retry',
+          data: {'storageId': storage});
+
+  @override
+  Future<Json> refetchWork(String id, String? storage, String message) =>
+      _agent('POST', 'library/${Uri.encodeComponent(id)}/refetch',
+          data: {'storageId': storage, 'message': message});
 
   @override
   Future<List<ScoutLibraryItem>> library(String? storage) async {

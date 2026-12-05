@@ -150,7 +150,7 @@ class ScoutMockClient implements ScoutClient {
 
   @override
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
-      {String? type}) async {
+      {String? type, String? storage}) async {
     final seed =
         source == ScoutSource.tmdb ? [_film, _show] : [_anime, _reserve];
     final matches = seed
@@ -159,6 +159,11 @@ class ScoutMockClient implements ScoutClient {
         .toList();
     return (matches.isEmpty ? seed : matches)
         .where((item) => type == null || item.type == type)
+        .map((item) => item == _film && (storage == null || storage == 'cs_115')
+            ? item.copyWith(
+                libraryStatus: ScoutLibraryStatus.acquired,
+                lastSavedAt: DateTime.now().subtract(const Duration(days: 7)))
+            : item)
         .toList();
   }
 
@@ -205,7 +210,24 @@ class ScoutMockClient implements ScoutClient {
   @override
   Future<List<ScoutLibraryItem>> library(String? storage) async => _library
       .where((item) => storage == null || item.storageId == storage)
+      .map((item) => item.copyWith(
+          libraryId: '${item.media.key}/${item.seasonNumber ?? 0}'))
       .toList();
+
+  @override
+  Future<Json> retryWork(String id, String? storage) async {
+    final work =
+        (await library(storage)).firstWhere((item) => item.libraryId == id);
+    await acquire(work.media
+        .acquireParameters(season: work.seasonNumber, storageId: storage));
+    return {'status': 'queued', 'message': '该作品已加入补缺队列。'};
+  }
+
+  @override
+  Future<Json> refetchWork(String id, String? storage, String message) async {
+    await retryWork(id, storage);
+    return {'status': 'queued', 'message': 'Agent 已收到反馈，换源任务已入队。'};
+  }
 
   @override
   Future<ScoutActivityFeed> activity(String? storage) async {
