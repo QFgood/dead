@@ -9,6 +9,7 @@ import '../../../../core/widgets/surface_card.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import '../../data/models/scout_library_item.dart';
+import '../scout_calendar_date.dart';
 import '../scout_providers.dart';
 import 'media_poster_card.dart';
 import 'scout_feedback.dart';
@@ -170,6 +171,8 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                   ],
                 ))),
         const SectionTitle('获取进度'),
+        _CleanupInfo(item: items.first),
+        const SizedBox(height: 12),
         for (final item in items)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -279,6 +282,38 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
               icon: const Icon(Icons.open_in_browser),
               label: const Text('在原版 Web 页查看详情')),
       ]),
+    );
+  }
+}
+
+class _CleanupInfo extends StatelessWidget {
+  const _CleanupInfo({required this.item});
+
+  final ScoutLibraryItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = item.completedAt;
+    final scheduled = item.scheduledCleanupAt;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (completed == null)
+              const Text('预计清理：未完整获取，暂不计算')
+            else ...[
+              Text('完整获取时间：${scoutCalendarDate(completed)}'),
+              if (scheduled == null)
+                const Text('预计清理：自动清理已关闭')
+              else
+                Text('预计清理日期：${scoutCalendarDate(scheduled)}'
+                    '${item.cleanupRemainingDays == null ? '' : '（剩余 ${item.cleanupRemainingDays} 天）'}'),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

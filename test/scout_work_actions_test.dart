@@ -41,6 +41,7 @@ class _Client extends ScoutMockClient {
   final retryResult = Completer<Json>();
   final refetchResult = Completer<Json>();
   String? retriedId, feedbackId, feedback, feedbackStorage;
+  List<ScoutLibraryItem> libraryItems = [_partial];
 
   @override
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
@@ -51,7 +52,7 @@ class _Client extends ScoutMockClient {
   Future<ScoutResult> acquire(Json parameters) => acquireResult.future;
 
   @override
-  Future<List<ScoutLibraryItem>> library(String? storage) async => [_partial];
+  Future<List<ScoutLibraryItem>> library(String? storage) async => libraryItems;
 
   @override
   Future<Json> retryWork(String id, String? storage) {
@@ -90,6 +91,25 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body) async {
 }
 
 void main() {
+  testWidgets('detail shows the dates and remaining days from Scout',
+      (tester) async {
+    final client = _Client();
+    final complete = ScoutLibraryItem.fromJson({
+      ..._partial.toJson(),
+      'completedAt': '2026-12-04T16:00:00Z',
+      'scheduledCleanupAt': '2027-01-03T16:00:00Z',
+      'cleanupRemainingDays': 30,
+    });
+    client.libraryItems = [complete];
+    await _mount(
+        tester,
+        client,
+        ScoutMediaDetailPage(
+            instance: _instance, items: [complete], heroTag: 'dates'));
+    expect(find.text('完整获取时间：2026-12-05'), findsOneWidget);
+    expect(find.text('预计清理日期：2027-01-04（剩余 30 天）'), findsOneWidget);
+  });
+
   testWidgets('search shows saved history and only the submitted card spins',
       (tester) async {
     final client = _Client();
@@ -135,6 +155,7 @@ void main() {
         client,
         ScoutMediaDetailPage(
             instance: _instance, items: [_partial], heroTag: 'work'));
+    expect(find.text('预计清理：未完整获取，暂不计算'), findsOneWidget);
     await tester.tap(find.text('一键重试'));
     await tester.pump();
     expect(client.retriedId, 'one-work');
@@ -142,6 +163,8 @@ void main() {
     client.retryResult.complete({'status': 'queued', 'message': '已入补缺队列'});
     await tester.pumpAndSettle();
     expect(find.text('已入补缺队列'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     final chip = find.widgetWithText(ActionChip, '无中字');
     await tester.scrollUntilVisible(chip, 240,
         scrollable: find.byType(Scrollable).first);
