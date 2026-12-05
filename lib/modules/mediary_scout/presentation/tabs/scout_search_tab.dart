@@ -12,6 +12,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../features/auth/presentation/auth_controller.dart';
 import '../../data/models/scout_search_item.dart';
+import '../scout_calendar_date.dart';
 import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
 import '../widgets/scout_feedback.dart';
@@ -395,7 +396,8 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 8, vertical: 4),
-                                        child: Text('上次保存 ${_date(date)}',
+                                        child: Text(
+                                            '上次保存 ${scoutCalendarDate(date)}',
                                             style: const TextStyle(
                                                 fontSize: 11,
                                                 color: Color(0xFFD1D5DB))),
@@ -429,11 +431,6 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           ),
       ],
     ]);
-  }
-
-  String _date(DateTime instant) {
-    final local = instant.toLocal();
-    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
   }
 
   Widget _acquireButton(ScoutSearchItem item) {

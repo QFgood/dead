@@ -11,6 +11,9 @@ class ScoutLibraryItem {
       this.libraryId,
       this.metadataAniListId,
       this.acquisitionStatus,
+      this.completedAt,
+      this.scheduledCleanupAt,
+      this.cleanupRemainingDays,
       this.status = '',
       this.totalEpisodes = 0,
       this.obtainedCount = 0,
@@ -22,6 +25,8 @@ class ScoutLibraryItem {
   final ScoutSearchItem media;
   final int? seasonNumber, metadataAniListId;
   final String status;
+  final DateTime? completedAt, scheduledCleanupAt;
+  final int? cleanupRemainingDays;
   final int totalEpisodes, obtainedCount;
   final String? storageId, posterPath, libraryId, acquisitionStatus;
   bool get acquiring => const ['queued', 'running'].contains(acquisitionStatus);
@@ -68,6 +73,10 @@ class ScoutLibraryItem {
             : null,
         metadataAniListId: jsonInt(json['metadataAniListId']),
         status: jsonString(json['status']),
+        completedAt: DateTime.tryParse(jsonString(json['completedAt'])),
+        scheduledCleanupAt:
+            DateTime.tryParse(jsonString(json['scheduledCleanupAt'])),
+        cleanupRemainingDays: jsonInt(json['cleanupRemainingDays']),
         posterPath:
             json['posterPath'] is String ? json['posterPath'] as String : null,
         totalEpisodes: jsonInt(json['totalEpisodes']) ?? 0,
@@ -86,6 +95,9 @@ class ScoutLibraryItem {
         'metadataAniListId': metadataAniListId,
         'acquisitionStatus': acquisitionStatus,
         'status': status,
+        'completedAt': completedAt?.toIso8601String(),
+        'scheduledCleanupAt': scheduledCleanupAt?.toIso8601String(),
+        'cleanupRemainingDays': cleanupRemainingDays,
         'totalEpisodes': totalEpisodes,
         'obtainedCount': obtainedCount,
         'connectedStorageId': storageId,
@@ -110,6 +122,9 @@ class ScoutLibraryItem {
           libraryId: libraryId ?? this.libraryId,
           metadataAniListId: metadataAniListId ?? this.metadataAniListId,
           acquisitionStatus: acquisitionStatus ?? this.acquisitionStatus,
+          completedAt: completedAt,
+          scheduledCleanupAt: scheduledCleanupAt,
+          cleanupRemainingDays: cleanupRemainingDays,
           status: status ?? this.status,
           totalEpisodes: totalEpisodes ?? this.totalEpisodes,
           obtainedCount: obtainedCount ?? this.obtainedCount,
