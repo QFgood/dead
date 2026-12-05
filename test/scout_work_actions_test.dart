@@ -1,0 +1,164 @@
+import 'dart:async';
+
+import 'package:dockdesk/core/network/network_exceptions.dart';
+import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
+import 'package:dockdesk/modules/mediary_scout/data/models/scout_search_item.dart';
+import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
+import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/tabs/scout_search_tab.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_media_detail_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _instance = (url: 'http://scout.test', stack: 'scout');
+final _newFilm = ScoutSearchItem.fromJson({
+  'tmdbId': 21,
+  'title': '旧历新篇',
+  'type': 'movie',
+  'libraryStatus': 'none',
+  'lastSavedAt': '2026-12-05T12:00:00Z',
+});
+final _acquired = ScoutSearchItem.fromJson({
+  'tmdbId': 22,
+  'title': '已入库影片',
+  'type': 'movie',
+  'libraryStatus': 'acquired',
+});
+final _partial = ScoutLibraryItem(
+  media: _acquired,
+  libraryId: 'one-work',
+  storageId: 'quark',
+  totalEpisodes: 2,
+  obtainedCount: 1,
+  missingAired: ['S01E02'],
+);
+
+class _Client extends ScoutMockClient {
+  final acquireResult = Completer<ScoutResult>();
+  final retryResult = Completer<Json>();
+  final refetchResult = Completer<Json>();
+  String? retriedId, feedbackId, feedback, feedbackStorage;
+
+  @override
+  Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
+          {String? type, String? storage}) async =>
+      [_newFilm, _acquired];
+
+  @override
+  Future<ScoutResult> acquire(Json parameters) => acquireResult.future;
+
+  @override
+  Future<List<ScoutLibraryItem>> library(String? storage) async => [_partial];
+
+  @override
+  Future<Json> retryWork(String id, String? storage) {
+    retriedId = id;
+    return retryResult.future;
+  }
+
+  @override
+  Future<Json> refetchWork(String id, String? storage, String message) {
+    feedbackId = id;
+    feedbackStorage = storage;
+    feedback = message;
+    return refetchResult.future;
+  }
+}
+
+Future<void> _mount(WidgetTester tester, _Client client, Widget body) async {
+  SharedPreferences.setMockInitialValues({});
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      scoutClientProvider(_instance).overrideWith((_) async => client)
+    ],
+    child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: body,
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('search shows saved history and only the submitted card spins',
+      (tester) async {
+    final client = _Client();
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    await tester.enterText(find.byType(TextField), '影片');
+    await tester.tap(find.byTooltip('提交搜索'));
+    await tester.pumpAndSettle();
+    final green = find.byKey(ValueKey('acquire:${_newFilm.key}'));
+    final gray = find.byKey(ValueKey('acquire:${_acquired.key}'));
+    Color? color(Finder button) =>
+        tester.widget<FilledButton>(button).style?.backgroundColor?.resolve({});
+    expect(color(green), const Color(0xFF16A34A));
+    expect(color(gray), const Color(0xFF26262A));
+    expect(find.text('上次保存 2026-12-05'), findsOneWidget);
+    expect(tester.getTopRight(find.text('上次保存 2026-12-05')).dx,
+        greaterThan(tester.getTopRight(find.text('旧历新篇')).dx));
+    await tester.tap(green);
+    await tester.pump();
+    expect(
+        find.descendant(
+            of: green, matching: find.byType(CircularProgressIndicator)),
+        findsOneWidget);
+    expect(
+        find.descendant(of: gray, matching: find.text('已获取')), findsOneWidget);
+    expect(tester.widget<FilledButton>(gray).onPressed, isNotNull);
+    client.acquireResult.complete(
+        (status: 'requested', candidates: <ScoutSearchItem>[], message: ''));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: green, matching: find.text('正在获取...')),
+        findsOneWidget);
+    await tester.tap(gray);
+    await tester.pumpAndSettle();
+    expect(find.text('作品详情'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('detail submits a scoped retry and sends Chip feedback to Agent',
+      (tester) async {
+    final client = _Client();
+    await _mount(
+        tester,
+        client,
+        ScoutMediaDetailPage(
+            instance: _instance, items: [_partial], heroTag: 'work'));
+    await tester.tap(find.text('一键重试'));
+    await tester.pump();
+    expect(client.retriedId, 'one-work');
+    expect(find.text('重试中...'), findsOneWidget);
+    client.retryResult.complete({'status': 'queued', 'message': '已入补缺队列'});
+    await tester.pumpAndSettle();
+    expect(find.text('已入补缺队列'), findsOneWidget);
+    final chip = find.widgetWithText(ActionChip, '无中字');
+    await tester.scrollUntilVisible(chip, 240,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        '无中字');
+    final send = find.text('发送给 Agent 重新获取');
+    await tester.scrollUntilVisible(send, 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(send);
+    await tester.pump();
+    expect(find.text('发送中...'), findsOneWidget);
+    expect((client.feedbackId, client.feedbackStorage, client.feedback),
+        ('one-work', 'quark', '无中字'));
+    client.refetchResult.complete({'status': 'queued', 'message': 'Agent 已入队'});
+    await tester.pumpAndSettle();
+    expect(find.text('Agent 已入队'), findsOneWidget);
+  });
+}

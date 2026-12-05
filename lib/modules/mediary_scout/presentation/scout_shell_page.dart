@@ -184,7 +184,10 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
         Expanded(
           child:
               FadeIndexedStack(key: ValueKey(instance), index: _tab, children: [
-            ScoutSearchTab(instance: instance, settings: _editConnection),
+            ScoutSearchTab(
+                instance: instance,
+                settings: _editConnection,
+                visible: _tab == 0),
             ScoutLibraryTab(instance: instance, settings: _editConnection),
             ScoutActivityTab(
                 instance: instance,

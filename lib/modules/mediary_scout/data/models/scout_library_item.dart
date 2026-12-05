@@ -8,6 +8,9 @@ class ScoutLibraryItem {
   ScoutLibraryItem(
       {required this.media,
       this.seasonNumber,
+      this.libraryId,
+      this.metadataAniListId,
+      this.acquisitionStatus,
       this.status = '',
       this.totalEpisodes = 0,
       this.obtainedCount = 0,
@@ -17,10 +20,21 @@ class ScoutLibraryItem {
       : missingAired = List.unmodifiable(missingAired);
 
   final ScoutSearchItem media;
-  final int? seasonNumber;
+  final int? seasonNumber, metadataAniListId;
   final String status;
   final int totalEpisodes, obtainedCount;
-  final String? storageId, posterPath;
+  final String? storageId, posterPath, libraryId, acquisitionStatus;
+  bool get acquiring => const ['queued', 'running'].contains(acquisitionStatus);
+  bool get failed =>
+      const ['failed', 'no_coverage'].contains(acquisitionStatus ?? status);
+  bool get needsRetry => !acquiring && (missingAired.isNotEmpty || failed);
+  bool matches(ScoutSearchItem item) =>
+      media.key == item.key ||
+      (item.anilistId != null && metadataAniListId == item.anilistId) ||
+      (item.anilistId == null &&
+          item.tmdbId != null &&
+          media.tmdbId == item.tmdbId &&
+          (item.type == 'movie') == (media.type == 'movie'));
   final List<String> missingAired;
 
   String get category => media.anilistId != null
@@ -32,17 +46,27 @@ class ScoutLibraryItem {
       missingAired.isEmpty &&
       ((totalEpisodes > 0 && obtainedCount >= totalEpisodes) ||
           const ['completed', 'complete', 'finished'].contains(status));
-  String get statusLabel => missingAired.isNotEmpty
-      ? '缺 ${missingAired.length} 集'
-      : complete
-          ? '已完结'
-          : '追更中';
+  String get statusLabel => acquiring
+      ? '正在获取'
+      : failed && missingAired.isEmpty
+          ? '获取失败'
+          : missingAired.isNotEmpty
+              ? '缺 ${missingAired.length} 集'
+              : complete
+                  ? '已完结'
+                  : '追更中';
   double get progress =>
       totalEpisodes <= 0 ? 0 : (obtainedCount / totalEpisodes).clamp(0, 1);
 
   factory ScoutLibraryItem.fromJson(Json json) => ScoutLibraryItem(
         media: ScoutSearchItem.fromJson(json),
         seasonNumber: jsonInt(json['seasonNumber']),
+        libraryId:
+            json['libraryId'] is String ? json['libraryId'] as String : null,
+        acquisitionStatus: json['acquisitionStatus'] is String
+            ? json['acquisitionStatus'] as String
+            : null,
+        metadataAniListId: jsonInt(json['metadataAniListId']),
         status: jsonString(json['status']),
         posterPath:
             json['posterPath'] is String ? json['posterPath'] as String : null,
@@ -58,6 +82,9 @@ class ScoutLibraryItem {
         ...media.toJson(),
         if (posterPath != null) 'posterPath': posterPath,
         'seasonNumber': seasonNumber,
+        'libraryId': libraryId,
+        'metadataAniListId': metadataAniListId,
+        'acquisitionStatus': acquisitionStatus,
         'status': status,
         'totalEpisodes': totalEpisodes,
         'obtainedCount': obtainedCount,
@@ -68,6 +95,9 @@ class ScoutLibraryItem {
   ScoutLibraryItem copyWith(
           {ScoutSearchItem? media,
           int? seasonNumber,
+          String? libraryId,
+          int? metadataAniListId,
+          String? acquisitionStatus,
           String? status,
           int? totalEpisodes,
           int? obtainedCount,
@@ -77,6 +107,9 @@ class ScoutLibraryItem {
       ScoutLibraryItem(
           media: media ?? this.media,
           seasonNumber: seasonNumber ?? this.seasonNumber,
+          libraryId: libraryId ?? this.libraryId,
+          metadataAniListId: metadataAniListId ?? this.metadataAniListId,
+          acquisitionStatus: acquisitionStatus ?? this.acquisitionStatus,
           status: status ?? this.status,
           totalEpisodes: totalEpisodes ?? this.totalEpisodes,
           obtainedCount: obtainedCount ?? this.obtainedCount,

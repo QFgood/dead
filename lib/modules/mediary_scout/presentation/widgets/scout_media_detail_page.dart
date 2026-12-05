@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/shell_motion.dart';
+import '../../../../core/widgets/surface_card.dart';
+import '../../../../core/network/network_exceptions.dart';
 import '../../../../features/generic_docker/presentation/in_app_webview_page.dart';
 import '../../data/models/scout_library_item.dart';
 import '../scout_providers.dart';
@@ -25,34 +29,102 @@ class ScoutMediaDetailPage extends ConsumerStatefulWidget {
 }
 
 class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
-  bool _busy = false;
+  final _retrying = <String>{};
+  final _feedback = TextEditingController();
+  bool _sending = false;
+  String? _agentResult;
+  Timer? _progressPoll;
 
-  Future<void> _acquire(ScoutLibraryItem item) async {
-    setState(() => _busy = true);
+  @override
+  void dispose() {
+    _progressPoll?.cancel();
+    _feedback.dispose();
+    super.dispose();
+  }
+
+  Future<void> _retry(ScoutLibraryItem item) async {
+    final id = item.libraryId;
+    if (id == null || !_retrying.add(id)) return;
+    setState(() {});
     try {
       final client =
           await ref.read(scoutClientProvider(widget.instance).future);
-      if (!mounted) return;
-      final storage =
-          item.storageId ?? ref.read(scoutStorageProvider(widget.instance));
-      final result = await client.acquire(item.media.acquireParameters(
-          season: item.media.type == 'movie' ? null : item.seasonNumber,
-          storageId: storage));
+      final result = await client.retryWork(id, item.storageId);
       if (!mounted) return;
       refreshScout(ref, widget.instance);
-      showMessage(context, result.message.isEmpty ? '获取请求已提交' : result.message);
+      showMessage(context, jsonString(result['message'], '该作品已加入补缺队列'));
     } catch (error) {
       if (mounted) showFailure(context, error);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _retrying.remove(id));
     }
   }
+
+  Future<void> _send(ScoutLibraryItem item) async {
+    final message = _feedback.text.trim();
+    final id = item.libraryId;
+    if (_sending || id == null || message.isEmpty) return;
+    setState(() {
+      _sending = true;
+      _agentResult = null;
+    });
+    try {
+      final client =
+          await ref.read(scoutClientProvider(widget.instance).future);
+      final result = await client.refetchWork(id, item.storageId, message);
+      if (!mounted) return;
+      _feedback.clear();
+      setState(
+          () => _agentResult = jsonString(result['message'], 'Agent 换源任务已入队'));
+      refreshScout(ref, widget.instance);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _agentResult = NetworkException.describeRequest(error));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Widget _spinner(BuildContext context) => SizedBox.square(
+      dimension: 16,
+      child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value: MediaQuery.disableAnimationsOf(context) ? .65 : null));
 
   @override
   Widget build(BuildContext context) {
     final first = widget.items.first;
     final media = first.media;
     final instance = widget.instance;
+    final libraryState = ref.watch(scoutLibraryProvider(instance));
+    final library = libraryState.valueOrNull;
+    final items = widget.items
+        .map((item) =>
+            library
+                ?.where((fresh) =>
+                    fresh.media.key == item.media.key &&
+                    fresh.seasonNumber == item.seasonNumber &&
+                    fresh.storageId == item.storageId)
+                .firstOrNull ??
+            item)
+        .toList();
+    if (!libraryState.isLoading) {
+      if (items.any((item) => item.acquiring)) {
+        _progressPoll ??= Timer.periodic(const Duration(seconds: 6), (_) {
+          if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+            ref.invalidate(scoutLibraryProvider(instance));
+          }
+        });
+      } else {
+        _progressPoll?.cancel();
+        _progressPoll = null;
+      }
+    }
+    final feedbackTarget = items
+        .where((item) =>
+            item.libraryId != null && (item.obtainedCount > 0 || item.complete))
+        .firstOrNull;
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
     final mock =
@@ -98,7 +170,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                   ],
                 ))),
         const SectionTitle('获取进度'),
-        for (final item in widget.items)
+        for (final item in items)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Card(
@@ -121,13 +193,84 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                             for (final episode in item.missingAired)
                               Chip(label: Text(episode)),
                           ]),
-                        FilledButton.tonal(
-                            onPressed: _busy ? null : () => _acquire(item),
-                            child: Text(
-                                item.missingAired.isEmpty ? '重新发起获取' : '一键补缺')),
+                        if (item.needsRetry && item.libraryId != null)
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF3B82F6),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: _retrying.contains(item.libraryId)
+                                ? null
+                                : () => _retry(item),
+                            icon: _retrying.contains(item.libraryId)
+                                ? _spinner(context)
+                                : const Icon(Icons.refresh_rounded),
+                            label: Text(_retrying.contains(item.libraryId)
+                                ? '重试中...'
+                                : '一键重试'),
+                          ),
                       ],
                     ))),
           ),
+        if (feedbackTarget != null) ...[
+          const SizedBox(height: 8),
+          SurfaceCard(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('向 Agent 反馈问题 / 重新获取',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _feedback,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: 500,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: '描述影片问题，如：画质太模糊、缺少中文字幕、资源错误、缺集...',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    Wrap(spacing: 8, runSpacing: 4, children: [
+                      for (final label in ['画质不佳', '无中字', '资源不对', '缺集/损坏'])
+                        ActionChip(
+                            label: Text(label),
+                            onPressed: _sending
+                                ? null
+                                : () {
+                                    setState(() {
+                                      final current = _feedback.text.trim();
+                                      _feedback.text = current.isEmpty
+                                          ? label
+                                          : '$current，$label';
+                                      _feedback.selection =
+                                          TextSelection.collapsed(
+                                              offset: _feedback.text.length);
+                                    });
+                                  }),
+                    ]),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _sending || _feedback.text.trim().isEmpty
+                          ? null
+                          : () => _send(feedbackTarget),
+                      icon: _sending
+                          ? _spinner(context)
+                          : const Icon(Icons.send_outlined),
+                      label: Text(_sending ? '发送中...' : '发送给 Agent 重新获取'),
+                    ),
+                    if (_agentResult case final message?)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(message)),
+                  ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         if (path != null)
           OutlinedButton.icon(
               onPressed: () => openWebPanel(
