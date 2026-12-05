@@ -39,6 +39,8 @@ final _partial = ScoutLibraryItem(
 class _Client extends ScoutMockClient {
   final acquireResult = Completer<ScoutResult>();
   final retryResult = Completer<Json>();
+  final cleanupResult = Completer<Json>();
+  (String, String?)? cleanupTarget;
   final refetchResult = Completer<Json>();
   String? retriedId, feedbackId, feedback, feedbackStorage;
   List<ScoutLibraryItem> libraryItems = [_partial];
@@ -53,6 +55,12 @@ class _Client extends ScoutMockClient {
 
   @override
   Future<List<ScoutLibraryItem>> library(String? storage) async => libraryItems;
+
+  @override
+  Future<Json> cleanupWork(String id, String? storage) {
+    cleanupTarget = (id, storage);
+    return cleanupResult.future;
+  }
 
   @override
   Future<Json> retryWork(String id, String? storage) {
@@ -91,6 +99,78 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body) async {
 }
 
 void main() {
+  testWidgets(
+      'a future reservation is upcoming and cannot send replacement feedback',
+      (tester) async {
+    final client = _Client();
+    final reserved = ScoutLibraryItem.fromJson({
+      ..._partial.toJson(),
+      'releaseStatus': 'upcoming',
+      'seasonReleaseStatus': 'upcoming',
+      'status': 'completed',
+      'acquisitionStatus': 'reserved',
+      'obtainedCount': 0,
+      'totalEpisodes': 1,
+      'missingAired': <String>[],
+    });
+    client.libraryItems = [reserved];
+    await _mount(
+        tester,
+        client,
+        ScoutMediaDetailPage(
+            instance: _instance, items: [reserved], heroTag: 'reserved'));
+    expect(find.text('未上映 / 预约中'), findsWidgets);
+    expect(find.text('已完结'), findsNothing);
+    expect(find.text('向 Agent 反馈问题 / 重新获取'), findsNothing);
+    expect(find.text('预计清理：未完整获取，暂不计算'), findsOneWidget);
+  });
+
+  testWidgets(
+      'manual cleanup requires confirmation then refreshes on return to the library',
+      (tester) async {
+    final client = _Client();
+    final item = ScoutLibraryItem.fromJson(
+        {..._partial.toJson(), 'canManualCleanup': true});
+    client.libraryItems = [item];
+    var returned = false;
+    await _mount(
+        tester,
+        client,
+        Scaffold(
+            body: Builder(
+          builder: (context) => TextButton(
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ScoutMediaDetailPage(
+                        instance: _instance,
+                        items: [item],
+                        heroTag: 'manual',
+                        onCleaned: () => returned = true),
+                  )),
+              child: const Text('查看媒体库作品')),
+        )));
+    await tester.tap(find.text('查看媒体库作品'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('手动清理'));
+    await tester.pumpAndSettle();
+    expect(find.text('确认手动清理？'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(client.cleanupTarget, isNull);
+    await tester.tap(find.text('手动清理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认清理'));
+    await tester.pumpAndSettle();
+    expect(client.cleanupTarget, ('one-work', 'quark'));
+    expect(find.text('正在清理…'), findsOneWidget);
+    client.libraryItems = [];
+    client.cleanupResult.complete({'status': 'cleaned'});
+    await tester.pumpAndSettle();
+    expect(returned, isTrue);
+    expect(find.text('查看媒体库作品'), findsOneWidget);
+    expect(find.text('清理完成，已移出媒体库。'), findsOneWidget);
+  });
+
   testWidgets('detail shows the dates and remaining days from Scout',
       (tester) async {
     final client = _Client();

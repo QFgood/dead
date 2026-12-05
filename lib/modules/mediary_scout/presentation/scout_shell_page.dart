@@ -187,7 +187,8 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             ScoutSearchTab(
                 instance: instance,
                 settings: _editConnection,
-                visible: _tab == 0),
+                visible: _tab == 0,
+                onWorkCleaned: () => _select(1)),
             ScoutLibraryTab(instance: instance, settings: _editConnection),
             ScoutActivityTab(
                 instance: instance,

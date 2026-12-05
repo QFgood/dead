@@ -11,6 +11,7 @@ import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../../features/auth/presentation/auth_controller.dart';
+import '../../data/models/scout_library_item.dart';
 import '../../data/models/scout_search_item.dart';
 import '../scout_calendar_date.dart';
 import '../scout_providers.dart';
@@ -24,10 +25,12 @@ class ScoutSearchTab extends ConsumerStatefulWidget {
       {super.key,
       required this.instance,
       required this.settings,
-      this.visible = true});
+      this.visible = true,
+      this.onWorkCleaned});
   final ScoutInstance instance;
   final VoidCallback settings;
   final bool visible;
+  final VoidCallback? onWorkCleaned;
 
   @override
   ConsumerState<ScoutSearchTab> createState() => _ScoutSearchTabState();
@@ -485,7 +488,13 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       final library =
           await ref.read(scoutLibraryProvider(widget.instance).future);
       if (!mounted) return;
-      final matched = library.where((entry) => entry.matches(item)).toList();
+      final first = library.where((entry) => entry.matches(item)).firstOrNull;
+      final matched = first == null
+          ? <ScoutLibraryItem>[]
+          : library
+              .where((entry) =>
+                  entry.matches(item) && entry.storageId == first.storageId)
+              .toList();
       if (matched.isEmpty) {
         showMessage(context, '媒体库状态已变化，请查看刷新后的搜索结果。');
         await _search(silent: true);
@@ -493,7 +502,10 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       }
       await Navigator.of(context).push(CupertinoPageRoute<void>(
         builder: (_) => ScoutMediaDetailPage(
-            instance: widget.instance, items: matched, heroTag: _heroTag(item)),
+            instance: widget.instance,
+            items: matched,
+            heroTag: _heroTag(item),
+            onCleaned: widget.onWorkCleaned),
       ));
       if (mounted) await _search(silent: true);
     } catch (error) {

@@ -36,7 +36,10 @@ class ScoutMockClient implements ScoutClient {
           totalEpisodes: 12,
           obtainedCount: 5,
           missingAired: ['S01E06'],
-          storageId: 'cs_quark'),
+          storageId: 'cs_quark',
+          releaseStatus: ScoutReleaseStatus.airing,
+          seasonReleaseStatus: ScoutReleaseStatus.airing,
+          canManualCleanup: true),
     ]);
     final now = DateTime.now();
     _notifications.addAll([
@@ -221,6 +224,16 @@ class ScoutMockClient implements ScoutClient {
     await acquire(work.media
         .acquireParameters(season: work.seasonNumber, storageId: storage));
     return {'status': 'queued', 'message': '该作品已加入补缺队列。'};
+  }
+
+  @override
+  Future<Json> cleanupWork(String id, String? storage) async {
+    final work =
+        (await library(storage)).firstWhere((item) => item.libraryId == id);
+    if (!work.canManualCleanup) throw const NetworkException('缺少可核验的夸克文件记录。');
+    _library.removeWhere((item) =>
+        item.media.key == work.media.key && item.storageId == work.storageId);
+    return {'status': 'cleaned'};
   }
 
   @override
