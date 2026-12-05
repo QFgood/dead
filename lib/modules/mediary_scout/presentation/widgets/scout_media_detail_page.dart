@@ -171,9 +171,8 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final feedbackTarget = items
         .where((item) => item.libraryId != null && item.obtainedCount > 0)
         .firstOrNull;
-    final cleanupTarget = items
-        .where((item) => item.canManualCleanup && item.libraryId != null)
-        .firstOrNull;
+    final cleanupTarget =
+        items.where((item) => item.libraryId != null).firstOrNull;
     final display = items.first;
     final releaseLabel = display.upcoming
         ? ScoutReleaseStatus.upcoming.label
@@ -187,166 +186,190 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
         : media.tmdbId != null
             ? '/show/${media.tmdbId}'
             : null;
+    final padding = shellListPadding(context);
     return Scaffold(
       appBar: AppBar(title: const Text('作品详情')),
-      body: ListView(padding: shellListPadding(context), children: [
-        Card(
-            child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                        width: 96,
-                        child: Hero(
-                            tag: widget.heroTag,
-                            child: MediaPoster(media.poster,
-                                instance: instance, prefix: prefix))),
-                    const SizedBox(width: 14),
-                    Expanded(
-                        child: Column(
+      body: CustomScrollView(cacheExtent: 400, slivers: [
+        SliverPadding(
+            padding: padding.copyWith(bottom: 0),
+            sliver: SliverList.list(children: [
+              Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                              width: 96,
+                              child: Hero(
+                                  tag: widget.heroTag,
+                                  child: MediaPoster(media.poster,
+                                      cacheWidth: 360,
+                                      instance: instance,
+                                      prefix: prefix))),
+                          const SizedBox(width: 14),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(media.title,
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge),
+                                Text([
+                                  first.category,
+                                  if (media.year != null) '${media.year}'
+                                ].join(' · ')),
+                                Text(releaseLabel),
+                                if (media.originalTitle.isNotEmpty)
+                                  Text(media.originalTitle),
+                                if (media.overview.isNotEmpty)
+                                  Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(media.overview)),
+                              ])),
+                        ],
+                      ))),
+              const SectionTitle('获取进度'),
+              _CleanupInfo(item: display),
+              const SizedBox(height: 12),
+            ])),
+        SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: padding.left),
+            sliver: SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Card(
+                      child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          Text(media.title,
-                              style: Theme.of(context).textTheme.titleLarge),
-                          Text([
-                            first.category,
-                            if (media.year != null) '${media.year}'
-                          ].join(' · ')),
-                          Text(releaseLabel),
-                          if (media.originalTitle.isNotEmpty)
-                            Text(media.originalTitle),
-                          if (media.overview.isNotEmpty)
-                            Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(media.overview)),
-                        ])),
-                  ],
-                ))),
-        const SectionTitle('获取进度'),
-        _CleanupInfo(item: display),
-        if (cleanupTarget != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFEF4444)),
-              onPressed: _cleaning ? null : () => _cleanup(cleanupTarget),
-              icon: _cleaning
-                  ? _spinner(context)
-                  : const Icon(Icons.delete_outline_rounded),
-              label: Text(_cleaning ? '正在清理…' : '手动清理'),
-            ),
-          ),
-        const SizedBox(height: 12),
-        for (final item in items)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
+                              Text(
+                                  media.type == 'movie' ||
+                                          item.seasonNumber == null
+                                      ? item.statusLabel
+                                      : '第 ${item.seasonNumber} 季 · ${item.statusLabel}',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              const SizedBox(height: 8),
+                              LinearProgressIndicator(value: item.progress),
+                              const SizedBox(height: 6),
+                              Text(
+                                  '${item.obtainedCount} / ${item.totalEpisodes}'),
+                              if (item.missingAired.isNotEmpty)
+                                Wrap(spacing: 6, children: [
+                                  for (final episode in item.missingAired)
+                                    Chip(label: Text(episode)),
+                                ]),
+                              if (item.needsRetry && item.libraryId != null)
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF3B82F6),
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: _retrying.contains(item.libraryId)
+                                      ? null
+                                      : () => _retry(item),
+                                  icon: _retrying.contains(item.libraryId)
+                                      ? _spinner(context)
+                                      : const Icon(Icons.refresh_rounded),
+                                  label: Text(_retrying.contains(item.libraryId)
+                                      ? '重试中...'
+                                      : '一键重试'),
+                                ),
+                            ],
+                          ))),
+                );
+              },
+            )),
+        SliverPadding(
+          padding: padding.copyWith(top: 0),
+          sliver: SliverList.list(children: [
+            if (feedbackTarget != null) ...[
+              const SizedBox(height: 8),
+              SurfaceCard(
                 child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                            media.type == 'movie' || item.seasonNumber == null
-                                ? item.statusLabel
-                                : '第 ${item.seasonNumber} 季 · ${item.statusLabel}',
+                        Text('向 Agent 反馈问题 / 重新获取',
                             style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(value: item.progress),
-                        const SizedBox(height: 6),
-                        Text('${item.obtainedCount} / ${item.totalEpisodes}'),
-                        if (item.missingAired.isNotEmpty)
-                          Wrap(spacing: 6, children: [
-                            for (final episode in item.missingAired)
-                              Chip(label: Text(episode)),
-                          ]),
-                        if (item.needsRetry && item.libraryId != null)
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF3B82F6),
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: _retrying.contains(item.libraryId)
-                                ? null
-                                : () => _retry(item),
-                            icon: _retrying.contains(item.libraryId)
-                                ? _spinner(context)
-                                : const Icon(Icons.refresh_rounded),
-                            label: Text(_retrying.contains(item.libraryId)
-                                ? '重试中...'
-                                : '一键重试'),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _feedback,
+                          minLines: 3,
+                          maxLines: 5,
+                          maxLength: 500,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            hintText: '描述影片问题，如：画质太模糊、缺少中文字幕、资源错误、缺集...',
+                            border: OutlineInputBorder(),
                           ),
-                      ],
-                    ))),
-          ),
-        if (feedbackTarget != null) ...[
-          const SizedBox(height: 8),
-          SurfaceCard(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('向 Agent 反馈问题 / 重新获取',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _feedback,
-                      minLines: 3,
-                      maxLines: 5,
-                      maxLength: 500,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        hintText: '描述影片问题，如：画质太模糊、缺少中文字幕、资源错误、缺集...',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    Wrap(spacing: 8, runSpacing: 4, children: [
-                      for (final label in ['画质不佳', '无中字', '资源不对', '缺集/损坏'])
-                        ActionChip(
-                            label: Text(label),
-                            onPressed: _sending
-                                ? null
-                                : () {
-                                    setState(() {
-                                      final current = _feedback.text.trim();
-                                      _feedback.text = current.isEmpty
-                                          ? label
-                                          : '$current，$label';
-                                      _feedback.selection =
-                                          TextSelection.collapsed(
-                                              offset: _feedback.text.length);
-                                    });
-                                  }),
-                    ]),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _sending || _feedback.text.trim().isEmpty
-                          ? null
-                          : () => _send(feedbackTarget),
-                      icon: _sending
-                          ? _spinner(context)
-                          : const Icon(Icons.send_outlined),
-                      label: Text(_sending ? '发送中...' : '发送给 Agent 重新获取'),
-                    ),
-                    if (_agentResult case final message?)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(message)),
-                  ]),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (path != null)
-          OutlinedButton.icon(
-              onPressed: () => openWebPanel(
-                  context, media.title, '${instance.url}$path',
-                  mock: mock),
-              icon: const Icon(Icons.open_in_browser),
-              label: const Text('在原版 Web 页查看详情')),
+                        ),
+                        Wrap(spacing: 8, runSpacing: 4, children: [
+                          for (final label in ['画质不佳', '无中字', '资源不对', '缺集/损坏'])
+                            ActionChip(
+                                label: Text(label),
+                                onPressed: _sending
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          final current = _feedback.text.trim();
+                                          _feedback.text = current.isEmpty
+                                              ? label
+                                              : '$current，$label';
+                                          _feedback.selection =
+                                              TextSelection.collapsed(
+                                                  offset:
+                                                      _feedback.text.length);
+                                        });
+                                      }),
+                        ]),
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: _sending || _feedback.text.trim().isEmpty
+                              ? null
+                              : () => _send(feedbackTarget),
+                          icon: _sending
+                              ? _spinner(context)
+                              : const Icon(Icons.send_outlined),
+                          label: Text(_sending ? '发送中...' : '发送给 Agent 重新获取'),
+                        ),
+                        if (_agentResult case final message?)
+                          Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(message)),
+                      ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (cleanupTarget != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFEF4444)),
+                  onPressed: _cleaning ? null : () => _cleanup(cleanupTarget),
+                  icon: _cleaning
+                      ? _spinner(context)
+                      : const Icon(Icons.delete_outline_rounded),
+                  label: Text(_cleaning ? '正在清理…' : '手动清理'),
+                ),
+              ),
+            if (path != null)
+              OutlinedButton.icon(
+                  onPressed: () => openWebPanel(
+                      context, media.title, '${instance.url}$path',
+                      mock: mock),
+                  icon: const Icon(Icons.open_in_browser),
+                  label: const Text('在原版 Web 页查看详情')),
+          ]),
+        ),
       ]),
     );
   }

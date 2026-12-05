@@ -18,7 +18,7 @@ class SurfaceCard extends StatelessWidget {
         side: BorderSide(color: colors.borderSubtle),
       ),
       borderOnForeground: true,
-      clipBehavior: Clip.antiAlias,
+      clipBehavior: Clip.hardEdge,
       child: child,
     );
   }

@@ -26,6 +26,30 @@ String appUpdateErrorDetails(Object error) {
   return error.toString();
 }
 
+Uri _dockgeUpdateEndpoint(Uri base, Uri endpoint) {
+  final directory =
+      base.replace(path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/');
+  return directory.resolveUri(Uri(
+      path: endpoint.path.substring(1),
+      query: endpoint.hasQuery ? endpoint.query : null));
+}
+
+String _relayFallbackReason(Object error) {
+  if (error is TimeoutException ||
+      error is DioException &&
+          const {
+            DioExceptionType.connectionTimeout,
+            DioExceptionType.sendTimeout,
+            DioExceptionType.receiveTimeout
+          }.contains(error.type)) {
+    return '请求超时';
+  }
+  if (error is DioException && error.response?.statusCode == 404) {
+    return 'HTTP 404，请更新 Dockge';
+  }
+  return appUpdateErrorDetails(error);
+}
+
 Version? releaseVersion(String value) {
   final normalized = value.trim().replaceFirst(RegExp(r'^[vV]'), '');
   try {
@@ -42,12 +66,14 @@ class AppRelease {
     this.arm64,
     this.universal,
     this.relayPaths = const {},
+    this.relayFallbackReason,
   });
 
   final Version version;
   final String notes;
   final Uri? arm64, universal;
   final Map<Uri, Uri> relayPaths;
+  final String? relayFallbackReason;
 
   Uri? apk({required bool supportsArm64}) =>
       supportsArm64 ? arm64 ?? universal : universal;
@@ -138,7 +164,7 @@ class AppRelease {
               caseSensitive: false))) {
         universal ??= direct;
       }
-      paths[direct] = base.resolveUri(path);
+      paths[direct] = _dockgeUpdateEndpoint(base, path);
     }
     if (arm64 == null && universal == null) {
       throw const FormatException('Dockge 未返回可使用的 APK 地址');
@@ -179,18 +205,27 @@ class AppUpdateClient {
     try {
       final response = await _dio
           .get<dynamic>(
-        relay.base.resolve('/api/app-update/latest').toString(),
-        options: _relayOptions(relay.token),
+        _dockgeUpdateEndpoint(relay.base, Uri(path: '/api/app-update/latest'))
+            .toString(),
+        options: _relayOptions(relay.token)
+            .copyWith(receiveTimeout: const Duration(seconds: 15)),
         cancelToken: cancel,
       )
-          .timeout(const Duration(seconds: 8), onTimeout: () {
+          .timeout(const Duration(seconds: 15), onTimeout: () {
         cancel.cancel();
         throw TimeoutException('Dockge 中转检查超时');
       });
       return AppRelease.fromDockge(jsonMap(response.data), relay.base);
     } catch (relayError) {
       try {
-        return await latest();
+        final release = await latest();
+        return AppRelease(
+          version: release.version,
+          notes: release.notes,
+          arm64: release.arm64,
+          universal: release.universal,
+          relayFallbackReason: _relayFallbackReason(relayError),
+        );
       } catch (directError) {
         throw NetworkException('Dockge 中转：${appUpdateErrorDetails(relayError)}'
             '\nGitHub 直连：${appUpdateErrorDetails(directError)}');
@@ -205,12 +240,16 @@ class AppUpdateClient {
       {required Uri? relayUrl,
       required AppUpdateRelay? relay,
       required ValueChanged<bool> onSourceChanged,
+      ValueChanged<String>? onRelayFallback,
       required ProgressCallback onProgress,
       required CancelToken cancel}) async {
     if (relayUrl != null &&
         relay != null &&
         relayUrl.origin == relay.base.origin &&
-        relayUrl.path == '/api/app-update/download') {
+        relayUrl.path ==
+            _dockgeUpdateEndpoint(
+                    relay.base, Uri(path: '/api/app-update/download'))
+                .path) {
       onSourceChanged(true);
       try {
         return await _download(relayUrl,
@@ -220,6 +259,7 @@ class AppUpdateClient {
                 .copyWith(receiveTimeout: const Duration(seconds: 25)));
       } catch (relayError) {
         if (cancel.isCancelled) rethrow;
+        onRelayFallback?.call(_relayFallbackReason(relayError));
         onSourceChanged(false);
         try {
           return await download(direct, cancel: cancel, onProgress: onProgress);

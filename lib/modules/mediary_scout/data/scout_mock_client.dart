@@ -230,7 +230,6 @@ class ScoutMockClient implements ScoutClient {
   Future<Json> cleanupWork(String id, String? storage) async {
     final work =
         (await library(storage)).firstWhere((item) => item.libraryId == id);
-    if (!work.canManualCleanup) throw const NetworkException('缺少可核验的夸克文件记录。');
     _library.removeWhere((item) =>
         item.media.key == work.media.key && item.storageId == work.storageId);
     return {'status': 'cleaned'};

@@ -22,8 +22,12 @@ final _posterHeaders = FutureProvider.autoDispose
 
 class MediaPoster extends ConsumerWidget {
   const MediaPoster(this.path,
-      {super.key, required this.instance, this.prefix = tmdbPosterPrefix});
+      {super.key,
+      required this.instance,
+      this.prefix = tmdbPosterPrefix,
+      this.cacheWidth = 240});
   final String path, prefix;
+  final int cacheWidth;
   final ScoutInstance instance;
 
   @override
@@ -38,6 +42,9 @@ class MediaPoster extends ConsumerWidget {
         CachedNetworkImage(
           imageUrl: url.toString(),
           httpHeaders: headers,
+          memCacheWidth: cacheWidth,
+          filterQuality: FilterQuality.low,
+          useOldImageOnUrlChange: true,
           fit: BoxFit.cover,
           placeholder: (_, __) => placeholder,
           errorWidget: (_, __, ___) => fallback ?? placeholder,
@@ -46,7 +53,11 @@ class MediaPoster extends ConsumerWidget {
     Widget content = placeholder;
     if (path.startsWith('assets/scout/')) {
       content = Image.asset(path,
-          fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder);
+          cacheWidth: cacheWidth,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => placeholder);
     } else if (urls.direct case final direct?) {
       final mirror = urls.proxy != null && prefix != tmdbPosterPrefix
           ? webUri(
@@ -70,6 +81,7 @@ class MediaPoster extends ConsumerWidget {
     return RepaintBoundary(
         child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
+            clipBehavior: Clip.hardEdge,
             child: AspectRatio(aspectRatio: 2 / 3, child: content)));
   }
 }

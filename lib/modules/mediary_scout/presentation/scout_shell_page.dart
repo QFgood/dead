@@ -107,16 +107,11 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                   settings: _editConnection)));
     }
     ref.watch(scoutClientProvider(instance));
-    final mock = ref.watch(authProvider)?.isMock ?? false;
+    final mock =
+        ref.watch(authProvider.select((node) => node?.isMock ?? false));
     final storage = ref.watch(scoutStorageProvider(instance));
     final config = ref.watch(scoutConfigProvider(instance));
     final storages = config.valueOrNull?.storages ?? const [];
-    final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
-    final unread = ref
-            .watch(scoutBadgeProvider(instance))
-            .valueOrNull
-            ?.any((date) => readAt == null || date.isAfter(readAt)) ??
-        false;
     if (storages.isNotEmpty && !storages.any((drive) => drive.id == storage)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && ref.read(scoutStorageProvider(instance)) == storage) {
@@ -205,24 +200,31 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           ]),
         ),
       ]),
-      bottomNavigationBar: OledNavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: _select,
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
-          const NavigationDestination(
-              icon: Icon(Icons.video_library_outlined), label: '媒体库'),
-          const NavigationDestination(
-              icon: Icon(Icons.bolt_outlined), label: '活动'),
-          NavigationDestination(
-              icon: Badge(
-                  isLabelVisible: unread,
-                  child: const Icon(Icons.notifications_none)),
-              label: '动态'),
-          const NavigationDestination(
-              icon: Icon(Icons.settings_outlined), label: '设置'),
-        ],
-      ),
+      bottomNavigationBar: Consumer(builder: (context, ref, _) {
+        final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
+        final unread = ref.watch(scoutBadgeProvider(instance).select((badge) =>
+            badge.valueOrNull
+                ?.any((date) => readAt == null || date.isAfter(readAt)) ??
+            false));
+        return OledNavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _select,
+          destinations: [
+            const NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
+            const NavigationDestination(
+                icon: Icon(Icons.video_library_outlined), label: '媒体库'),
+            const NavigationDestination(
+                icon: Icon(Icons.bolt_outlined), label: '活动'),
+            NavigationDestination(
+                icon: Badge(
+                    isLabelVisible: unread,
+                    child: const Icon(Icons.notifications_none)),
+                label: '动态'),
+            const NavigationDestination(
+                icon: Icon(Icons.settings_outlined), label: '设置'),
+          ],
+        );
+      }),
     );
   }
 }
