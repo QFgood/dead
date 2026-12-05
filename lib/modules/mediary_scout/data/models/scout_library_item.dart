@@ -3,6 +3,19 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/network/network_exceptions.dart';
 import 'scout_search_item.dart';
 
+enum ScoutReleaseStatus {
+  upcoming('未上映 / 预约中'),
+  airing('连载中'),
+  completed('已完结'),
+  unknown('播出状态待确认');
+
+  const ScoutReleaseStatus(this.label);
+  final String label;
+
+  static ScoutReleaseStatus parse(Object? value) =>
+      values.where((status) => status.name == value).firstOrNull ?? unknown;
+}
+
 @immutable
 class ScoutLibraryItem {
   ScoutLibraryItem(
@@ -14,6 +27,9 @@ class ScoutLibraryItem {
       this.completedAt,
       this.scheduledCleanupAt,
       this.cleanupRemainingDays,
+      this.releaseStatus = ScoutReleaseStatus.unknown,
+      this.seasonReleaseStatus = ScoutReleaseStatus.unknown,
+      this.canManualCleanup = false,
       this.status = '',
       this.totalEpisodes = 0,
       this.obtainedCount = 0,
@@ -27,12 +43,15 @@ class ScoutLibraryItem {
   final String status;
   final DateTime? completedAt, scheduledCleanupAt;
   final int? cleanupRemainingDays;
+  final ScoutReleaseStatus releaseStatus, seasonReleaseStatus;
+  final bool canManualCleanup;
   final int totalEpisodes, obtainedCount;
   final String? storageId, posterPath, libraryId, acquisitionStatus;
   bool get acquiring => const ['queued', 'running'].contains(acquisitionStatus);
   bool get failed =>
       const ['failed', 'no_coverage'].contains(acquisitionStatus ?? status);
-  bool get needsRetry => !acquiring && (missingAired.isNotEmpty || failed);
+  bool get needsRetry =>
+      !upcoming && !acquiring && (missingAired.isNotEmpty || failed);
   bool matches(ScoutSearchItem item) =>
       media.key == item.key ||
       (item.anilistId != null && metadataAniListId == item.anilistId) ||
@@ -48,18 +67,23 @@ class ScoutLibraryItem {
           ? '电影'
           : '剧集';
   bool get complete =>
+      !upcoming &&
       missingAired.isEmpty &&
-      ((totalEpisodes > 0 && obtainedCount >= totalEpisodes) ||
-          const ['completed', 'complete', 'finished'].contains(status));
-  String get statusLabel => acquiring
-      ? '正在获取'
-      : failed && missingAired.isEmpty
-          ? '获取失败'
-          : missingAired.isNotEmpty
-              ? '缺 ${missingAired.length} 集'
-              : complete
-                  ? '已完结'
-                  : '追更中';
+      totalEpisodes > 0 &&
+      obtainedCount >= totalEpisodes;
+  bool get upcoming =>
+      releaseStatus == ScoutReleaseStatus.upcoming ||
+      seasonReleaseStatus == ScoutReleaseStatus.upcoming ||
+      acquisitionStatus == 'reserved' ||
+      (releaseStatus == ScoutReleaseStatus.unknown && media.reserve);
+  String get statusLabel {
+    if (upcoming) return ScoutReleaseStatus.upcoming.label;
+    if (acquiring) return '正在获取';
+    if (missingAired.isNotEmpty) return '缺 ${missingAired.length} 集';
+    if (failed) return '获取失败';
+    return seasonReleaseStatus.label;
+  }
+
   double get progress =>
       totalEpisodes <= 0 ? 0 : (obtainedCount / totalEpisodes).clamp(0, 1);
 
@@ -77,6 +101,10 @@ class ScoutLibraryItem {
         scheduledCleanupAt:
             DateTime.tryParse(jsonString(json['scheduledCleanupAt'])),
         cleanupRemainingDays: jsonInt(json['cleanupRemainingDays']),
+        releaseStatus: ScoutReleaseStatus.parse(json['releaseStatus']),
+        seasonReleaseStatus:
+            ScoutReleaseStatus.parse(json['seasonReleaseStatus']),
+        canManualCleanup: json['canManualCleanup'] == true,
         posterPath:
             json['posterPath'] is String ? json['posterPath'] as String : null,
         totalEpisodes: jsonInt(json['totalEpisodes']) ?? 0,
@@ -98,6 +126,9 @@ class ScoutLibraryItem {
         'completedAt': completedAt?.toIso8601String(),
         'scheduledCleanupAt': scheduledCleanupAt?.toIso8601String(),
         'cleanupRemainingDays': cleanupRemainingDays,
+        'releaseStatus': releaseStatus.name,
+        'seasonReleaseStatus': seasonReleaseStatus.name,
+        'canManualCleanup': canManualCleanup,
         'totalEpisodes': totalEpisodes,
         'obtainedCount': obtainedCount,
         'connectedStorageId': storageId,
@@ -125,6 +156,9 @@ class ScoutLibraryItem {
           completedAt: completedAt,
           scheduledCleanupAt: scheduledCleanupAt,
           cleanupRemainingDays: cleanupRemainingDays,
+          releaseStatus: releaseStatus,
+          seasonReleaseStatus: seasonReleaseStatus,
+          canManualCleanup: canManualCleanup,
           status: status ?? this.status,
           totalEpisodes: totalEpisodes ?? this.totalEpisodes,
           obtainedCount: obtainedCount ?? this.obtainedCount,

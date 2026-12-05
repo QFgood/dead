@@ -19,10 +19,12 @@ class ScoutMediaDetailPage extends ConsumerStatefulWidget {
       {super.key,
       required this.instance,
       required this.items,
-      required this.heroTag});
+      required this.heroTag,
+      this.onCleaned});
   final ScoutInstance instance;
   final List<ScoutLibraryItem> items;
   final Object heroTag;
+  final VoidCallback? onCleaned;
 
   @override
   ConsumerState<ScoutMediaDetailPage> createState() =>
@@ -33,6 +35,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
   final _retrying = <String>{};
   final _feedback = TextEditingController();
   bool _sending = false;
+  bool _cleaning = false;
   String? _agentResult;
   Timer? _progressPoll;
 
@@ -41,6 +44,49 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     _progressPoll?.cancel();
     _feedback.dispose();
     super.dispose();
+  }
+
+  Future<void> _cleanup(ScoutLibraryItem item) async {
+    final id = item.libraryId;
+    if (_cleaning || id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.black,
+        title: const Text('确认手动清理？', style: TextStyle(color: Colors.white)),
+        content: const Text('清理巡影记录的夸克网盘文件，并将该作品移出媒体库。此操作无法撤销。',
+            style: TextStyle(color: Colors.white70)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('取消')),
+          TextButton(
+              style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFF87171)),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('确认清理')),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || _cleaning) return;
+    setState(() => _cleaning = true);
+    try {
+      final client =
+          await ref.read(scoutClientProvider(widget.instance).future);
+      final result = await client.cleanupWork(id, item.storageId);
+      if (!mounted) return;
+      if (result['status'] != 'cleaned') {
+        throw const NetworkException('清理未完成，请稍后重试。');
+      }
+      refreshScout(ref, widget.instance);
+      showMessage(context, '清理完成，已移出媒体库。');
+      widget.onCleaned?.call();
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _cleaning = false);
+    }
   }
 
   Future<void> _retry(ScoutLibraryItem item) async {
@@ -123,9 +169,15 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
       }
     }
     final feedbackTarget = items
-        .where((item) =>
-            item.libraryId != null && (item.obtainedCount > 0 || item.complete))
+        .where((item) => item.libraryId != null && item.obtainedCount > 0)
         .firstOrNull;
+    final cleanupTarget = items
+        .where((item) => item.canManualCleanup && item.libraryId != null)
+        .firstOrNull;
+    final display = items.first;
+    final releaseLabel = display.upcoming
+        ? ScoutReleaseStatus.upcoming.label
+        : display.releaseStatus.label;
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
     final mock =
@@ -161,6 +213,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                             first.category,
                             if (media.year != null) '${media.year}'
                           ].join(' · ')),
+                          Text(releaseLabel),
                           if (media.originalTitle.isNotEmpty)
                             Text(media.originalTitle),
                           if (media.overview.isNotEmpty)
@@ -171,7 +224,20 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                   ],
                 ))),
         const SectionTitle('获取进度'),
-        _CleanupInfo(item: items.first),
+        _CleanupInfo(item: display),
+        if (cleanupTarget != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFEF4444)),
+              onPressed: _cleaning ? null : () => _cleanup(cleanupTarget),
+              icon: _cleaning
+                  ? _spinner(context)
+                  : const Icon(Icons.delete_outline_rounded),
+              label: Text(_cleaning ? '正在清理…' : '手动清理'),
+            ),
+          ),
         const SizedBox(height: 12),
         for (final item in items)
           Padding(
@@ -293,7 +359,7 @@ class _CleanupInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final completed = item.completedAt;
+    final completed = item.upcoming ? null : item.completedAt;
     final scheduled = item.scheduledCleanupAt;
     return Card(
       child: Padding(

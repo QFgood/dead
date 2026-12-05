@@ -54,6 +54,7 @@ abstract class ScoutClient {
   Future<ScoutResult> acquire(Json parameters);
   Future<List<ScoutLibraryItem>> library(String? storage);
   Future<Json> retryWork(String id, String? storage);
+  Future<Json> cleanupWork(String id, String? storage);
   Future<Json> refetchWork(String id, String? storage, String message);
   Future<ScoutActivityFeed> activity(String? storage);
   Future<List<ScoutNotification>> notifications();
@@ -227,6 +228,14 @@ class ScoutApiClient implements ScoutClient {
   Future<Json> retryWork(String id, String? storage) =>
       _agent('POST', 'library/${Uri.encodeComponent(id)}/retry',
           data: {'storageId': storage});
+
+  @override
+  Future<Json> cleanupWork(String id, String? storage) =>
+      _request('POST', '/api/library/${Uri.encodeComponent(id)}/cleanup',
+          data: {'storageId': storage},
+          agent: true,
+          bearer: _token,
+          receiveTimeout: const Duration(minutes: 3));
 
   @override
   Future<Json> refetchWork(String id, String? storage, String message) =>
