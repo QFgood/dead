@@ -121,6 +121,17 @@ void main() {
     expect(client.requests, 1);
   });
 
+  testWidgets('update dialog explains why Dockge fell back to GitHub',
+      (tester) async {
+    final client =
+        _Client('0.1.10', relayFallbackReason: 'HTTP 404，请更新 Dockge');
+    await _show(tester, client);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('Dockge 中转不可用（HTTP 404，请更新 Dockge），已自动回退 GitHub 直连'),
+        findsOneWidget);
+  });
+
   testWidgets('already current is silent', (tester) async {
     final client = _Client('0.1.9');
     await _show(tester, client);
@@ -172,9 +183,11 @@ Future<void> _show(WidgetTester tester, _Client client) async {
 }
 
 class _Client extends AppUpdateClient {
-  _Client(this.version, {this.error, this.notes = '通知图标修复'});
+  _Client(this.version,
+      {this.error, this.notes = '通知图标修复', this.relayFallbackReason});
 
   final String version, notes;
+  final String? relayFallbackReason;
   final Object? error;
   final downloaded = Completer<File>();
   int requests = 0;
@@ -187,6 +200,7 @@ class _Client extends AppUpdateClient {
     return AppRelease(
       version: releaseVersion(version)!,
       notes: notes,
+      relayFallbackReason: relayFallbackReason,
       universal: Uri.https('github.com', '/dockdesk.apk'),
     );
   }

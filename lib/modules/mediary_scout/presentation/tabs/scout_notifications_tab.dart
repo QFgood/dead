@@ -52,6 +52,7 @@ class ScoutNotificationsTab extends ConsumerWidget {
     final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
     final colors = AppColors.of(context);
     final now = DateTime.now();
+    final padding = shellListPadding(context);
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(scoutBadgeProvider(instance));
@@ -60,69 +61,85 @@ class ScoutNotificationsTab extends ConsumerWidget {
           await ref.read(scoutNotificationsProvider(instance).future);
         } catch (_) {}
       },
-      child: ListView(padding: shellListPadding(context), children: [
-        Row(children: [
-          Expanded(
-              child: Text('动态与通知',
-                  style: Theme.of(context).textTheme.headlineSmall)),
-          TextButton(
-              onPressed: notes.valueOrNull?.isNotEmpty == true
-                  ? () async {
-                      try {
-                        await _markRead(ref, notes.value!);
-                      } catch (error) {
-                        if (context.mounted) showFailure(context, error);
-                      }
-                    }
-                  : null,
-              child: const Text('全部标记已读')),
-        ]),
-        notes.when(
-          loading: () => const ScoutFeedback(),
-          error: (error, _) => ScoutFeedback(
-              error: error,
-              instance: instance,
-              settings: settings,
-              retry: () =>
-                  ref.invalidate(scoutNotificationsProvider(instance))),
-          data: (items) {
-            final sorted = [...items]..sort((a, b) =>
-                (b.createdAt?.millisecondsSinceEpoch ?? 0)
-                    .compareTo(a.createdAt?.millisecondsSinceEpoch ?? 0));
-            final groups = <String, List<ScoutNotification>>{};
-            for (final item in sorted) {
-              groups.putIfAbsent(_day(item.createdAt, now), () => []).add(item);
-            }
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (items.isEmpty)
-                    const TactileCard(child: ListTile(title: Text('暂无动态'))),
+      child: CustomScrollView(cacheExtent: 400, slivers: [
+        SliverPadding(
+            padding: padding.copyWith(bottom: 0),
+            sliver: SliverToBoxAdapter(
+                child: Row(children: [
+              Expanded(
+                  child: Text('动态与通知',
+                      style: Theme.of(context).textTheme.headlineSmall)),
+              TextButton(
+                  onPressed: notes.valueOrNull?.isNotEmpty == true
+                      ? () async {
+                          try {
+                            await _markRead(ref, notes.value!);
+                          } catch (error) {
+                            if (context.mounted) showFailure(context, error);
+                          }
+                        }
+                      : null,
+                  child: const Text('全部标记已读')),
+            ]))),
+        SliverPadding(
+            padding: padding.copyWith(top: 0),
+            sliver: notes.when(
+              loading: () => const SliverToBoxAdapter(child: ScoutFeedback()),
+              error: (error, _) => SliverToBoxAdapter(
+                  child: ScoutFeedback(
+                      error: error,
+                      instance: instance,
+                      settings: settings,
+                      retry: () => ref
+                          .invalidate(scoutNotificationsProvider(instance)))),
+              data: (items) {
+                final sorted = [...items]..sort((a, b) =>
+                    (b.createdAt?.millisecondsSinceEpoch ?? 0)
+                        .compareTo(a.createdAt?.millisecondsSinceEpoch ?? 0));
+                final groups = <String, List<ScoutNotification>>{};
+                for (final item in sorted) {
+                  groups
+                      .putIfAbsent(_day(item.createdAt, now), () => [])
+                      .add(item);
+                }
+                if (items.isEmpty) {
+                  return const SliverToBoxAdapter(
+                      child: TactileCard(child: ListTile(title: Text('暂无动态'))));
+                }
+                final rows = <Object>[
                   for (final entry in groups.entries) ...[
-                    SectionTitle(entry.key),
-                    for (final item in entry.value)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 9),
-                          child: TactileCard(
-                              child: ListTile(
-                            leading: Icon(Icons.notifications_none,
-                                color: item.createdAt != null &&
-                                        (readAt == null ||
-                                            item.createdAt!.isAfter(readAt))
-                                    ? colors.primary
-                                    : colors.textSecondary),
-                            title: Text(item.title),
-                            subtitle: Text([
-                              if (item.createdAt != null)
-                                DateFormat('HH:mm')
-                                    .format(item.createdAt!.toLocal()),
-                              if (item.body.isNotEmpty) item.body
-                            ].join(' · ')),
-                          ))),
+                    entry.key,
+                    ...entry.value
                   ],
-                ]);
-          },
-        ),
+                ];
+                return SliverList.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    if (row is String) return SectionTitle(row);
+                    final item = row as ScoutNotification;
+                    return Padding(
+                        padding: const EdgeInsets.only(bottom: 9),
+                        child: TactileCard(
+                            child: ListTile(
+                          leading: Icon(Icons.notifications_none,
+                              color: item.createdAt != null &&
+                                      (readAt == null ||
+                                          item.createdAt!.isAfter(readAt))
+                                  ? colors.primary
+                                  : colors.textSecondary),
+                          title: Text(item.title),
+                          subtitle: Text([
+                            if (item.createdAt != null)
+                              DateFormat('HH:mm')
+                                  .format(item.createdAt!.toLocal()),
+                            if (item.body.isNotEmpty) item.body
+                          ].join(' · ')),
+                        )));
+                  },
+                );
+              },
+            )),
       ]),
     );
   }

@@ -123,14 +123,20 @@ void main() {
     expect(find.text('已完结'), findsNothing);
     expect(find.text('向 Agent 反馈问题 / 重新获取'), findsNothing);
     expect(find.text('预计清理：未完整获取，暂不计算'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('手动清理'), 160,
+        scrollable: find
+            .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable))
+            .first);
+    expect(find.text('手动清理'), findsOneWidget);
   });
 
   testWidgets(
       'manual cleanup requires confirmation then refreshes on return to the library',
       (tester) async {
     final client = _Client();
-    final item = ScoutLibraryItem.fromJson(
-        {..._partial.toJson(), 'canManualCleanup': true});
+    final item = _partial;
     client.libraryItems = [item];
     var returned = false;
     await _mount(
@@ -151,6 +157,12 @@ void main() {
         )));
     await tester.tap(find.text('查看媒体库作品'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('手动清理'), 160,
+        scrollable: find
+            .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable))
+            .first);
     await tester.tap(find.text('手动清理'));
     await tester.pumpAndSettle();
     expect(find.text('确认手动清理？'), findsOneWidget);

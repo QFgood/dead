@@ -34,6 +34,7 @@ class AppsDesktopTab extends ConsumerWidget {
     final colors = AppColors.of(context);
 
     return CustomScrollView(
+      cacheExtent: 400,
       slivers: [
         SliverPadding(
           padding:

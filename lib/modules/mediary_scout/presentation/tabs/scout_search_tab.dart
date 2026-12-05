@@ -242,23 +242,30 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           context: context,
           showDragHandle: true,
           builder: (context) => SafeArea(
-                  child: ListView(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                    Text('选择匹配作品',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    if (candidates.isEmpty)
-                      const ListTile(title: Text('没有可用候选作品')),
-                    for (final item in candidates)
-                      ListTile(
-                          title: Text(item.title),
-                          subtitle: Text([
-                            item.originalTitle,
-                            if (item.year != null) '${item.year}'
-                          ].join(' · ')),
-                          onTap: () => Navigator.pop(context, item)),
-                  ])));
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  cacheExtent: 400,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: candidates.isEmpty ? 2 : candidates.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Text('选择匹配作品',
+                          style: Theme.of(context).textTheme.titleLarge);
+                    }
+                    if (candidates.isEmpty) {
+                      return const ListTile(title: Text('没有可用候选作品'));
+                    }
+                    final item = candidates[index - 1];
+                    return ListTile(
+                        title: Text(item.title),
+                        subtitle: Text([
+                          item.originalTitle,
+                          if (item.year != null) '${item.year}'
+                        ].join(' · ')),
+                        onTap: () => Navigator.pop(context, item));
+                  },
+                ),
+              ));
 
   @override
   Widget build(BuildContext context) {
@@ -266,173 +273,193 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     final prefix =
         ref.watch(scoutPosterPrefixProvider(widget.instance)).valueOrNull ??
             'https://image.tmdb.org/t/p/w342';
-    return ListView(padding: shellListPadding(context), children: [
-      Text('搜索与获取', style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 12),
-      TextField(
-          controller: _query,
-          textInputAction: TextInputAction.search,
-          maxLength: 256,
-          decoration: InputDecoration(
-              labelText: '搜索影视或动漫',
-              counterText: '',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                  tooltip: '提交搜索',
-                  onPressed: _search,
-                  icon: const Icon(Icons.arrow_forward))),
-          onSubmitted: (_) => _search()),
-      const SizedBox(height: 12),
-      Align(
-          alignment: Alignment.centerLeft,
-          child: SegmentedButton<ScoutSource>(
-            segments: const [
-              ButtonSegment(value: ScoutSource.tmdb, label: Text('TMDB')),
-              ButtonSegment(value: ScoutSource.anilist, label: Text('AniList'))
-            ],
-            selected: {_source},
-            onSelectionChanged: (values) {
-              setState(() => _source = values.single);
-              _search();
-            },
-          )),
-      if (_source == ScoutSource.tmdb)
-        Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Wrap(spacing: 8, children: [
-              for (final (label, type) in const [
-                ('全部', null),
-                ('电影', 'movie'),
-                ('剧集', 'tv')
-              ])
-                ChoiceChip(
-                    label: Text(label),
-                    selected: _type == type,
-                    onSelected: (_) {
-                      setState(() => _type = type);
-                      _search();
-                    }),
-            ])),
-      const SizedBox(height: 12),
-      if (_loading)
-        const ScoutFeedback()
-      else if (_error != null)
-        ScoutFeedback(
-            error: _error,
-            instance: widget.instance,
-            retry: _search,
-            settings: widget.settings)
-      else if (_items == null) ...[
-        if (_history.isNotEmpty) ...[
-          const SectionTitle('最近搜索'),
-          Wrap(spacing: 8, children: [
-            for (final query in _history)
-              ActionChip(
-                  label: Text(query),
-                  onPressed: () {
-                    _query.text = query;
+    final padding = shellListPadding(context);
+    final items = !_loading && _error == null ? _items : null;
+    return CustomScrollView(cacheExtent: 400, slivers: [
+      SliverPadding(
+          padding: padding.copyWith(bottom: 0),
+          sliver: SliverList.list(children: [
+            Text('搜索与获取', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _query,
+                textInputAction: TextInputAction.search,
+                maxLength: 256,
+                decoration: InputDecoration(
+                    labelText: '搜索影视或动漫',
+                    counterText: '',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                        tooltip: '提交搜索',
+                        onPressed: _search,
+                        icon: const Icon(Icons.arrow_forward))),
+                onSubmitted: (_) => _search()),
+            const SizedBox(height: 12),
+            Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<ScoutSource>(
+                  segments: const [
+                    ButtonSegment(value: ScoutSource.tmdb, label: Text('TMDB')),
+                    ButtonSegment(
+                        value: ScoutSource.anilist, label: Text('AniList'))
+                  ],
+                  selected: {_source},
+                  onSelectionChanged: (values) {
+                    setState(() => _source = values.single);
                     _search();
-                  })
-          ]),
-        ],
-        const SectionTitle('元数据连接'),
-        TactileCard(
-            child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Wrap(
-                    spacing: 14,
-                    runSpacing: 7,
-                    children: _health.isEmpty
-                        ? [const Text('暂无连通状态')]
-                        : [
-                            for (final service in _health)
-                              Text(
-                                  '● ${jsonString(service['service'])} ${service['latencyMs'] ?? '—'} ms',
-                                  style: TextStyle(
-                                      color: service['ok'] == true
-                                          ? colors.statusRunning
-                                          : colors.statusError)),
-                          ]))),
-      ] else ...[
-        if (_source == ScoutSource.tmdb)
-          Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                  onPressed: _submittingQuery || _query.text.trim().isEmpty
-                      ? null
-                      : () => _acquire(),
-                  child: const Text('按关键词获取'))),
-        if (_items!.isEmpty)
-          const TactileCard(child: ListTile(title: Text('未找到匹配作品'))),
-        for (final (index, item) in _items!.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: StaggeredEntrance(
-              key: ValueKey(item.key),
-              index: index,
-              child: TactileCard(
+                  },
+                )),
+            if (_source == ScoutSource.tmdb)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(spacing: 8, children: [
+                    for (final (label, type) in const [
+                      ('全部', null),
+                      ('电影', 'movie'),
+                      ('剧集', 'tv')
+                    ])
+                      ChoiceChip(
+                          label: Text(label),
+                          selected: _type == type,
+                          onSelected: (_) {
+                            setState(() => _type = type);
+                            _search();
+                          }),
+                  ])),
+            const SizedBox(height: 12),
+            if (_loading)
+              const ScoutFeedback()
+            else if (_error != null)
+              ScoutFeedback(
+                  error: _error,
+                  instance: widget.instance,
+                  retry: _search,
+                  settings: widget.settings)
+            else if (_items == null) ...[
+              if (_history.isNotEmpty) ...[
+                const SectionTitle('最近搜索'),
+                Wrap(spacing: 8, children: [
+                  for (final query in _history)
+                    ActionChip(
+                        label: Text(query),
+                        onPressed: () {
+                          _query.text = query;
+                          _search();
+                        })
+                ]),
+              ],
+              const SectionTitle('元数据连接'),
+              TactileCard(
                   child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                              width: 74,
-                              child: Hero(
-                                tag: _heroTag(item),
-                                child: MediaPoster(item.poster,
-                                    instance: widget.instance, prefix: prefix),
-                              )),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                if (item.lastSavedAt case final date?)
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                          color: const Color(0xFF26262A),
-                                          borderRadius:
-                                              BorderRadius.circular(12)),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 4),
-                                        child: Text(
-                                            '上次保存 ${scoutCalendarDate(date)}',
-                                            style: const TextStyle(
-                                                fontSize: 11,
-                                                color: Color(0xFFD1D5DB))),
+                      padding: const EdgeInsets.all(14),
+                      child: Wrap(
+                          spacing: 14,
+                          runSpacing: 7,
+                          children: _health.isEmpty
+                              ? [const Text('暂无连通状态')]
+                              : [
+                                  for (final service in _health)
+                                    Text(
+                                        '● ${jsonString(service['service'])} ${service['latencyMs'] ?? '—'} ms',
+                                        style: TextStyle(
+                                            color: service['ok'] == true
+                                                ? colors.statusRunning
+                                                : colors.statusError)),
+                                ]))),
+            ] else ...[
+              if (_source == ScoutSource.tmdb)
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                        onPressed:
+                            _submittingQuery || _query.text.trim().isEmpty
+                                ? null
+                                : () => _acquire(),
+                        child: const Text('按关键词获取'))),
+              if (_items!.isEmpty)
+                const TactileCard(child: ListTile(title: Text('未找到匹配作品'))),
+            ],
+          ])),
+      if (items != null)
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: padding.left),
+          sliver: SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: StaggeredEntrance(
+                  key: ValueKey(item.key),
+                  index: index,
+                  child: TactileCard(
+                      child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                  width: 74,
+                                  child: Hero(
+                                    tag: _heroTag(item),
+                                    child: MediaPoster(item.poster,
+                                        instance: widget.instance,
+                                        prefix: prefix),
+                                  )),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                    if (item.lastSavedAt case final date?)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                              color: const Color(0xFF26262A),
+                                              borderRadius:
+                                                  BorderRadius.circular(12)),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 4),
+                                            child: Text(
+                                                '上次保存 ${scoutCalendarDate(date)}',
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: Color(0xFFD1D5DB))),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                Text(item.title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium),
-                                Text(
-                                    [
-                                      if (item.originalTitle.isNotEmpty)
-                                        item.originalTitle,
-                                      if (item.year != null) '${item.year}',
-                                      if (item.episodeCount != null)
-                                        '${item.episodeCount} 集'
-                                    ].join(' · '),
-                                    style:
-                                        TextStyle(color: colors.textSecondary)),
-                                if (item.overview.isNotEmpty)
-                                  Text(item.overview,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis),
-                                const SizedBox(height: 6),
-                                _acquireButton(item),
-                              ])),
-                        ],
-                      ))),
-            ),
+                                    Text(item.title,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium),
+                                    Text(
+                                        [
+                                          if (item.originalTitle.isNotEmpty)
+                                            item.originalTitle,
+                                          if (item.year != null) '${item.year}',
+                                          if (item.episodeCount != null)
+                                            '${item.episodeCount} 集'
+                                        ].join(' · '),
+                                        style: TextStyle(
+                                            color: colors.textSecondary)),
+                                    if (item.overview.isNotEmpty)
+                                      Text(item.overview,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: 6),
+                                    _acquireButton(item),
+                                  ])),
+                            ],
+                          ))),
+                ),
+              );
+            },
           ),
-      ],
+        ),
+      SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
     ]);
   }
 

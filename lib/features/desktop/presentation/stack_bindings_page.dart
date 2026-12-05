@@ -27,7 +27,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('应用端口管理')),
-      body: CustomScrollView(slivers: [
+      body: CustomScrollView(cacheExtent: 400, slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           sliver: SliverToBoxAdapter(

@@ -65,7 +65,6 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final node = ref.watch(authProvider);
     final tab = ref.watch(desktopTabProvider);
     final busy = ref.watch(syncBusyProvider) || _switching;
-    final unread = ref.watch(hasUnreadHostNoticesProvider);
     if (node == null) return const SizedBox.shrink();
     return Scaffold(
       extendBody: true,
@@ -102,35 +101,38 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
           const HostSettingsTab(),
         ])),
       ]),
-      bottomNavigationBar: OledNavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (index) {
-          ref.read(desktopTabProvider.notifier).state = index;
-          if (index == 1) ref.invalidate(hostNoticeFeedProvider);
-        },
-        destinations: [
-          const NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: '桌面'),
-          NavigationDestination(
-              icon: Badge(
-                key: const ValueKey('host-notice-badge'),
-                isLabelVisible: unread,
-                child: const Icon(Icons.notifications_none_rounded),
-              ),
-              selectedIcon: Badge(
-                isLabelVisible: unread,
-                child: const Icon(Icons.notifications_rounded),
-              ),
-              tooltip: unread ? '通知，有未读消息' : '通知',
-              label: '通知'),
-          const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: '设置'),
-        ],
-      ),
+      bottomNavigationBar: Consumer(builder: (context, ref, _) {
+        final unread = ref.watch(hasUnreadHostNoticesProvider);
+        return OledNavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (index) {
+            ref.read(desktopTabProvider.notifier).state = index;
+            if (index == 1) ref.invalidate(hostNoticeFeedProvider);
+          },
+          destinations: [
+            const NavigationDestination(
+                icon: Icon(Icons.grid_view_outlined),
+                selectedIcon: Icon(Icons.grid_view_rounded),
+                label: '桌面'),
+            NavigationDestination(
+                icon: Badge(
+                  key: const ValueKey('host-notice-badge'),
+                  isLabelVisible: unread,
+                  child: const Icon(Icons.notifications_none_rounded),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: unread,
+                  child: const Icon(Icons.notifications_rounded),
+                ),
+                tooltip: unread ? '通知，有未读消息' : '通知',
+                label: '通知'),
+            const NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings),
+                label: '设置'),
+          ],
+        );
+      }),
     );
   }
 }

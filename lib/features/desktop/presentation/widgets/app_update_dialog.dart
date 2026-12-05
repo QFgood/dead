@@ -37,7 +37,7 @@ Future<void> showAppUpdate(
       builder: (_) => _UpdateDialog(
         update: update,
         url: url,
-        relay: relayUrl?.origin == relay?.base.origin ? relay : null,
+        relay: relay,
         relayUrl: relayUrl,
         android: android,
         client: client,
@@ -76,8 +76,22 @@ class _UpdateDialogState extends State<_UpdateDialog> {
   final _transfer = Stopwatch();
   String? _speed;
   bool? _usingRelay;
-  String? _message;
+  String? _message, _downloadFallbackReason;
   bool _busy = false, _downloading = false;
+
+  String get _sourceLabel {
+    if (_usingRelay ??
+        (widget.relay != null &&
+            widget.relayUrl?.origin == widget.relay?.base.origin)) {
+      return '通过 Dockge 节点中转';
+    }
+    final reason = _downloadFallbackReason ??
+        widget.update.release.relayFallbackReason ??
+        (widget.relay != null ? '没有当前设备可用的中转地址' : null);
+    return reason == null
+        ? '通过 GitHub 直连'
+        : 'Dockge 中转不可用（$reason），已自动回退 GitHub 直连';
+  }
 
   @override
   void dispose() {
@@ -94,35 +108,41 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _progress = null;
       _speed = null;
       _message = null;
+      if (_apk == null) _downloadFallbackReason = null;
     });
     try {
       _apk ??= await widget.client.downloadWithRelay(url,
           relay: widget.relay,
           relayUrl: widget.relayUrl,
-          cancel: _cancel, onSourceChanged: (relayed) {
-        _transfer
-          ..reset()
-          ..start();
-        if (mounted) {
-          setState(() {
-            _usingRelay = relayed;
-            _progress = null;
-            _speed = null;
+          onRelayFallback: (reason) {
+            if (mounted) setState(() => _downloadFallbackReason = reason);
+          },
+          cancel: _cancel,
+          onSourceChanged: (relayed) {
+            _transfer
+              ..reset()
+              ..start();
+            if (mounted) {
+              setState(() {
+                _usingRelay = relayed;
+                _progress = null;
+                _speed = null;
+              });
+            }
+          },
+          onProgress: (received, total) {
+            if (!mounted) return;
+            final seconds = _transfer.elapsedMilliseconds / 1000;
+            setState(() {
+              _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+              if (seconds >= 0.2) {
+                final kib = received / seconds / 1024;
+                _speed = kib >= 1024
+                    ? '${(kib / 1024).toStringAsFixed(1)} MiB/s'
+                    : '${kib.toStringAsFixed(0)} KiB/s';
+              }
+            });
           });
-        }
-      }, onProgress: (received, total) {
-        if (!mounted) return;
-        final seconds = _transfer.elapsedMilliseconds / 1000;
-        setState(() {
-          _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-          if (seconds >= 0.2) {
-            final kib = received / seconds / 1024;
-            _speed = kib >= 1024
-                ? '${(kib / 1024).toStringAsFixed(1)} MiB/s'
-                : '${kib.toStringAsFixed(0)} KiB/s';
-          }
-        });
-      });
       if (!mounted) return;
       setState(() => _downloading = false);
       if (await widget.client.install(_apk!)) {
@@ -208,14 +228,13 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   ),
                 ),
                 if (widget.url == null) const Text('此版本没有适合设备的 APK。'),
-                if (widget.relay != null || _usingRelay != null) ...[
+                if (widget.url != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                      _usingRelay ?? widget.relay != null
-                          ? '通过 Dockge 节点中转'
-                          : '通过 GitHub 直连',
-                      style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF9CA3AF))),
+                    _sourceLabel,
+                    style:
+                        const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                  ),
                 ],
                 if (_downloading) ...[
                   const SizedBox(height: 12),

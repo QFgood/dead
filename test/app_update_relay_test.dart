@@ -24,6 +24,7 @@ void main() {
     expect(calls.single.uri, _relay.base.resolve('/api/app-update/latest'));
     expect(calls.single.headers['Authorization'], 'Bearer fixture-jwt');
     expect(calls.single.followRedirects, isFalse);
+    expect(calls.single.receiveTimeout, const Duration(seconds: 15));
     final universal = release.apk(supportsArm64: false)!;
     final arm64 = release.apk(supportsArm64: true)!;
     expect(universal.toString(), _direct);
@@ -46,13 +47,27 @@ void main() {
               }));
     addTearDown(client.close);
 
-    expect(
-        (await client.latestWithRelay(_relay)).universal.toString(), _direct);
+    final release = await client.latestWithRelay(_relay);
+    expect(release.universal.toString(), _direct);
+    expect(release.relayFallbackReason, 'HTTP 404，请更新 Dockge');
     expect(calls.map((call) => call.uri.host), ['nas.local', 'api.github.com']);
     expect(calls.last.headers['Authorization'], isNull);
     calls.clear();
-    await client.latestWithRelay(null);
+    expect((await client.latestWithRelay(null)).relayFallbackReason, isNull);
     expect(calls.single.uri.host, 'api.github.com');
+  });
+
+  test('relay keeps the configured reverse proxy prefix for both endpoints',
+      () async {
+    final calls = <RequestOptions>[];
+    final relay =
+        (base: _relay.base.replace(path: '/dockge/'), token: _relay.token);
+    final client = _client(calls, (_) => _json(_metadata()));
+    addTearDown(client.close);
+    final release = await client.latestWithRelay(relay);
+    expect(calls.single.uri.path, '/dockge/api/app-update/latest');
+    expect(release.relayPaths[release.universal]?.path,
+        '/dockge/api/app-update/download');
   });
 
   test('relay metadata cannot direct a bearer token to another origin', () {
@@ -69,6 +84,7 @@ void main() {
       final calls = <RequestOptions>[];
       final sources = <bool>[];
       final progress = <int>[];
+      final fallback = <String>[];
       final client = _client(calls, (options) {
         if (options.uri.host == 'nas.local' && !relayWorks) {
           return ResponseBody.fromString('<html>Old Dockge</html>', 200,
@@ -89,6 +105,7 @@ void main() {
           relay: _relay,
           relayUrl: _relay.base.resolve(_downloadPath),
           onSourceChanged: sources.add,
+          onRelayFallback: fallback.add,
           cancel: CancelToken(),
           onProgress: (received, _) => progress.add(received));
       expect(await apk.readAsBytes(), _apk);
@@ -96,7 +113,10 @@ void main() {
       expect(sources, relayWorks ? [true] : [true, false]);
       expect(calls.first.headers['Authorization'], 'Bearer fixture-jwt');
       expect(calls.first.followRedirects, isFalse);
-      if (!relayWorks) {
+      if (relayWorks) {
+        expect(fallback, isEmpty);
+      } else {
+        expect(fallback.single, contains('APK'));
         expect(calls.last.uri.host, 'github.com');
         expect(calls.last.headers['Authorization'], isNull);
       }

@@ -184,100 +184,137 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
   @override
   Widget build(BuildContext context) {
     final feed = _feed;
+    final active = feed?.active.where((item) => !item.queued).toList() ??
+        const <ScoutActivity>[];
+    final queued = feed?.active.where((item) => item.queued).toList() ??
+        const <ScoutActivity>[];
     final colors = AppColors.of(context);
-    return ListView(padding: shellListPadding(context), children: [
-      Row(children: [
-        Expanded(
-            child:
-                Text('活动队列', style: Theme.of(context).textTheme.headlineSmall)),
-        IconButton(
-            tooltip: '刷新活动', onPressed: _load, icon: const Icon(Icons.refresh)),
-      ]),
-      if (_error != null)
-        ScoutFeedback(
-            error: _error,
-            instance: widget.instance,
-            retry: _load,
-            settings: widget.settings),
-      if (feed == null && _error == null) const ScoutFeedback(),
+    final padding = shellListPadding(context);
+    return CustomScrollView(cacheExtent: 400, slivers: [
+      SliverPadding(
+          padding: padding.copyWith(bottom: 0),
+          sliver: SliverList.list(children: [
+            Row(children: [
+              Expanded(
+                  child: Text('活动队列',
+                      style: Theme.of(context).textTheme.headlineSmall)),
+              IconButton(
+                  tooltip: '刷新活动',
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh)),
+            ]),
+            if (_error != null)
+              ScoutFeedback(
+                  error: _error,
+                  instance: widget.instance,
+                  retry: _load,
+                  settings: widget.settings),
+            if (feed == null && _error == null) const ScoutFeedback(),
+          ])),
       if (feed != null) ...[
-        const SectionTitle('获取中'),
-        for (final (index, item)
-            in feed.active.where((item) => !item.queued).indexed)
-          _ActivityCard(
-              index: index,
-              item: item,
-              detail: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (item.percent case final percent?) ...[
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                        value: percent.clamp(0, 100) / 100,
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Text([
-                      if (item.percent != null) '${item.percent}%',
-                      if (item.step.isNotEmpty)
-                        item.step
-                      else if (item.percent == null)
-                        '正在获取',
-                    ].join(' · ')),
-                  ])),
-        if (feed.active.every((item) => item.queued))
-          const ListTile(title: Text('暂无获取中的任务')),
-        const SectionTitle('排队中'),
-        for (final (index, item)
-            in feed.active.where((item) => item.queued).indexed)
-          _ActivityCard(
-              index: index,
-              item: item,
-              detail: Wrap(
-                  spacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (item.position case final position?)
-                      Text('第 $position 位'),
-                    ListEndBadge(child: Text('缺 ${item.missing} 集')),
-                    if (feed.canManage && item.id.isNotEmpty)
-                      TextButton(
-                          style: TextButton.styleFrom(
-                              foregroundColor: colors.statusError),
-                          onPressed: () => _manage(item, cancel: true),
-                          child: const Text('取消')),
-                  ])),
-        if (feed.active.every((item) => !item.queued))
-          const ListTile(title: Text('队列为空')),
-        const SectionTitle('近期完成'),
-        for (final (index, item) in feed.recent.indexed)
-          _ActivityCard(
-              index: index,
-              item: item,
-              detail: Wrap(
-                  spacing: 10,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Chip(
-                        label: Text(item.failed
-                            ? '失败'
-                            : item.status == 'cancelled'
-                                ? '已取消'
-                                : '已完成'),
-                        side: BorderSide(
-                            color: item.failed
-                                ? colors.statusError
-                                : colors.borderSubtle)),
-                    if (item.failed && feed.canManage && item.id.isNotEmpty)
-                      TextButton(
-                          onPressed: () => _manage(item, cancel: false),
-                          child: const Text('重试')),
-                  ])),
-        if (feed.recent.isEmpty) const ListTile(title: Text('暂无完成记录')),
+        _heading(padding, '获取中', active.isEmpty ? '暂无获取中的任务' : null),
+        SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: padding.left),
+            sliver: SliverList.builder(
+              itemCount: active.length,
+              itemBuilder: (context, index) {
+                final item = active[index];
+                return _ActivityCard(
+                    index: index,
+                    item: item,
+                    detail: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.percent case final percent?) ...[
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: percent.clamp(0, 100) / 100,
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          Text([
+                            if (item.percent != null) '${item.percent}%',
+                            if (item.step.isNotEmpty)
+                              item.step
+                            else if (item.percent == null)
+                              '正在获取',
+                          ].join(' · ')),
+                        ]));
+              },
+            )),
+        _heading(padding, '排队中', queued.isEmpty ? '队列为空' : null),
+        SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: padding.left),
+            sliver: SliverList.builder(
+              itemCount: queued.length,
+              itemBuilder: (context, index) {
+                final item = queued[index];
+                return _ActivityCard(
+                    index: index,
+                    item: item,
+                    detail: Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (item.position case final position?)
+                            Text('第 $position 位'),
+                          ListEndBadge(child: Text('缺 ${item.missing} 集')),
+                          if (feed.canManage && item.id.isNotEmpty)
+                            TextButton(
+                                style: TextButton.styleFrom(
+                                    foregroundColor: colors.statusError),
+                                onPressed: () => _manage(item, cancel: true),
+                                child: const Text('取消')),
+                        ]));
+              },
+            )),
+        _heading(padding, '近期完成', feed.recent.isEmpty ? '暂无完成记录' : null),
+        SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: padding.left),
+            sliver: SliverList.builder(
+              itemCount: feed.recent.length,
+              itemBuilder: (context, index) {
+                final item = feed.recent[index];
+                return _ActivityCard(
+                    index: index,
+                    item: item,
+                    detail: Wrap(
+                        spacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Chip(
+                              label: Text(item.failed
+                                  ? '失败'
+                                  : item.status == 'cancelled'
+                                      ? '已取消'
+                                      : '已完成'),
+                              side: BorderSide(
+                                  color: item.failed
+                                      ? colors.statusError
+                                      : colors.borderSubtle)),
+                          if (item.failed &&
+                              feed.canManage &&
+                              item.id.isNotEmpty)
+                            TextButton(
+                                onPressed: () => _manage(item, cancel: false),
+                                child: const Text('重试')),
+                        ]));
+              },
+            )),
       ],
+      SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
     ]);
   }
+
+  Widget _heading(EdgeInsets padding, String title, String? empty) =>
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: padding.left),
+        sliver: SliverList.list(children: [
+          SectionTitle(title),
+          if (empty != null) ListTile(title: Text(empty)),
+        ]),
+      );
 }
 
 class _ActivityCard extends StatelessWidget {

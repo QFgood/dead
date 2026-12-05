@@ -60,116 +60,129 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     final library = ref.watch(scoutLibraryProvider(instance));
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
-    return ListView(padding: shellListPadding(context), children: [
-      Row(children: [
-        Expanded(
-            child:
-                Text('媒体库', style: Theme.of(context).textTheme.headlineSmall)),
-        IconButton(
-            tooltip: _grid ? '切换列表' : '切换网格',
-            icon: Icon(_grid ? Icons.view_list_outlined : Icons.grid_view),
-            onPressed: () => setState(() => _grid = !_grid)),
-      ]),
-      const SizedBox(height: 8),
-      TextField(
-          decoration: const InputDecoration(
-              labelText: '过滤本地媒体库', prefixIcon: Icon(Icons.search)),
-          onChanged: (value) =>
-              setState(() => _query = value.trim().toLowerCase())),
-      const SizedBox(height: 8),
-      Wrap(spacing: 6, children: [
-        for (final label in const ['全部', '电影', '剧集', '动漫'])
-          ChoiceChip(
-              label: Text(label),
-              selected: _category == label,
-              onSelected: (_) => setState(() => _category = label)),
-      ]),
-      Wrap(spacing: 6, children: [
-        for (final label in const ['全部', '已完结', '追更中', '有缺集'])
-          FilterChip(
-              label: Text(label == '全部' ? '全部状态' : label),
-              selected: _status == label,
-              onSelected: (_) => setState(() => _status = label)),
-      ]),
-      const SizedBox(height: 12),
-      library.when(
-        loading: () => const ScoutFeedback(),
-        error: (error, _) => ScoutFeedback(
-            error: error,
-            instance: widget.instance,
-            settings: widget.settings,
-            retry: () => ref.invalidate(scoutLibraryProvider(instance))),
-        data: (items) {
-          final groups = <String, ScoutLibraryItem>{};
-          for (final item in items.where(_matches)) {
-            final key = _mediaKey(item);
-            final old = groups[key];
-            if (old == null ||
-                item.missingAired.length > old.missingAired.length) {
-              groups[key] = item;
-            }
-          }
-          final shown = groups.values.toList();
-          if (shown.isEmpty) {
-            return const TactileCard(child: ListTile(title: Text('没有匹配的作品')));
-          }
-          if (!_grid) {
-            return Column(children: [
-              for (final (index, item) in shown.indexed)
-                Padding(
-                  key: ValueKey(_mediaKey(item)),
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: StaggeredEntrance(
-                    index: index,
-                    child: TactileCard(
-                      onTap: () => _open(item, items),
-                      child: ListTile(
-                        leading: SizedBox(
-                            width: 34,
-                            child: Hero(
-                              tag: _mediaKey(item),
-                              child: MediaPoster(item.media.poster,
-                                  instance: instance, prefix: prefix),
-                            )),
-                        title: Text(item.media.title,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(
-                            '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
-                        trailing: const ListEndBadge.chevron(),
-                      ),
-                    ),
-                  ),
-                ),
-            ]);
-          }
-          return LayoutBuilder(
-              builder: (context, constraints) => GridView.builder(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: constraints.maxWidth >= 550 ? 3 : 2,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: .66),
-                    shrinkWrap: true,
-                    primary: false,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: shown.length,
-                    itemBuilder: (context, index) {
-                      final item = shown[index];
-                      return StaggeredEntrance(
-                        key: ValueKey(_mediaKey(item)),
+    final padding = shellListPadding(context);
+    return CustomScrollView(cacheExtent: 400, slivers: [
+      SliverPadding(
+          padding: padding.copyWith(bottom: 0),
+          sliver: SliverList.list(children: [
+            Row(children: [
+              Expanded(
+                  child: Text('媒体库',
+                      style: Theme.of(context).textTheme.headlineSmall)),
+              IconButton(
+                  tooltip: _grid ? '切换列表' : '切换网格',
+                  icon:
+                      Icon(_grid ? Icons.view_list_outlined : Icons.grid_view),
+                  onPressed: () => setState(() => _grid = !_grid)),
+            ]),
+            const SizedBox(height: 8),
+            TextField(
+                decoration: const InputDecoration(
+                    labelText: '过滤本地媒体库', prefixIcon: Icon(Icons.search)),
+                onChanged: (value) =>
+                    setState(() => _query = value.trim().toLowerCase())),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, children: [
+              for (final label in const ['全部', '电影', '剧集', '动漫'])
+                ChoiceChip(
+                    label: Text(label),
+                    selected: _category == label,
+                    onSelected: (_) => setState(() => _category = label)),
+            ]),
+            Wrap(spacing: 6, children: [
+              for (final label in const ['全部', '已完结', '追更中', '有缺集'])
+                FilterChip(
+                    label: Text(label == '全部' ? '全部状态' : label),
+                    selected: _status == label,
+                    onSelected: (_) => setState(() => _status = label)),
+            ]),
+            const SizedBox(height: 12),
+          ])),
+      SliverPadding(
+          padding: padding.copyWith(top: 0),
+          sliver: library.when(
+            loading: () => const SliverToBoxAdapter(child: ScoutFeedback()),
+            error: (error, _) => SliverToBoxAdapter(
+                child: ScoutFeedback(
+                    error: error,
+                    instance: widget.instance,
+                    settings: widget.settings,
+                    retry: () =>
+                        ref.invalidate(scoutLibraryProvider(instance)))),
+            data: (items) {
+              final groups = <String, ScoutLibraryItem>{};
+              for (final item in items.where(_matches)) {
+                final key = _mediaKey(item);
+                final old = groups[key];
+                if (old == null ||
+                    item.missingAired.length > old.missingAired.length) {
+                  groups[key] = item;
+                }
+              }
+              final shown = groups.values.toList();
+              if (shown.isEmpty) {
+                return const SliverToBoxAdapter(
+                    child:
+                        TactileCard(child: ListTile(title: Text('没有匹配的作品'))));
+              }
+              if (!_grid) {
+                return SliverList.builder(
+                  itemCount: shown.length,
+                  itemBuilder: (context, index) {
+                    final item = shown[index];
+                    return Padding(
+                      key: ValueKey(_mediaKey(item)),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: StaggeredEntrance(
                         index: index,
-                        child: MediaPosterCard(
-                          heroTag: _mediaKey(item),
-                          item: item,
-                          instance: instance,
-                          prefix: prefix,
+                        child: TactileCard(
                           onTap: () => _open(item, items),
+                          child: ListTile(
+                            leading: SizedBox(
+                                width: 34,
+                                child: Hero(
+                                  tag: _mediaKey(item),
+                                  child: MediaPoster(item.media.poster,
+                                      instance: instance, prefix: prefix),
+                                )),
+                            title: Text(item.media.title,
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(
+                                '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
+                            trailing: const ListEndBadge.chevron(),
+                          ),
                         ),
-                      );
-                    },
-                  ));
-        },
-      ),
+                      ),
+                    );
+                  },
+                );
+              }
+              return SliverLayoutBuilder(
+                  builder: (context, constraints) => SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount:
+                                constraints.crossAxisExtent >= 550 ? 3 : 2,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: .66),
+                        itemCount: shown.length,
+                        itemBuilder: (context, index) {
+                          final item = shown[index];
+                          return StaggeredEntrance(
+                            key: ValueKey(_mediaKey(item)),
+                            index: index,
+                            child: MediaPosterCard(
+                              heroTag: _mediaKey(item),
+                              item: item,
+                              instance: instance,
+                              prefix: prefix,
+                              onTap: () => _open(item, items),
+                            ),
+                          );
+                        },
+                      ));
+            },
+          )),
     ]);
   }
 }

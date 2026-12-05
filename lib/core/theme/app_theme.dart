@@ -62,7 +62,7 @@ abstract final class AppTheme {
         margin: EdgeInsets.zero,
         color: colors.bgSurface,
         elevation: 0,
-        clipBehavior: Clip.antiAlias,
+        clipBehavior: Clip.hardEdge,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
           side: BorderSide(color: colors.borderSubtle),
