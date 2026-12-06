@@ -114,7 +114,7 @@ class _BindingDialogState extends State<_BindingDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.connectionOnly ? '连接配置' : '应用端口管理'),
+        title: Text(widget.connectionOnly ? '巡影服务端口' : '应用端口管理'),
         content: Form(
           key: _form,
           child: SingleChildScrollView(
@@ -173,7 +173,8 @@ class _BindingDialogState extends State<_BindingDialog> {
                   TextButton(
                       onPressed: () =>
                           Navigator.pop(context, (_module, null, null)),
-                      child: const Text('恢复为 Dockge 自动同步')),
+                      child: Text(
+                          widget.connectionOnly ? '恢复默认' : '恢复为 Dockge 自动同步')),
               ],
             ),
           ),

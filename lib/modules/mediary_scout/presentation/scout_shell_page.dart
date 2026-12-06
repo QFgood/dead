@@ -15,7 +15,6 @@ import 'tabs/scout_activity_tab.dart';
 import 'tabs/scout_library_tab.dart';
 import 'tabs/scout_notifications_tab.dart';
 import 'tabs/scout_search_tab.dart';
-import 'tabs/scout_settings_tab.dart';
 import 'widgets/scout_feedback.dart';
 
 class ScoutShellPage extends ConsumerStatefulWidget {
@@ -70,12 +69,10 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           needsSession &&
           !hasCookie &&
           bootstrap['needsClaim'] != true) {
-        await showScoutLogin(context, client,
+        final signedIn = await showScoutLogin(context, client,
             singleUser: bootstrap['singleUser'] == true);
-        if (mounted && instance == _instance) {
-          refreshScout(ref, instance);
-          ref.read(scoutPosterAuthRevisionProvider(instance).notifier).state++;
-          ref.invalidate(scoutConfigProvider(instance));
+        if (signedIn == true && mounted && instance == _instance) {
+          refreshScoutSession(ref, instance);
         }
       }
     } catch (error) {
@@ -103,7 +100,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           body: Padding(
               padding: const EdgeInsets.all(16),
               child: ScoutFeedback(
-                  error: const NetworkException('未检测到端口，请在连接配置填写端口或 URL。'),
+                  error: const NetworkException('未检测到端口，请填写巡影服务端口或 URL。'),
                   settings: _editConnection)));
     }
     ref.watch(scoutClientProvider(instance));
@@ -161,9 +158,14 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             ),
           if (storages.length >= 2) const SizedBox(width: 8),
           AppBarAction(
-              tooltip: '打开原版 WebUI',
-              onPressed: () =>
-                  openWebPanel(context, '巡影 WebUI', instance.url, mock: mock),
+              tooltip: '打开巡影 Web 设置',
+              onPressed: () {
+                final url = Uri.parse(instance.url);
+                final basePath = url.path.replaceFirst(RegExp(r'/+$'), '');
+                openWebPanel(context, '巡影 Web 设置',
+                    url.replace(path: '$basePath/settings').toString(),
+                    mock: mock);
+              },
               icon: const Icon(Icons.public)),
         ],
       ),
@@ -192,11 +194,6 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 settings: _editConnection),
             ScoutNotificationsTab(
                 instance: instance, settings: _editConnection),
-            ScoutSettingsTab(
-                app: widget.app,
-                instance: instance,
-                visible: _tab == 4,
-                editConnection: _editConnection),
           ]),
         ),
       ]),
@@ -220,8 +217,6 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                     isLabelVisible: unread,
                     child: const Icon(Icons.notifications_none)),
                 label: '动态'),
-            const NavigationDestination(
-                icon: Icon(Icons.settings_outlined), label: '设置'),
           ],
         );
       }),

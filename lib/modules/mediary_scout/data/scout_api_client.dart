@@ -90,7 +90,7 @@ class ScoutApiClient implements ScoutClient {
   String? _token;
 
   static String tokenKey(String scope) => 'scout-token:$scope';
-  static const agentAccess = '巡影接口需要登录，请在巡影设置中登录 Web 会话。';
+  static const agentAccess = '巡影接口需要登录，请登录巡影后重试。';
 
   @override
   bool get isMock => false;
@@ -157,7 +157,7 @@ class ScoutApiClient implements ScoutClient {
       throw NetworkException(agentAccess, status: status);
     }
     if (status == 401 || (status >= 300 && status < 400 && status != 304)) {
-      throw const NetworkException('巡影会话需要登录，请在连接设置中登录。', status: 401);
+      throw const NetworkException('巡影会话已失效，请重新登录巡影。', status: 401);
     }
     if (status < 200 ||
         status >= 300 ||

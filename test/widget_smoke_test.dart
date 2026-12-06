@@ -1,8 +1,14 @@
 import 'package:dockdesk/app.dart';
+import 'package:dockdesk/core/module/bound_docker_app.dart';
 import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
 import 'package:dockdesk/core/widgets/oled_navigation_bar.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
+import 'package:dockdesk/features/auth/presentation/auth_controller.dart';
+import 'package:dockdesk/features/generic_docker/presentation/in_app_webview_page.dart';
+import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
+import 'package:dockdesk/modules/mediary_scout/presentation/scout_shell_page.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
 import 'package:dockdesk/features/desktop/domain/system_stats.dart';
@@ -40,7 +46,7 @@ void main() {
       ),
     ));
     expect(find.text('请求失败 (http://192.168.1.10:3004)'), findsOneWidget);
-    expect(find.text('请在巡影设置中登录 Web 会话后重试。'), findsOneWidget);
+    expect(find.text('登录巡影'), findsOneWidget);
     expect(find.text('去填 Token'), findsNothing);
   });
 
@@ -152,27 +158,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Scout settings update and restore the live connection',
+  testWidgets('Global settings persist and apply the Scout service port',
       (tester) async {
     _mobileViewport(tester);
     _reduceMotion(tester);
-    await _loginDemo(tester);
-    await tester.tap(find.text('巡影 Scout'));
-    await tester.pumpAndSettle();
+    final clientUrls = <String>[];
+    await _loginDemo(tester, overrides: [
+      scoutClientProvider.overrideWith((ref, instance) {
+        clientUrls.add(instance.url);
+        return ScoutMockClient();
+      }),
+    ]);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    final auth = container.read(authProvider.notifier);
+    BoundDockerApp scout() => container
+        .read(stacksProvider)
+        .singleWhere((app) => app.matchedModuleId == 'mediary_scout');
+
     await _tapTab(tester, '设置');
+    final settings = find.text('巡影服务端口');
+    await _reveal(tester, settings);
     expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
-    await tester.tap(find.text('实例地址'));
+    await tester.tap(settings);
     await tester.pumpAndSettle();
     final input = find.widgetWithText(TextField, '端口号或完整 URL');
     await tester.enterText(input, '19090');
     await tester.tap(find.text('保存并测试连接'));
     await tester.pumpAndSettle();
     expect(find.text('http://192.168.1.10:19090\n手动覆盖'), findsOneWidget);
-    await tester.tap(find.text('实例地址'));
+    expect((await auth.bindingFor(scout()))['port'], 19090);
+
+    await auth.sync();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('恢复为 Dockge 自动同步'));
+    expect(scout().baseUrl, 'http://192.168.1.10:19090');
+    await _tapTab(tester, '桌面');
+    await tester.tap(find.text('巡影 Scout'));
+    await tester.pumpAndSettle();
+    final page = find.byType(ScoutShellPage);
+    expect(tester.widget<ScoutShellPage>(page).app.baseUrl,
+        'http://192.168.1.10:19090');
+    expect(clientUrls, contains('http://192.168.1.10:19090'));
+    await tester.tap(find.byTooltip('打开巡影 Web 设置'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<InAppWebViewPage>(find.byType(InAppWebViewPage)).url,
+        'http://192.168.1.10:19090/settings');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('返回桌面'));
+    await tester.pumpAndSettle();
+
+    await _tapTab(tester, '设置');
+    await _reveal(tester, settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('恢复默认'));
     await tester.pumpAndSettle();
     expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
+    expect((await auth.bindingFor(scout()))['port'], isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -303,9 +346,10 @@ void _mobileViewport(WidgetTester tester) {
 }
 
 Future<void> _loginDemo(WidgetTester tester,
-    {bool resetPreferences = true}) async {
+    {bool resetPreferences = true, List<Override> overrides = const []}) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
-  await tester.pumpWidget(const ProviderScope(child: DockDeskApp()));
+  await tester.pumpWidget(
+      ProviderScope(overrides: overrides, child: const DockDeskApp()));
   await tester.pumpAndSettle();
   final demo = find.text('进入 Mock 演示模式');
   await _reveal(tester, demo);
@@ -337,7 +381,7 @@ Future<void> _reveal(WidgetTester tester, Finder target) async {
 
 void _scoutFlow() {
   testWidgets(
-      'Scout Mock covers the five tabs, media acquisition and drive binding',
+      'Scout has four tabs and supports acquisition and workspace switching',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -354,6 +398,14 @@ void _scoutFlow() {
     await tester.tap(find.text('巡影 Scout'));
     await tester.pumpAndSettle();
     expect(find.text('搜索与获取'), findsOneWidget);
+    final dock = find.byType(OledNavigationBar);
+    expect(
+        tester
+            .widget<OledNavigationBar>(dock)
+            .destinations
+            .map((item) => item.label),
+        ['搜索', '媒体库', '活动', '动态']);
+    expect(find.descendant(of: dock, matching: find.text('设置')), findsNothing);
 
     final query = find.byType(TextField).hitTestable();
     await tester.enterText(query, '潮汐');
@@ -383,7 +435,6 @@ void _scoutFlow() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    final dock = find.byType(OledNavigationBar);
     final library = find.descendant(of: dock, matching: find.text('媒体库'));
     final activity = find.descendant(of: dock, matching: find.text('活动'));
     final drag = await tester.startGesture(tester.getCenter(library));
@@ -403,18 +454,6 @@ void _scoutFlow() {
     await tester.tap(find.text('全部标记已读'));
     await tester.pumpAndSettle();
 
-    await _tapTab(tester, '设置');
-    final addDrive = find.text('扫码添加网盘');
-    await _reveal(tester, addDrive);
-    await tester.tap(addDrive);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('123 网盘'));
-    await tester.pumpAndSettle();
-    expect(find.text('绑定123 网盘'), findsOneWidget);
-    await tester.tap(find.text('模拟扫码'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('模拟确认'));
-    await tester.pumpAndSettle();
     final switchDrive = find.byTooltip('切换网盘工作区');
     await tester.tap(switchDrive);
     await tester.pumpAndSettle();
