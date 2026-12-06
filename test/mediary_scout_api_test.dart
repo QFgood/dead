@@ -124,8 +124,8 @@ void main() {
     expect(result.candidates.single.type, 'movie');
     await expectLater(
         client.config(),
-        throwsA(isA<NetworkException>().having(
-            (error) => error.message, 'guidance', contains('登录 Web 会话'))));
+        throwsA(isA<NetworkException>()
+            .having((error) => error.message, 'guidance', contains('登录巡影'))));
     await expectLater(
         client.notifications(),
         throwsA(isA<NetworkException>()

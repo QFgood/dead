@@ -7,6 +7,8 @@ import '../../../core/widgets/shell_motion.dart';
 import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../../modules/mediary_scout/mediary_scout_module.dart';
+import 'stack_binding_dialog.dart';
 import 'stack_bindings_page.dart';
 import 'push_settings_page.dart';
 import 'widgets/app_update_tile.dart';
@@ -18,6 +20,10 @@ class HostSettingsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark;
     final node = ref.watch(authProvider);
+    final scoutApps = ref
+        .watch(stacksProvider)
+        .where((app) => app.matchedModuleId == const MediaryScoutModule().id)
+        .toList();
     return ListView(padding: shellListPadding(context), children: [
       Text('设置', style: Theme.of(context).textTheme.headlineSmall),
       const SectionTitle('外观'),
@@ -53,6 +59,28 @@ class HostSettingsTab extends ConsumerWidget {
           trailing: ListEndBadge.chevron(),
         ),
       ),
+      const SectionTitle('巡影 Scout'),
+      if (scoutApps.isEmpty)
+        const TactileCard(
+          child: ListTile(
+            leading: Icon(Icons.movie_outlined),
+            title: Text('巡影服务端口'),
+            subtitle: Text('请先在应用端口管理中绑定巡影服务。'),
+          ),
+        ),
+      for (final app in scoutApps)
+        TactileCard(
+          key: ValueKey('scout-endpoint:${app.stackName}'),
+          onTap: () =>
+              editDockerBinding(context, ref, app, connectionOnly: true),
+          child: ListTile(
+            leading: const Icon(Icons.movie_outlined),
+            title: Text(
+                scoutApps.length == 1 ? '巡影服务端口' : '巡影服务端口 · ${app.stackName}'),
+            subtitle: Text('${app.baseUrl ?? '未检测到端口'}\n${app.endpointSource}'),
+            trailing: const ListEndBadge.chevron(),
+          ),
+        ),
       const SectionTitle('通知'),
       TactileCard(
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(

@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_widgets.dart';
 import '../scout_providers.dart';
 import '../../data/scout_api_client.dart';
 
-class ScoutFeedback extends StatelessWidget {
+class ScoutFeedback extends ConsumerWidget {
   const ScoutFeedback(
       {super.key, this.error, this.instance, this.retry, this.settings});
   final Object? error;
@@ -14,7 +15,7 @@ class ScoutFeedback extends StatelessWidget {
   final VoidCallback? retry, settings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final error = this.error;
     if (error == null) {
@@ -44,17 +45,38 @@ class ScoutFeedback extends StatelessWidget {
                     TextButton(onPressed: retry, child: const Text('重试')),
                   if (settings != null)
                     TextButton(onPressed: settings, child: const Text('去修改端口')),
-                  if (error is NetworkException && error.status == 401)
-                    const Text('请在巡影设置中登录 Web 会话后重试。'),
+                  if (error is NetworkException &&
+                      error.status == 401 &&
+                      instance != null)
+                    TextButton(
+                        onPressed: () => _signIn(context, ref, instance),
+                        child: const Text('登录巡影')),
                 ]),
               ],
             )));
   }
+
+  Future<void> _signIn(
+      BuildContext context, WidgetRef ref, ScoutInstance instance) async {
+    try {
+      final client = await ref.read(scoutClientProvider(instance).future);
+      final bootstrap = await client.bootstrap();
+      if (!context.mounted) return;
+      final signedIn = await showScoutLogin(context, client,
+          singleUser: bootstrap['singleUser'] == true);
+      if (context.mounted && signedIn == true) {
+        refreshScoutSession(ref, instance);
+        retry?.call();
+      }
+    } catch (error) {
+      if (context.mounted) showFailure(context, error);
+    }
+  }
 }
 
-Future<void> showScoutLogin(BuildContext context, ScoutClient client,
+Future<bool?> showScoutLogin(BuildContext context, ScoutClient client,
         {required bool singleUser}) =>
-    showDialog<void>(
+    showDialog<bool>(
         context: context,
         builder: (context) =>
             _ScoutLoginDialog(client: client, singleUser: singleUser));
@@ -92,7 +114,7 @@ class _ScoutLoginDialogState extends State<_ScoutLoginDialog> {
     });
     try {
       await widget.client.login(_user.text.trim(), _password.text);
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -137,4 +159,10 @@ void refreshScout(WidgetRef ref, ScoutInstance instance) {
   ref.invalidate(scoutLibraryProvider(instance));
   ref.invalidate(scoutNotificationsProvider(instance));
   ref.invalidate(scoutBadgeProvider(instance));
+}
+
+void refreshScoutSession(WidgetRef ref, ScoutInstance instance) {
+  refreshScout(ref, instance);
+  ref.read(scoutPosterAuthRevisionProvider(instance).notifier).state++;
+  ref.invalidate(scoutConfigProvider(instance));
 }
