@@ -18,6 +18,7 @@ class ScoutSearchItem {
       this.tmdbId,
       this.anilistId,
       this.episodeCount,
+      this.seasonCount,
       this.format,
       this.reserve = false,
       this.libraryStatus = ScoutLibraryStatus.none,
@@ -26,12 +27,14 @@ class ScoutSearchItem {
       : seasonNumbers = List.unmodifiable(seasonNumbers);
 
   final String title, originalTitle, type, overview, poster;
-  final int? year, tmdbId, anilistId, episodeCount;
+  final int? year, tmdbId, anilistId, episodeCount, seasonCount;
   final String? format;
   bool get canDiscoverAniListSeasons =>
       anilistId != null &&
       type != "movie" &&
       (format == null || const {"TV", "TV_SHORT", "ONA"}.contains(format));
+  bool get hasAniListSeries =>
+      canDiscoverAniListSeasons && (seasonCount ?? 0) > 1;
   final bool reserve;
   final ScoutLibraryStatus libraryStatus;
   final DateTime? lastSavedAt;
@@ -54,6 +57,7 @@ class ScoutSearchItem {
         tmdbId: jsonInt(json['tmdbId']),
         anilistId: jsonInt(json['anilistId']),
         episodeCount: jsonInt(json['episodeCount']),
+        seasonCount: jsonInt(json['seasonCount']),
         format: json['format'] as String?,
         reserve: json['reserve'] == true,
         libraryStatus: ScoutLibraryStatus.values
@@ -77,6 +81,7 @@ class ScoutSearchItem {
         'tmdbId': tmdbId,
         'anilistId': anilistId,
         'episodeCount': episodeCount,
+        if (seasonCount != null) 'seasonCount': seasonCount,
         if (format != null) 'format': format,
         'reserve': reserve,
         'libraryStatus': libraryStatus.name,
@@ -94,6 +99,7 @@ class ScoutSearchItem {
           int? tmdbId,
           int? anilistId,
           int? episodeCount,
+          int? seasonCount,
           String? format,
           bool? reserve,
           ScoutLibraryStatus? libraryStatus,
@@ -109,6 +115,7 @@ class ScoutSearchItem {
           tmdbId: tmdbId ?? this.tmdbId,
           anilistId: anilistId ?? this.anilistId,
           episodeCount: episodeCount ?? this.episodeCount,
+          seasonCount: seasonCount ?? this.seasonCount,
           format: format ?? this.format,
           reserve: reserve ?? this.reserve,
           libraryStatus: libraryStatus ?? this.libraryStatus,

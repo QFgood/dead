@@ -279,8 +279,15 @@ void main() {
   testWidgets(
       'AniList mainline opens the season picker and submits one selected season batch',
       (tester) async {
-    final item = ScoutSearchItem(
-        anilistId: 152677, title: '侦探已死 第二季', type: 'anime', format: 'TV');
+    final item = ScoutSearchItem.fromJson({
+      'anilistId': 128712,
+      'title': '侦探已死',
+      'type': 'anime',
+      'format': 'TV',
+      'seasonCount': 2,
+      'episodeCount': 12,
+      'libraryStatus': 'missing',
+    });
     final client = _Client()
       ..searchItems = [item]
       ..seasonOptions = const [
@@ -295,9 +302,12 @@ void main() {
     await tester.enterText(find.byType(TextField), '侦探已死');
     await tester.tap(find.byTooltip('提交搜索'));
     await tester.pumpAndSettle();
+    expect(find.text('2 季'), findsOneWidget);
+    expect(find.text('12 集'), findsNothing);
+    expect(find.text('选季获取'), findsOneWidget);
     await tester.tap(find.byKey(ValueKey('acquire:${item.key}')));
     await tester.pumpAndSettle();
-    expect(client.seasonsLookup, 152677);
+    expect(client.seasonsLookup, 128712);
     expect(find.text('选择季度'), findsOneWidget);
     expect(find.text('第 1 季 · 已获取'), findsOneWidget);
     expect(client.acquirePayload, isNull);
@@ -305,7 +315,7 @@ void main() {
     await tester.tap(find.text('确认获取'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(client.acquirePayload, containsPair('anilistId', 152677));
+    expect(client.acquirePayload, containsPair('anilistId', 128712));
     expect(client.acquirePayload, containsPair('seasons', [2]));
     client.acquireResult.complete((
       status: 'requested',
@@ -313,6 +323,41 @@ void main() {
       message: '已加入队列'
     ));
     await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('an acquired AniList series still opens the season picker',
+      (tester) async {
+    final client = _Client()
+      ..searchItems = [
+        ScoutSearchItem(
+            anilistId: 128712,
+            title: '侦探已死',
+            type: 'anime',
+            format: 'TV',
+            seasonCount: 2,
+            libraryStatus: ScoutLibraryStatus.acquired),
+      ]
+      ..seasonOptions = const [
+        ScoutAniListSeason(
+            seasonNumber: 1, anilistId: 128712, title: '侦探已死', obtained: true),
+        ScoutAniListSeason(
+            seasonNumber: 2,
+            anilistId: 152677,
+            title: '侦探已死 第二季',
+            obtained: true),
+      ];
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    await tester.tap(find.text('AniList'));
+    await tester.enterText(find.byType(TextField), '侦探已死');
+    await tester.tap(find.byTooltip('提交搜索'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('已获取'));
+    await tester.pumpAndSettle();
+    expect(find.text('选择季度'), findsOneWidget);
+    expect(find.text('第 2 季 · 已获取'), findsOneWidget);
+    expect(client.acquirePayload, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

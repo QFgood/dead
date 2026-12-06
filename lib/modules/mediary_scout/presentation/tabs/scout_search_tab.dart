@@ -190,7 +190,10 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       if (item.canDiscoverAniListSeasons) {
         final chain = await client.aniListSeasons(item.anilistId!, storage);
         if (!mounted) return;
-        if (chain.length >= 2) {
+        if (item.hasAniListSeries && chain.isEmpty) {
+          throw const NetworkException('暂时无法读取 AniList 季度，请稍后重试。');
+        }
+        if (chain.length >= 2 || item.hasAniListSeries) {
           final selected = await SeasonPickerBottomSheet.show(
             context,
             chain.map((season) => season.seasonNumber).toList(),
@@ -463,7 +466,9 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                           if (item.originalTitle.isNotEmpty)
                                             item.originalTitle,
                                           if (item.year != null) '${item.year}',
-                                          if (item.episodeCount != null)
+                                          if (item.hasAniListSeries)
+                                            '${item.seasonCount} 季'
+                                          else if (item.episodeCount != null)
                                             '${item.episodeCount} 集'
                                         ].join(' · '),
                                         style: TextStyle(
@@ -487,9 +492,11 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
   }
 
   Widget _acquireButton(ScoutSearchItem item) {
+    final series = item.hasAniListSeries;
     final busy = _submittingKeys.contains(item.key) ||
-        _queuedKeys.contains(item.key) ||
-        item.libraryStatus == ScoutLibraryStatus.acquiring;
+        (!series &&
+            (_queuedKeys.contains(item.key) ||
+                item.libraryStatus == ScoutLibraryStatus.acquiring));
     final acquired = item.libraryStatus == ScoutLibraryStatus.acquired;
     final missing = item.libraryStatus == ScoutLibraryStatus.missing;
     final seasons = item.type != 'movie' && item.seasonNumbers.isNotEmpty;
@@ -506,7 +513,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       ),
       onPressed: busy
           ? null
-          : acquired || missing
+          : !series && (acquired || missing)
               ? () => _openWork(item)
               : () => _acquire(item: item),
       icon: busy
@@ -521,13 +528,15 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           ? '正在获取...'
           : acquired
               ? '已获取'
-              : missing
-                  ? '查看缺集 / 重试'
-                  : item.reserve
-                      ? '预定'
-                      : seasons
-                          ? '选季获取'
-                          : '获取'),
+              : series
+                  ? '选季获取'
+                  : missing
+                      ? '查看缺集 / 重试'
+                      : item.reserve
+                          ? '预定'
+                          : seasons
+                              ? '选季获取'
+                              : '获取'),
     );
   }
 
