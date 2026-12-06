@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/network/network_exceptions.dart';
 import 'models/scout_activity.dart';
+import 'models/scout_anilist_season.dart';
 import 'models/scout_config.dart';
 import 'models/scout_library_item.dart';
 import 'models/scout_search_item.dart';
@@ -76,6 +77,8 @@ class ScoutMockClient implements ScoutClient {
       poster: 'assets/scout/tide.jpg');
   static final _anime = ScoutSearchItem(
       anilistId: 201,
+      type: 'anime',
+      format: 'TV',
       title: '月台来信',
       originalTitle: 'Letters from the Platform',
       year: 2025,
@@ -171,6 +174,25 @@ class ScoutMockClient implements ScoutClient {
   }
 
   @override
+  Future<List<ScoutAniListSeason>> aniListSeasons(
+          int anilistId, String? storage) async =>
+      anilistId == 201 || anilistId == 202
+          ? [
+              ScoutAniListSeason(
+                  seasonNumber: 1,
+                  anilistId: 201,
+                  title: _anime.title,
+                  episodeCount: _anime.episodeCount,
+                  tracked: storage == null || storage == 'cs_quark'),
+              ScoutAniListSeason(
+                  seasonNumber: 2,
+                  anilistId: 202,
+                  title: _reserve.title,
+                  episodeCount: _reserve.episodeCount),
+            ]
+          : const [];
+
+  @override
   Future<ScoutResult> acquire(Json parameters) async {
     if (parameters['query'] != null) {
       return (
@@ -192,7 +214,11 @@ class ScoutMockClient implements ScoutClient {
         title: media.title,
         status: 'queued',
         position: _active.where((item) => item.queued).length + 1,
-        seasons: [if (season != null) season],
+        seasons: parameters['seasons'] == 'all'
+            ? [1, 2]
+            : (parameters['seasons'] is List
+                ? jsonList(parameters['seasons']).whereType<int>().toList()
+                : [if (season != null) season]),
         storageId: storage,
         missing: 1));
     _notifications.insert(

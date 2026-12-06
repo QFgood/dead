@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
 class SeasonPickerBottomSheet extends StatefulWidget {
-  const SeasonPickerBottomSheet({super.key, required this.seasons});
+  const SeasonPickerBottomSheet(
+      {super.key, required this.seasons, this.statusLabels = const {}});
   final List<int> seasons;
+  final Map<int, String> statusLabels;
 
-  static Future<List<int?>?> show(BuildContext context, List<int> seasons) =>
+  static Future<List<int?>?> show(BuildContext context, List<int> seasons,
+          {Map<int, String> statusLabels = const {}}) =>
       showModalBottomSheet<List<int?>>(
           context: context,
           showDragHandle: true,
           isScrollControlled: true,
-          builder: (context) => SeasonPickerBottomSheet(seasons: seasons));
+          builder: (context) => SeasonPickerBottomSheet(
+              seasons: seasons, statusLabels: statusLabels));
 
   @override
   State<SeasonPickerBottomSheet> createState() =>
@@ -42,7 +46,11 @@ class _SeasonPickerBottomSheetState extends State<SeasonPickerBottomSheet> {
                         })),
                 for (final season in widget.seasons)
                   FilterChip(
-                      label: Text(season == 0 ? '特别篇' : '第 $season 季'),
+                      label: Text([
+                        season == 0 ? '特别篇' : '第 $season 季',
+                        if (widget.statusLabels[season] case final label?)
+                          label,
+                      ].join(' · ')),
                       selected: _selected.contains(season),
                       onSelected: (value) => setState(() {
                             _all = false;
