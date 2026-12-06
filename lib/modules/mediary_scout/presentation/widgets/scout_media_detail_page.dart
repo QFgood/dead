@@ -49,13 +49,18 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
   Future<void> _cleanup(ScoutLibraryItem item) async {
     final id = item.libraryId;
     if (_cleaning || id == null) return;
+    final seasonOnly =
+        item.media.anilistId != null && item.metadataAniListId != null;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.black,
         title: const Text('确认手动清理？', style: TextStyle(color: Colors.white)),
-        content: const Text('清理巡影记录的夸克网盘文件，并将该作品移出媒体库。此操作无法撤销。',
-            style: TextStyle(color: Colors.white70)),
+        content: Text(
+            seasonOnly
+                ? '清理第 ${item.seasonNumber} 季的夸克网盘文件，并将该季移出媒体库。此操作无法撤销。'
+                : '清理巡影记录的夸克网盘文件，并将该作品移出媒体库。此操作无法撤销。',
+            style: const TextStyle(color: Colors.white70)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
@@ -79,7 +84,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
         throw const NetworkException('清理未完成，请稍后重试。');
       }
       refreshScout(ref, widget.instance);
-      showMessage(context, '清理完成，已移出媒体库。');
+      showMessage(context, seasonOnly ? '该季已清理并移出媒体库。' : '清理完成，已移出媒体库。');
       widget.onCleaned?.call();
       Navigator.of(context).pop();
     } catch (error) {
@@ -146,16 +151,15 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final instance = widget.instance;
     final libraryState = ref.watch(scoutLibraryProvider(instance));
     final library = libraryState.valueOrNull;
-    final items = widget.items
-        .map((item) =>
-            library
-                ?.where((fresh) =>
-                    fresh.media.key == item.media.key &&
-                    fresh.seasonNumber == item.seasonNumber &&
-                    fresh.storageId == item.storageId)
-                .firstOrNull ??
-            item)
+    final fresh = library
+        ?.where((item) =>
+            item.media.key == media.key && item.storageId == first.storageId)
         .toList();
+    final items = [...(fresh == null || fresh.isEmpty ? widget.items : fresh)]
+      ..sort((a, b) => (a.seasonNumber ?? 0).compareTo(b.seasonNumber ?? 0));
+    final seasonCleanup = media.anilistId != null &&
+        items.length > 1 &&
+        items.any((item) => item.metadataAniListId != null);
     if (!libraryState.isLoading) {
       if (items.any((item) => item.acquiring)) {
         _progressPoll ??= Timer.periodic(const Duration(seconds: 6), (_) {
@@ -230,7 +234,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                         ],
                       ))),
               const SectionTitle('获取进度'),
-              _CleanupInfo(item: display),
+              if (!seasonCleanup) _CleanupInfo(item: display),
               const SizedBox(height: 12),
             ])),
         SliverPadding(
@@ -280,6 +284,19 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                       ? '重试中...'
                                       : '一键重试'),
                                 ),
+                              if (seasonCleanup) ...[
+                                const SizedBox(height: 8),
+                                _CleanupInfo(item: item),
+                                if (item.libraryId != null)
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                        foregroundColor:
+                                            const Color(0xFFEF4444)),
+                                    onPressed:
+                                        _cleaning ? null : () => _cleanup(item),
+                                    child: Text('清理第 ${item.seasonNumber} 季'),
+                                  ),
+                              ],
                             ],
                           ))),
                 );
@@ -348,7 +365,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
               ),
               const SizedBox(height: 12),
             ],
-            if (cleanupTarget != null)
+            if (!seasonCleanup && cleanupTarget != null)
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(

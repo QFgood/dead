@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
+import 'package:dockdesk/modules/mediary_scout/data/models/scout_anilist_season.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_search_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
@@ -46,13 +47,28 @@ class _Client extends ScoutMockClient {
   String? retriedId, feedbackId, feedback, feedbackStorage;
   List<ScoutLibraryItem> libraryItems = [_partial];
 
+  List<ScoutSearchItem> searchItems = [_newFilm, _acquired];
+  List<ScoutAniListSeason> seasonOptions = [];
+  int? seasonsLookup;
+  Json? acquirePayload;
+
   @override
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
           {String? type, String? storage}) async =>
-      [_newFilm, _acquired];
+      searchItems;
 
   @override
-  Future<ScoutResult> acquire(Json parameters) => acquireResult.future;
+  Future<List<ScoutAniListSeason>> aniListSeasons(
+      int anilistId, String? storage) async {
+    seasonsLookup = anilistId;
+    return seasonOptions;
+  }
+
+  @override
+  Future<ScoutResult> acquire(Json parameters) {
+    acquirePayload = parameters;
+    return acquireResult.future;
+  }
 
   @override
   Future<List<ScoutLibraryItem>> library(String? storage) async => libraryItems;
@@ -257,6 +273,46 @@ void main() {
     await tester.tap(gray);
     await tester.pumpAndSettle();
     expect(find.text('作品详情'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'AniList mainline opens the season picker and submits one selected season batch',
+      (tester) async {
+    final item = ScoutSearchItem(
+        anilistId: 152677, title: '侦探已死 第二季', type: 'anime', format: 'TV');
+    final client = _Client()
+      ..searchItems = [item]
+      ..seasonOptions = const [
+        ScoutAniListSeason(
+            seasonNumber: 1, anilistId: 128712, title: '侦探已死', obtained: true),
+        ScoutAniListSeason(
+            seasonNumber: 2, anilistId: 152677, title: '侦探已死 第二季'),
+      ];
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    await tester.tap(find.text('AniList'));
+    await tester.enterText(find.byType(TextField), '侦探已死');
+    await tester.tap(find.byTooltip('提交搜索'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('acquire:${item.key}')));
+    await tester.pumpAndSettle();
+    expect(client.seasonsLookup, 152677);
+    expect(find.text('选择季度'), findsOneWidget);
+    expect(find.text('第 1 季 · 已获取'), findsOneWidget);
+    expect(client.acquirePayload, isNull);
+    await tester.tap(find.text('第 2 季'));
+    await tester.tap(find.text('确认获取'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(client.acquirePayload, containsPair('anilistId', 152677));
+    expect(client.acquirePayload, containsPair('seasons', [2]));
+    client.acquireResult.complete((
+      status: 'requested',
+      candidates: const <ScoutSearchItem>[],
+      message: '已加入队列'
+    ));
+    await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

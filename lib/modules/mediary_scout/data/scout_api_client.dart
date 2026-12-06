@@ -7,6 +7,7 @@ import '../../../core/network/dio_factory.dart';
 import '../../../core/network/network_exceptions.dart';
 import '../../../core/storage/secure_store.dart';
 import 'models/scout_activity.dart';
+import 'models/scout_anilist_season.dart';
 import 'models/scout_config.dart';
 import 'models/scout_library_item.dart';
 import 'models/scout_search_item.dart';
@@ -52,6 +53,8 @@ abstract class ScoutClient {
   Future<List<ScoutSearchItem>> search(String query, ScoutSource source,
       {String? type, String? storage});
   Future<ScoutResult> acquire(Json parameters);
+  Future<List<ScoutAniListSeason>> aniListSeasons(
+      int anilistId, String? storage);
   Future<List<ScoutLibraryItem>> library(String? storage);
   Future<Json> retryWork(String id, String? storage);
   Future<Json> cleanupWork(String id, String? storage);
@@ -211,6 +214,24 @@ class ScoutApiClient implements ScoutClient {
         .whereType<Map>()
         .map((item) => ScoutSearchItem.fromJson(jsonMap(item)))
         .toList();
+  }
+
+  @override
+  Future<List<ScoutAniListSeason>> aniListSeasons(
+      int anilistId, String? storage) async {
+    try {
+      final result = await _agent('GET', 'anilist/$anilistId/seasons',
+          query: {if (storage != null) 'storageId': storage});
+      return jsonList(result['seasons'])
+          .whereType<Map>()
+          .map((item) => ScoutAniListSeason.fromJson(jsonMap(item)))
+          .where((season) => season.seasonNumber > 0 && season.anilistId > 0)
+          .toList(growable: false);
+    } on NetworkException catch (error) {
+      // Older Scout deployments expose the original single-entry acquire route.
+      if (error.status == 404) return const [];
+      rethrow;
+    }
   }
 
   @override

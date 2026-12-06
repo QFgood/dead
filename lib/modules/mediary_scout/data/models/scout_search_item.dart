@@ -18,6 +18,7 @@ class ScoutSearchItem {
       this.tmdbId,
       this.anilistId,
       this.episodeCount,
+      this.format,
       this.reserve = false,
       this.libraryStatus = ScoutLibraryStatus.none,
       this.lastSavedAt,
@@ -26,6 +27,11 @@ class ScoutSearchItem {
 
   final String title, originalTitle, type, overview, poster;
   final int? year, tmdbId, anilistId, episodeCount;
+  final String? format;
+  bool get canDiscoverAniListSeasons =>
+      anilistId != null &&
+      type != "movie" &&
+      (format == null || const {"TV", "TV_SHORT", "ONA"}.contains(format));
   final bool reserve;
   final ScoutLibraryStatus libraryStatus;
   final DateTime? lastSavedAt;
@@ -48,6 +54,7 @@ class ScoutSearchItem {
         tmdbId: jsonInt(json['tmdbId']),
         anilistId: jsonInt(json['anilistId']),
         episodeCount: jsonInt(json['episodeCount']),
+        format: json['format'] as String?,
         reserve: json['reserve'] == true,
         libraryStatus: ScoutLibraryStatus.values
                 .asNameMap()[jsonString(json['libraryStatus'])] ??
@@ -70,6 +77,7 @@ class ScoutSearchItem {
         'tmdbId': tmdbId,
         'anilistId': anilistId,
         'episodeCount': episodeCount,
+        if (format != null) 'format': format,
         'reserve': reserve,
         'libraryStatus': libraryStatus.name,
         'lastSavedAt': lastSavedAt?.toIso8601String(),
@@ -86,6 +94,7 @@ class ScoutSearchItem {
           int? tmdbId,
           int? anilistId,
           int? episodeCount,
+          String? format,
           bool? reserve,
           ScoutLibraryStatus? libraryStatus,
           DateTime? lastSavedAt,
@@ -100,12 +109,18 @@ class ScoutSearchItem {
           tmdbId: tmdbId ?? this.tmdbId,
           anilistId: anilistId ?? this.anilistId,
           episodeCount: episodeCount ?? this.episodeCount,
+          format: format ?? this.format,
           reserve: reserve ?? this.reserve,
           libraryStatus: libraryStatus ?? this.libraryStatus,
           lastSavedAt: lastSavedAt ?? this.lastSavedAt,
           seasonNumbers: seasonNumbers ?? this.seasonNumbers);
 
-  Json acquireParameters({int? season, String? storageId}) => {
+  Json acquireParameters(
+          {int? season,
+          List<int>? aniListSeasons,
+          bool allAniListSeasons = false,
+          String? storageId}) =>
+      {
         if (anilistId != null)
           'anilistId': anilistId
         else if (tmdbId != null)
@@ -116,6 +131,11 @@ class ScoutSearchItem {
           'type': type,
         if (anilistId == null && season != null) 'season': season,
         if (storageId != null) 'storageId': storageId,
-        if (anilistId != null && reserve) 'reserve': true,
+        if (anilistId != null && allAniListSeasons)
+          'seasons': 'all'
+        else if (anilistId != null && aniListSeasons != null)
+          'seasons': aniListSeasons
+        else if (anilistId != null && reserve)
+          'reserve': true,
       };
 }

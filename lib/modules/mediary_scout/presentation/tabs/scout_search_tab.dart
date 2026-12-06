@@ -185,6 +185,26 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       }
       if (item == null || !mounted) return;
       var seasons = <int?>[null];
+      List<int>? aniListSeasons;
+      var allAniListSeasons = false;
+      if (item.canDiscoverAniListSeasons) {
+        final chain = await client.aniListSeasons(item.anilistId!, storage);
+        if (!mounted) return;
+        if (chain.length >= 2) {
+          final selected = await SeasonPickerBottomSheet.show(
+            context,
+            chain.map((season) => season.seasonNumber).toList(),
+            statusLabels: {
+              for (final season in chain)
+                if (season.tracked || season.obtained)
+                  season.seasonNumber: season.obtained ? '已获取' : '已追踪',
+            },
+          );
+          if (!mounted || selected == null) return;
+          allAniListSeasons = selected.contains(null);
+          aniListSeasons = selected.whereType<int>().toList();
+        }
+      }
       if (item.anilistId == null &&
           item.type != 'movie' &&
           item.seasonNumbers.isNotEmpty) {
@@ -194,8 +214,11 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
         seasons = selected;
       }
       for (final season in seasons) {
-        var result = await client.acquire(
-            item.acquireParameters(season: season, storageId: storage));
+        var result = await client.acquire(item.acquireParameters(
+            season: season,
+            storageId: storage,
+            aniListSeasons: aniListSeasons,
+            allAniListSeasons: allAniListSeasons));
         if (!mounted) return;
         if (result.status == 'ambiguous') {
           final candidate = await _choose(result.candidates);
@@ -520,7 +543,8 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           ? <ScoutLibraryItem>[]
           : library
               .where((entry) =>
-                  entry.matches(item) && entry.storageId == first.storageId)
+                  entry.media.key == first.media.key &&
+                  entry.storageId == first.storageId)
               .toList();
       if (matched.isEmpty) {
         showMessage(context, '媒体库状态已变化，请查看刷新后的搜索结果。');
