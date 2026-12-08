@@ -5,6 +5,7 @@ import 'models/scout_activity.dart';
 import 'models/scout_anilist_season.dart';
 import 'models/scout_config.dart';
 import 'models/scout_library_item.dart';
+import 'models/scout_schedule.dart';
 import 'models/scout_search_item.dart';
 import 'scout_api_client.dart';
 
@@ -242,6 +243,40 @@ class ScoutMockClient implements ScoutClient {
       .map((item) => item.copyWith(
           libraryId: '${item.media.key}/${item.seasonNumber ?? 0}'))
       .toList();
+
+  @override
+  Future<List<ScoutScheduleDay>> librarySchedule(
+      DateTime start, String? storage) async {
+    final shows = (await library(storage))
+        .where((item) => item.media.type != 'movie')
+        .toList();
+    final now = DateTime.now();
+    return List.generate(7, (index) {
+      final date = scoutScheduleDate(scoutScheduleDay(start, index));
+      return ScoutScheduleDay(date: date, items: [
+        for (final (position, work) in shows.indexed)
+          if (date == scoutScheduleDate(scoutScheduleDay(now, position)))
+            ScoutScheduleItem(
+              workId: work.media.key,
+              libraryId: work.libraryId!,
+              storageId: work.storageId,
+              title: work.media.title,
+              poster: work.media.poster,
+              metadataSource: work.media.anilistId == null ? 'tmdb' : 'anilist',
+              seasonNumber: work.seasonNumber ?? 1,
+              episodeNumber: 5,
+              episodeCode: 'S01E05',
+              airDate: date,
+              airTime: work.media.anilistId != null ? '23:30' : '',
+              airingAt: work.media.anilistId != null
+                  ? DateTime(now.year, now.month, now.day + position, 23, 30)
+                  : null,
+              upcoming: position > 0,
+              obtained: position == 0,
+            ),
+      ]);
+    });
+  }
 
   @override
   Future<Json> retryWork(String id, String? storage) async {

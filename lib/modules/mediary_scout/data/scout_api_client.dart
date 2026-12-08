@@ -10,6 +10,7 @@ import 'models/scout_activity.dart';
 import 'models/scout_anilist_season.dart';
 import 'models/scout_config.dart';
 import 'models/scout_library_item.dart';
+import 'models/scout_schedule.dart';
 import 'models/scout_search_item.dart';
 
 typedef ScoutResult = ({
@@ -56,6 +57,8 @@ abstract class ScoutClient {
   Future<List<ScoutAniListSeason>> aniListSeasons(
       int anilistId, String? storage);
   Future<List<ScoutLibraryItem>> library(String? storage);
+  Future<List<ScoutScheduleDay>> librarySchedule(
+      DateTime start, String? storage);
   Future<Json> retryWork(String id, String? storage);
   Future<Json> cleanupWork(String id, String? storage);
   Future<Json> refetchWork(String id, String? storage, String message);
@@ -274,6 +277,30 @@ class ScoutApiClient implements ScoutClient {
         .whereType<Map>()
         .map((item) => ScoutLibraryItem.fromJson(jsonMap(item)))
         .toList();
+  }
+
+  @override
+  Future<List<ScoutScheduleDay>> librarySchedule(
+      DateTime start, String? storage) async {
+    try {
+      final reply = await _request('GET', '/api/library/schedule',
+          bearer: _token,
+          query: {
+            'start': scoutScheduleDate(start),
+            'end': scoutScheduleDate(scoutScheduleDay(start, 6)),
+            'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
+            if (storage != null) 'storageId': storage,
+          });
+      return jsonList(reply['days'])
+          .whereType<Map>()
+          .map((day) => ScoutScheduleDay.fromJson(jsonMap(day)))
+          .toList();
+    } on NetworkException catch (error) {
+      if (error.status == 404) {
+        throw const NetworkException('当前巡影版本未提供追剧表，请升级巡影。', status: 404);
+      }
+      rethrow;
+    }
   }
 
   @override

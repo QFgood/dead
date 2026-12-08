@@ -9,10 +9,12 @@ import '../../../../core/widgets/app_widgets.dart';
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
 import '../../data/models/scout_library_item.dart';
+import '../../data/models/scout_schedule.dart';
 import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
 import '../widgets/scout_feedback.dart';
 import '../widgets/scout_media_detail_page.dart';
+import '../widgets/scout_weekly_schedule.dart';
 
 final _libraryViewProvider =
     AsyncNotifierProvider<_LibraryViewController, bool>(
@@ -42,7 +44,32 @@ class ScoutLibraryTab extends ConsumerStatefulWidget {
 }
 
 class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
+  static const _sectionPreference = 'scout:library-section';
   String _query = '', _category = '全部', _status = '全部';
+  bool _showSchedule = false, _openedSchedule = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSection();
+  }
+
+  Future<void> _restoreSection() async {
+    final saved = await ref.read(prefsStoreProvider).read(_sectionPreference);
+    if (!mounted || _openedSchedule || saved != 'schedule') return;
+    setState(() => _showSchedule = _openedSchedule = true);
+  }
+
+  Future<void> _switchSection() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _showSchedule = !_showSchedule;
+      _openedSchedule = true;
+    });
+    await ref
+        .read(prefsStoreProvider)
+        .write(_sectionPreference, _showSchedule ? 'schedule' : 'library');
+  }
 
   bool _matches(ScoutLibraryItem item) {
     if (![item.media.title, item.media.originalTitle]
@@ -61,7 +88,8 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
   String _mediaKey(ScoutLibraryItem item) =>
       '${item.media.tmdbId ?? ''}|${item.media.anilistId ?? ''}|${item.media.title}|${item.storageId ?? ''}';
 
-  void _open(ScoutLibraryItem item, List<ScoutLibraryItem> all) {
+  void _open(ScoutLibraryItem item, List<ScoutLibraryItem> all,
+      {Object? heroTag}) {
     final key = _mediaKey(item);
     final seasons = all
         .where((candidate) => _mediaKey(candidate) == key)
@@ -69,7 +97,29 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
       ..sort((a, b) => (a.seasonNumber ?? 0).compareTo(b.seasonNumber ?? 0));
     Navigator.of(context).push(CupertinoPageRoute<void>(
         builder: (context) => ScoutMediaDetailPage(
-            instance: widget.instance, items: seasons, heroTag: key)));
+            instance: widget.instance,
+            items: seasons,
+            heroTag: heroTag ?? key)));
+  }
+
+  Future<void> _openScheduledWork(ScoutScheduleItem episode) async {
+    try {
+      final items =
+          await ref.read(scoutLibraryProvider(widget.instance).future);
+      if (!mounted) return;
+      final item = items
+          .where((work) =>
+              work.libraryId == episode.libraryId &&
+              work.storageId == episode.storageId)
+          .firstOrNull;
+      if (item == null) {
+        showMessage(context, '该作品已不在当前媒体库。');
+        return;
+      }
+      _open(item, items, heroTag: Object());
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
   }
 
   @override
@@ -77,28 +127,56 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     final instance = widget.instance;
     final view = ref.watch(_libraryViewProvider);
     final grid = view.valueOrNull ?? false;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Row(children: [
+          Expanded(
+              child: Text(_showSchedule ? '追剧表' : '媒体库',
+                  style: Theme.of(context).textTheme.headlineSmall)),
+          OutlinedButton.icon(
+            key: const ValueKey('scout-library-section'),
+            icon: Icon(_showSchedule
+                ? Icons.video_library_outlined
+                : Icons.calendar_view_week_outlined),
+            label: Text(_showSchedule ? '媒体库' : '追剧表'),
+            onPressed: _switchSection,
+          ),
+          if (!_showSchedule)
+            IconButton(
+              tooltip: grid ? '切换列表' : '切换网格',
+              icon: Icon(grid ? Icons.view_list_outlined : Icons.grid_view),
+              onPressed: view.isLoading
+                  ? null
+                  : () => ref.read(_libraryViewProvider.notifier).select(!grid),
+            ),
+        ]),
+      ),
+      Expanded(
+          child: IndexedStack(index: _showSchedule ? 1 : 0, children: [
+        TickerMode(enabled: !_showSchedule, child: _library(grid)),
+        if (_openedSchedule)
+          TickerMode(
+              enabled: _showSchedule,
+              child: ScoutWeeklySchedule(
+                instance: instance,
+                settings: widget.settings,
+                openWork: _openScheduledWork,
+              )),
+      ])),
+    ]);
+  }
+
+  Widget _library(bool grid) {
+    final instance = widget.instance;
     final library = ref.watch(scoutLibraryProvider(instance));
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
-    final padding = shellListPadding(context);
+    final padding = shellListPadding(context, top: 8);
     return CustomScrollView(cacheExtent: 400, slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [
-            Row(children: [
-              Expanded(
-                  child: Text('媒体库',
-                      style: Theme.of(context).textTheme.headlineSmall)),
-              IconButton(
-                  tooltip: grid ? '切换列表' : '切换网格',
-                  icon: Icon(grid ? Icons.view_list_outlined : Icons.grid_view),
-                  onPressed: view.isLoading
-                      ? null
-                      : () => ref
-                          .read(_libraryViewProvider.notifier)
-                          .select(!grid)),
-            ]),
-            const SizedBox(height: 8),
             TextField(
                 decoration: const InputDecoration(
                     labelText: '过滤本地媒体库', prefixIcon: Icon(Icons.search)),
