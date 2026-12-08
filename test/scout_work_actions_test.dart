@@ -4,6 +4,7 @@ import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_anilist_season.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_search_item.dart';
+import 'package:dockdesk/modules/mediary_scout/data/models/scout_schedule.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
@@ -46,6 +47,7 @@ class _Client extends ScoutMockClient {
   final refetchResult = Completer<Json>();
   String? retriedId, feedbackId, feedback, feedbackStorage;
   List<ScoutLibraryItem> libraryItems = [_partial];
+  List<ScoutScheduleDay> scheduleDays = [];
 
   List<ScoutSearchItem> searchItems = [_newFilm, _acquired];
   List<ScoutAniListSeason> seasonOptions = [];
@@ -72,6 +74,11 @@ class _Client extends ScoutMockClient {
 
   @override
   Future<List<ScoutLibraryItem>> library(String? storage) async => libraryItems;
+
+  @override
+  Future<List<ScoutScheduleDay>> librarySchedule(
+          DateTime start, String? storage) async =>
+      scheduleDays;
 
   @override
   Future<Json> cleanupWork(String id, String? storage) {
@@ -117,6 +124,108 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  testWidgets(
+      'weekly schedule follows swipes and restores the filtered library',
+      (tester) async {
+    final today = DateTime.now();
+    final yesterday = scoutScheduleDay(today, -1);
+    final tomorrow = scoutScheduleDay(today, 1);
+    const libraryId = 'schedule-work';
+    final show = ScoutLibraryItem(
+        media: ScoutSearchItem(title: '剧集甲', tmdbId: 71),
+        libraryId: libraryId,
+        storageId: 'quark',
+        totalEpisodes: 5,
+        obtainedCount: 3);
+    ScoutScheduleItem item(DateTime date, {required bool aniList}) =>
+        ScoutScheduleItem(
+            title: aniList ? '动漫乙' : show.media.title,
+            workId: 'tmdb_tv_71',
+            libraryId: libraryId,
+            storageId: 'quark',
+            seasonNumber: 1,
+            episodeNumber: 5,
+            episodeCode: 'S01E05',
+            airDate: scoutScheduleDate(date),
+            metadataSource: aniList ? 'anilist' : 'tmdb',
+            airTime: aniList ? '23:30' : '',
+            episodeTitle: aniList ? '' : '第五月台',
+            obtained: !aniList);
+    final client = _Client()
+      ..libraryItems = [_partial, show]
+      ..scheduleDays = [
+        ScoutScheduleDay(
+            date: scoutScheduleDate(yesterday),
+            items: [item(yesterday, aniList: true)]),
+        ScoutScheduleDay(
+            date: scoutScheduleDate(today),
+            items: [item(today, aniList: false)]),
+      ];
+    await _mount(tester, client,
+        Scaffold(body: ScoutLibraryTab(instance: _instance, settings: () {})));
+    await tester.enterText(find.byType(TextField), _partial.media.title);
+    await tester.tap(find.widgetWithText(ChoiceChip, '电影'));
+    await tester.tap(find.widgetWithText(FilterChip, '有缺集'));
+    await tester.pumpAndSettle();
+    final switchView = find.byKey(const ValueKey('scout-library-section'));
+    await tester.tap(switchView);
+    await tester.pumpAndSettle();
+
+    bool? selected(DateTime day) => tester
+        .widget<Semantics>(find
+            .byKey(ValueKey('scout-schedule-date-${scoutScheduleDate(day)}')))
+        .properties
+        .selected;
+    final pages = find.byKey(const ValueKey('scout-schedule-pages'));
+    expect(selected(today), isTrue);
+    expect(find.text('TMDB'), findsOneWidget);
+    expect(find.text('今日更新'), findsOneWidget);
+    expect(find.text('第五月台'), findsOneWidget);
+    await tester.tap(find.text(show.media.title));
+    await tester.pumpAndSettle();
+    expect(find.text('作品详情'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.fling(pages, const Offset(300, 0), 500);
+    await tester.pumpAndSettle();
+    expect(selected(yesterday), isTrue);
+    expect(find.text('AniList'), findsOneWidget);
+    expect(find.text('23:30'), findsOneWidget);
+    await tester.tap(find.text('回今天'));
+    await tester.pumpAndSettle();
+    expect(selected(today), isTrue);
+    await tester.fling(pages, const Offset(-300, 0), 500);
+    await tester.pumpAndSettle();
+    expect(selected(tomorrow), isTrue);
+    expect(find.text('当天没有剧集更新'), findsOneWidget);
+    await tester.tap(find.byTooltip('上周'));
+    await tester.pumpAndSettle();
+    expect(selected(scoutScheduleDay(tomorrow, -7)), isTrue);
+    await tester.tap(switchView);
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text ??
+            tester
+                .widget<EditableText>(find.byType(EditableText))
+                .controller
+                .text,
+        _partial.media.title);
+    expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '电影'))
+            .selected,
+        isTrue);
+    expect(
+        tester
+            .widget<FilterChip>(find.widgetWithText(FilterChip, '有缺集'))
+            .selected,
+        isTrue);
+    expect(find.widgetWithText(ListTile, _partial.media.title), findsOneWidget);
+    expect(find.text(show.media.title), findsNothing);
+    expect(find.byTooltip('切换网格'), findsOneWidget);
+  });
+
   testWidgets('media library starts as a list and remembers a selected grid',
       (tester) async {
     final client = _Client();

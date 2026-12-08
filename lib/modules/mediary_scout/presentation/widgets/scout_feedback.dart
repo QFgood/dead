@@ -157,6 +157,7 @@ class _ScoutLoginDialogState extends State<_ScoutLoginDialog> {
 
 void refreshScout(WidgetRef ref, ScoutInstance instance) {
   ref.invalidate(scoutLibraryProvider(instance));
+  ref.invalidate(scoutScheduleProvider);
   ref.invalidate(scoutNotificationsProvider(instance));
   ref.invalidate(scoutBadgeProvider(instance));
 }

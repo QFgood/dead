@@ -7,6 +7,7 @@ import '../../../features/auth/presentation/auth_controller.dart';
 import '../data/models/scout_activity.dart';
 import '../data/models/scout_config.dart';
 import '../data/models/scout_library_item.dart';
+import '../data/models/scout_schedule.dart';
 import '../data/scout_api_client.dart';
 import '../data/scout_mock_client.dart';
 
@@ -52,6 +53,15 @@ final scoutLibraryProvider = FutureProvider.autoDispose
   final storage = ref.watch(scoutStorageProvider(instance));
   return (await ref.watch(scoutClientProvider(instance).future))
       .library(storage);
+});
+
+final scoutScheduleProvider = FutureProvider.autoDispose
+    .family<List<ScoutScheduleDay>, (ScoutInstance, DateTime)>(
+        (ref, key) async {
+  final (instance, start) = key;
+  final storage = ref.watch(scoutStorageProvider(instance));
+  return (await ref.watch(scoutClientProvider(instance).future))
+      .librarySchedule(start, storage);
 });
 
 final scoutNotificationsProvider = FutureProvider.autoDispose
