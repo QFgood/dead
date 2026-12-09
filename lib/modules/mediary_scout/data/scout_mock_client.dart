@@ -246,7 +246,8 @@ class ScoutMockClient implements ScoutClient {
 
   @override
   Future<List<ScoutScheduleDay>> librarySchedule(
-      DateTime start, String? storage) async {
+      DateTime start, String? storage,
+      {bool refresh = false}) async {
     final shows = (await library(storage))
         .where((item) => item.media.type != 'movie')
         .toList();

@@ -44,6 +44,7 @@ class ScoutScheduleItem {
     this.airingAt,
     this.airTime = '',
     this.obtained = false,
+    this.aired = false,
     this.upcoming = false,
   });
 
@@ -52,7 +53,7 @@ class ScoutScheduleItem {
   final int seasonNumber, episodeNumber;
   final String? storageId;
   final DateTime? airingAt;
-  final bool obtained, upcoming;
+  final bool obtained, aired, upcoming;
 
   bool get isAniList => metadataSource == 'anilist';
 
@@ -71,6 +72,7 @@ class ScoutScheduleItem {
         airingAt: DateTime.tryParse(jsonString(json['airingAt'])),
         airTime: jsonString(json['airTime']),
         obtained: json['obtained'] == true,
+        aired: json['airStatus'] == 'aired',
         upcoming: json['airStatus'] == 'upcoming',
       );
 }

@@ -55,14 +55,38 @@ final scoutLibraryProvider = FutureProvider.autoDispose
       .library(storage);
 });
 
-final scoutScheduleProvider = FutureProvider.autoDispose
-    .family<List<ScoutScheduleDay>, (ScoutInstance, DateTime)>(
-        (ref, key) async {
-  final (instance, start) = key;
-  final storage = ref.watch(scoutStorageProvider(instance));
-  return (await ref.watch(scoutClientProvider(instance).future))
-      .librarySchedule(start, storage);
-});
+final scoutScheduleProvider = AsyncNotifierProvider.autoDispose.family<
+    ScoutScheduleController,
+    List<ScoutScheduleDay>,
+    (ScoutInstance, DateTime)>(ScoutScheduleController.new);
+
+class ScoutScheduleController extends AutoDisposeFamilyAsyncNotifier<
+    List<ScoutScheduleDay>, (ScoutInstance, DateTime)> {
+  int _generation = 0;
+
+  @override
+  Future<List<ScoutScheduleDay>> build((ScoutInstance, DateTime) key) async {
+    ref.onDispose(() => _generation++);
+    final (instance, start) = key;
+    final storage = ref.watch(scoutStorageProvider(instance));
+    final client = await ref.watch(scoutClientProvider(instance).future);
+    return client.librarySchedule(start, storage);
+  }
+
+  Future<void> refresh() async {
+    if (state.isLoading) return;
+    final generation = ++_generation;
+    final (instance, start) = arg;
+    final storage = ref.read(scoutStorageProvider(instance));
+    state =
+        const AsyncLoading<List<ScoutScheduleDay>>().copyWithPrevious(state);
+    final result = await AsyncValue.guard(() async {
+      final client = await ref.read(scoutClientProvider(instance).future);
+      return client.librarySchedule(start, storage, refresh: true);
+    });
+    if (generation == _generation) state = result;
+  }
+}
 
 final scoutNotificationsProvider = FutureProvider.autoDispose
     .family<List<ScoutNotification>, ScoutInstance>((ref, instance) async =>
