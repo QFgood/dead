@@ -4,16 +4,11 @@ import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
 import 'package:dockdesk/core/widgets/oled_navigation_bar.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
-import 'package:dockdesk/features/auth/data/dockge_client.dart';
-import 'package:dockdesk/features/auth/data/dockge_mock_client.dart';
-import 'package:dockdesk/features/auth/data/dockge_repository.dart';
 import 'package:dockdesk/features/auth/presentation/auth_controller.dart';
 import 'package:dockdesk/features/generic_docker/presentation/in_app_webview_page.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_shell_page.dart';
-import 'package:dockdesk/modules/music_scout/music_api.dart';
-import 'package:dockdesk/modules/music_scout/music_scout_page.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
 import 'package:dockdesk/features/desktop/domain/system_stats.dart';
@@ -222,57 +217,6 @@ void main() {
     expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
     expect((await auth.bindingFor(scout()))['port'], isNull);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'Music Scout desktop entry uses the persisted port and can restore 3007',
-      (tester) async {
-    _mobileViewport(tester);
-    _reduceMotion(tester);
-    await _loginDemo(tester, overrides: [
-      dockgeRepositoryProvider.overrideWithValue(_MusicDockgeRepository()),
-      musicApiProvider.overrideWith((ref, url) {
-        final client = _MusicPanelFixture(url);
-        ref.onDispose(client.close);
-        return client;
-      }),
-    ]);
-    final container =
-        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
-    final auth = container.read(authProvider.notifier);
-    BoundDockerApp music() => container
-        .read(stacksProvider)
-        .singleWhere((app) => app.matchedModuleId == 'music_scout');
-    expect(music().port, 3007);
-    final card = find.text('巡音');
-    await _reveal(tester, card);
-    await tester.tap(card);
-    await tester.pumpAndSettle();
-    expect(tester.widget<MusicScoutPage>(find.byType(MusicScoutPage)).url,
-        'http://192.168.1.10:3007');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    await _tapTab(tester, '设置');
-    final setting = find.text('巡音服务端口');
-    await _reveal(tester, setting);
-    await tester.tap(setting);
-    await tester.pumpAndSettle();
-    await tester.enterText(
-        find.widgetWithText(TextField, '端口号或完整 URL'), '13007');
-    await tester.tap(find.text('保存并测试连接'));
-    await tester.pumpAndSettle();
-    expect((await auth.bindingFor(music()))['port'], 13007);
-    await auth.sync();
-    await tester.pumpAndSettle();
-    expect(music().port, 13007);
-    await _reveal(tester, setting);
-    await tester.tap(setting);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('恢复默认'));
-    await tester.pumpAndSettle();
-    expect(music().port, 3007);
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(
@@ -519,36 +463,4 @@ void _scoutFlow() {
     expect(find.text('月台来信'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
-
-class _MusicPanelFixture extends MusicApi {
-  _MusicPanelFixture(super.baseUrl);
-
-  @override
-  Future<List<String>> sources() async => [];
-
-  @override
-  Future<List<MusicJob>> jobs() async => [];
-}
-
-class _MusicDockgeClient extends DockgeMockClient {
-  @override
-  Future<List<BoundDockerApp>> sync() async => [
-        ...await super.sync(),
-        BoundDockerApp(
-            stackName: 'musicdl',
-            displayName: 'musicdl',
-            host: ServerNode.demo.host,
-            status: DockerStackStatus.running,
-            runningContainers: 1),
-      ];
-}
-
-class _MusicDockgeRepository extends DockgeRepository {
-  final _client = _MusicDockgeClient();
-
-  @override
-  Future<(DockgeClient, String, List<BoundDockerApp>)> connect(ServerNode node,
-          {String? password, String? totp, String? token}) async =>
-      (_client, token ?? 'mock-session', await _client.sync());
 }

@@ -8,7 +8,6 @@ import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../../modules/mediary_scout/mediary_scout_module.dart';
-import '../../../modules/music_scout/music_scout_module.dart';
 import 'stack_binding_dialog.dart';
 import 'stack_bindings_page.dart';
 import 'push_settings_page.dart';
@@ -21,12 +20,9 @@ class HostSettingsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark;
     final node = ref.watch(authProvider);
-    final stacks = ref.watch(stacksProvider);
-    final scoutApps = stacks
+    final scoutApps = ref
+        .watch(stacksProvider)
         .where((app) => app.matchedModuleId == const MediaryScoutModule().id)
-        .toList();
-    final musicApps = stacks
-        .where((app) => app.matchedModuleId == const MusicScoutModule().id)
         .toList();
     return ListView(padding: shellListPadding(context), children: [
       Text('设置', style: Theme.of(context).textTheme.headlineSmall),
@@ -82,27 +78,6 @@ class HostSettingsTab extends ConsumerWidget {
             title: Text(
                 scoutApps.length == 1 ? '巡影服务端口' : '巡影服务端口 · ${app.stackName}'),
             subtitle: Text('${app.baseUrl ?? '未检测到端口'}\n${app.endpointSource}'),
-            trailing: const ListEndBadge.chevron(),
-          ),
-        ),
-      const SectionTitle('巡音 Music'),
-      if (musicApps.isEmpty)
-        const TactileCard(
-            child: ListTile(
-                leading: Icon(Icons.music_note_outlined),
-                title: Text('巡音服务端口'),
-                subtitle: Text('默认 3007 · 请先部署或绑定巡音服务。'))),
-      for (final app in musicApps)
-        TactileCard(
-          key: ValueKey('music-endpoint:${app.stackName}'),
-          onTap: () =>
-              editDockerBinding(context, ref, app, connectionOnly: true),
-          child: ListTile(
-            leading: const Icon(Icons.music_note_outlined),
-            title: Text(
-                musicApps.length == 1 ? '巡音服务端口' : '巡音服务端口 · ${app.stackName}'),
-            subtitle:
-                Text('${app.baseUrl ?? '默认端口 3007'}\n${app.endpointSource}'),
             trailing: const ListEndBadge.chevron(),
           ),
         ),

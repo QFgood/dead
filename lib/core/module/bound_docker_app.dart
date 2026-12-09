@@ -111,7 +111,6 @@ class BoundDockerApp {
   BoundDockerApp resolveEndpoint({
     List<int> preferredContainerPorts = const [],
     List<String> preferredServices = const [],
-    int? defaultHostPort,
     int? manualPort,
     Uri? manualUrl,
   }) {
@@ -137,8 +136,7 @@ class BoundDockerApp {
       port: manualUrl?.port ??
           manualPort ??
           preferred?.hostPort ??
-          fallback?.port ??
-          defaultHostPort,
+          fallback?.port,
       scheme: manualUrl?.scheme ?? automaticUrl?.scheme ?? scheme,
       customUrl: url?.toString(),
       hasManualEndpoint: override,

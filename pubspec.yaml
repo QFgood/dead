@@ -1,7 +1,7 @@
 name: dockdesk
 description: Native mobile dashboard for private Docker services.
 publish_to: none
-version: 0.1.19+4022
+version: 0.1.27+4030
 environment:
   sdk: ^3.5.0
 dependencies:
@@ -26,9 +26,6 @@ dependencies:
   flutter_local_notifications: 19.4.2
   flutter_foreground_task: 9.1.0
   web_socket_channel: ^3.0.3
-  just_audio: ^0.10.5
-  # audio_session 0.2.4 raises Android's minimum SDK to 24.
-  audio_session: 0.2.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
