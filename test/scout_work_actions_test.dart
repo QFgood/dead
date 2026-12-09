@@ -48,6 +48,7 @@ class _Client extends ScoutMockClient {
   String? retriedId, feedbackId, feedback, feedbackStorage;
   List<ScoutLibraryItem> libraryItems = [_partial];
   List<ScoutScheduleDay> scheduleDays = [];
+  int scheduleRefreshes = 0;
 
   List<ScoutSearchItem> searchItems = [_newFilm, _acquired];
   List<ScoutAniListSeason> seasonOptions = [];
@@ -77,8 +78,11 @@ class _Client extends ScoutMockClient {
 
   @override
   Future<List<ScoutScheduleDay>> librarySchedule(
-          DateTime start, String? storage) async =>
-      scheduleDays;
+      DateTime start, String? storage,
+      {bool refresh = false}) async {
+    if (refresh) scheduleRefreshes++;
+    return scheduleDays;
+  }
 
   @override
   Future<Json> cleanupWork(String id, String? storage) {
@@ -199,6 +203,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected(tomorrow), isTrue);
     expect(find.text('当天没有剧集更新'), findsOneWidget);
+    client.scheduleDays = [
+      ScoutScheduleDay(
+        date: scoutScheduleDate(tomorrow),
+        items: [item(tomorrow, aniList: true)],
+      )
+    ];
+    await tester.drag(pages, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(client.scheduleRefreshes, 1);
+    expect(selected(tomorrow), isTrue);
+    expect(find.text('AniList'), findsOneWidget);
     await tester.tap(find.byTooltip('上周'));
     await tester.pumpAndSettle();
     expect(selected(scoutScheduleDay(tomorrow, -7)), isTrue);

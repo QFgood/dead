@@ -186,9 +186,11 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
             final date =
                 scoutScheduleDate(scoutScheduleDay(_origin, index - _anchor));
             final entries = byDate[date] ?? const <ScoutScheduleItem>[];
+            final Widget list;
             if (week.hasError || week.isLoading && !week.hasValue) {
-              return ListView(
+              list = ListView(
                 padding: padding,
+                physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   ScoutFeedback(
                     error: week.error,
@@ -198,38 +200,47 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
                   )
                 ],
               );
+            } else if (entries.isEmpty) {
+              list = ListView(
+                  padding: padding,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 44),
+                      child: Center(
+                          child: Text('当天没有剧集更新',
+                              style: theme.textTheme.bodyMedium
+                                  ?.copyWith(color: colors.onSurfaceVariant))),
+                    ),
+                  ]);
+            } else {
+              list = ListView.builder(
+                key: ValueKey(date),
+                padding: padding,
+                physics: const AlwaysScrollableScrollPhysics(),
+                cacheExtent: 400,
+                addRepaintBoundaries: false,
+                itemCount: entries.length,
+                itemBuilder: (context, row) {
+                  final item = entries[row];
+                  return RepaintBoundary(
+                      child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _EpisodeCard(
+                        item: item,
+                        today: today,
+                        now: now,
+                        instance: widget.instance,
+                        prefix: prefix,
+                        onTap: () => widget.openWork(item)),
+                  ));
+                },
+              );
             }
-            if (entries.isEmpty) {
-              return ListView(padding: padding, children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 44),
-                  child: Center(
-                      child: Text('当天没有剧集更新',
-                          style: theme.textTheme.bodyMedium
-                              ?.copyWith(color: colors.onSurfaceVariant))),
-                ),
-              ]);
-            }
-            return ListView.builder(
-              key: ValueKey(date),
-              padding: padding,
-              cacheExtent: 400,
-              addRepaintBoundaries: false,
-              itemCount: entries.length,
-              itemBuilder: (context, row) {
-                final item = entries[row];
-                return RepaintBoundary(
-                    child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _EpisodeCard(
-                      item: item,
-                      today: today,
-                      now: now,
-                      instance: widget.instance,
-                      prefix: prefix,
-                      onTap: () => widget.openWork(item)),
-                ));
-              },
+            return RefreshIndicator(
+              onRefresh: () =>
+                  ref.read(scoutScheduleProvider(key).notifier).refresh(),
+              child: list,
             );
           },
         ),
@@ -263,7 +274,11 @@ class _EpisodeCard extends StatelessWidget {
         ? '已获取'
         : soon
             ? '未播出'
-            : '待获取';
+            : item.aired ||
+                    item.airDate.compareTo(today) < 0 ||
+                    item.airingAt != null
+                ? '已播出'
+                : '待获取';
     final statusColor = item.obtained
         ? theme.brightness == Brightness.dark
             ? Colors.green.shade300

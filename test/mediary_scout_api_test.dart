@@ -26,6 +26,24 @@ ScoutApiClient _fixture((int, Object) Function(RequestOptions options) respond,
 }
 
 void main() {
+  test('weekly schedule sends refresh only for a manual sync', () async {
+    final requests = <RequestOptions>[];
+    final client = _fixture((options) {
+      requests.add(options);
+      return (200, {'days': <Object>[]});
+    }, token: 'scout-token');
+    addTearDown(client.close);
+    final week = DateTime(2026, 12, 7);
+    await client.librarySchedule(week, 'drive');
+    await client.librarySchedule(week, 'drive', refresh: true);
+    expect(requests.first.queryParameters.containsKey('refresh'), isFalse);
+    expect(requests.last.path, '/api/library/schedule');
+    expect(requests.last.queryParameters, containsPair('refresh', '1'));
+    expect(requests.last.queryParameters, containsPair('storageId', 'drive'));
+    expect(requests.last.queryParameters, containsPair('start', '2026-12-07'));
+    expect(requests.last.queryParameters, containsPair('end', '2026-12-13'));
+  });
+
   test('Parsers tolerate null or missing fields and preserve immutable data',
       () {
     final media = ScoutSearchItem.fromJson({

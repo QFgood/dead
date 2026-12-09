@@ -58,7 +58,8 @@ abstract class ScoutClient {
       int anilistId, String? storage);
   Future<List<ScoutLibraryItem>> library(String? storage);
   Future<List<ScoutScheduleDay>> librarySchedule(
-      DateTime start, String? storage);
+      DateTime start, String? storage,
+      {bool refresh = false});
   Future<Json> retryWork(String id, String? storage);
   Future<Json> cleanupWork(String id, String? storage);
   Future<Json> refetchWork(String id, String? storage, String message);
@@ -281,14 +282,17 @@ class ScoutApiClient implements ScoutClient {
 
   @override
   Future<List<ScoutScheduleDay>> librarySchedule(
-      DateTime start, String? storage) async {
+      DateTime start, String? storage,
+      {bool refresh = false}) async {
     try {
       final reply = await _request('GET', '/api/library/schedule',
           bearer: _token,
+          receiveTimeout: const Duration(seconds: 90),
           query: {
             'start': scoutScheduleDate(start),
             'end': scoutScheduleDate(scoutScheduleDay(start, 6)),
             'tzOffset': DateTime.now().timeZoneOffset.inMinutes,
+            if (refresh) 'refresh': '1',
             if (storage != null) 'storageId': storage,
           });
       return jsonList(reply['days'])
