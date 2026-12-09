@@ -3,9 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bound_docker_app.dart';
 import 'docker_app_module.dart';
 import '../../modules/mediary_scout/mediary_scout_module.dart';
+import '../../modules/music_scout/music_scout_module.dart';
 
 final appModuleRegistryProvider = Provider(
-  (ref) => AppModuleRegistry(const [MediaryScoutModule()]),
+  (ref) => AppModuleRegistry(const [MusicScoutModule(), MediaryScoutModule()]),
 );
 
 class AppModuleRegistry {

@@ -114,7 +114,11 @@ class _BindingDialogState extends State<_BindingDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.connectionOnly ? '巡影服务端口' : '应用端口管理'),
+        title: Text(widget.connectionOnly
+            ? widget.app.matchedModuleId == 'music_scout'
+                ? '巡音服务端口'
+                : '巡影服务端口'
+            : '应用端口管理'),
         content: Form(
           key: _form,
           child: SingleChildScrollView(
@@ -155,9 +159,11 @@ class _BindingDialogState extends State<_BindingDialog> {
                 TextFormField(
                   controller: _endpoint,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                       labelText: '端口号或完整 URL',
-                      hintText: '18080 或 http://NAS:18080'),
+                      hintText: widget.app.matchedModuleId == 'music_scout'
+                          ? '3007 或 http://NAS:3007'
+                          : '18080 或 http://NAS:18080'),
                   validator: (value) {
                     final input = value?.trim() ?? '';
                     if (input.isEmpty) return null;
