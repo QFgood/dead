@@ -292,6 +292,7 @@ class AuthController extends Notifier<ServerNode?> {
     var candidate = app.resolveEndpoint(
       preferredContainerPorts: module?.preferredContainerPorts ?? const [],
       preferredServices: module?.preferredServices ?? const [],
+      defaultHostPort: module?.defaultHostPort,
       manualPort: port,
       manualUrl: url,
     );
