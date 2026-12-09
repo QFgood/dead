@@ -22,7 +22,6 @@ abstract class DockerAppModule {
 
   List<int> get preferredContainerPorts => const [];
   List<String> get preferredServices => const [];
-  int? get defaultHostPort => null;
 
   bool matches(BoundDockerApp app);
   Future<bool> probe(BoundDockerApp app) async => false;

@@ -5,14 +5,6 @@ typedef ServiceIconStyle = ({IconData icon, Color start, Color end});
 abstract final class ServiceIconResolver {
   static ServiceIconStyle resolve(String service, {String? module}) {
     final name = '${service.toLowerCase()} ${module ?? ''}';
-    if (module == 'music_scout' ||
-        RegExp(r'musicdl|soumuise|巡音').hasMatch(name)) {
-      return (
-        icon: Icons.music_note_rounded,
-        start: const Color(0xFF147D83),
-        end: const Color(0xFF3ABBAB)
-      );
-    }
     if (RegExp(r'scout|mediary|jellyfin|plex|emby|movie|影视|巡影')
         .hasMatch(name)) {
       return (
