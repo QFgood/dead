@@ -71,6 +71,7 @@ abstract class ScoutClient {
   Future<ScoutConfig> config();
   Future<ScoutConfig> updateConfig(Json inputs);
   Future<Json> patrol();
+  Future<List<Json>> serviceHealth();
   Future<List<Json>> metadataHealth();
   Future<Json> attention(String? storage);
   Future<ScoutQrSession> startQr(DriveBrand brand);
@@ -397,6 +398,17 @@ class ScoutApiClient implements ScoutClient {
 
   @override
   Future<Json> patrol() => _agent('POST', 'patrol');
+
+  @override
+  Future<List<Json>> serviceHealth() async {
+    try {
+      final body = await _agent('GET', 'service-health');
+      return jsonList(body['services']).whereType<Map>().map(jsonMap).toList();
+    } on NetworkException catch (e) {
+      if (e.status == 404) return const [];
+      rethrow;
+    }
+  }
 
   @override
   Future<List<Json>> metadataHealth() async =>

@@ -382,6 +382,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                                 ? colors.statusRunning
                                                 : colors.statusError)),
                                 ]))),
+              if (widget.visible) _ServiceHealthCard(instance: widget.instance),
             ] else ...[
               if (_source == ScoutSource.tmdb)
                 Align(
@@ -572,5 +573,94 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     } catch (error) {
       if (mounted) showFailure(context, error);
     }
+  }
+}
+
+final _serviceHealth = FutureProvider.autoDispose
+    .family<List<Json>, ScoutInstance>((ref, instance) async {
+      final client = await ref.watch(scoutClientProvider(instance).future);
+      return client.serviceHealth();
+    });
+
+class _ServiceHealthCard extends ConsumerWidget {
+  const _ServiceHealthCard({required this.instance});
+  final ScoutInstance instance;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = _serviceHealth(instance);
+    final result = ref.watch(provider);
+    if (result.asData?.value.isEmpty == true && !result.isLoading) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('API 连接'),
+        TactileCard(
+          onTap: result.isLoading ? null : () => ref.invalidate(provider),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: result.when(
+              skipLoadingOnRefresh: false,
+              loading: () => const Text('检测中...'),
+              error: (_, _) => const Text('检测失败，点击重试'),
+              data: (services) => Wrap(
+                spacing: 14,
+                runSpacing: 7,
+                children: [
+                  for (final service in services) _indicator(context, service),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _indicator(BuildContext context, Json service) {
+    final colors = AppColors.of(context);
+    final configured = service['configured'] == true;
+    final ok = service['ok'] == true;
+    final name = jsonString(service['service']);
+    final failed = configured && !ok;
+    final status = !configured
+        ? '未配置'
+        : ok
+        ? '正常'
+        : '异常';
+    return Semantics(
+      label: '$name，$status',
+      excludeSemantics: true,
+      button: failed,
+      onTap: failed ? () => _showError(context, service) : null,
+      child: GestureDetector(
+        onTap: failed ? () => _showError(context, service) : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.circle,
+              key: ValueKey('service-${service['key']}'),
+              size: 10,
+              color: !configured
+                  ? colors.textSecondary
+                  : ok
+                  ? colors.statusRunning
+                  : colors.statusError,
+            ),
+            const SizedBox(width: 5),
+            Flexible(child: Text(configured ? name : '$name (未配置)')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showError(BuildContext context, Json service) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(jsonString(service['error'], '连接失败'))),
+    );
   }
 }

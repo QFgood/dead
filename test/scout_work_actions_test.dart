@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dockdesk/core/theme/app_colors.dart';
 import 'package:dockdesk/core/network/network_exceptions.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_anilist_season.dart';
@@ -40,6 +41,15 @@ final _partial = ScoutLibraryItem(
 );
 
 class _Client extends ScoutMockClient {
+  int checks = 0;
+  bool legacy = false;
+  @override
+  Future<List<Json>> serviceHealth() async {
+    checks++;
+    if (legacy) return [];
+    return super.serviceHealth();
+  }
+
   final acquireResult = Completer<ScoutResult>();
   final retryResult = Completer<Json>();
   final cleanupResult = Completer<Json>();
@@ -373,6 +383,49 @@ void main() {
             instance: _instance, items: [complete], heroTag: 'dates'));
     expect(find.text('完整获取时间：2026-12-05'), findsOneWidget);
     expect(find.text('预计清理日期：2027-01-04（剩余 30 天）'), findsOneWidget);
+  });
+
+  testWidgets('service health shows three states, error details and refresh', (
+    tester,
+  ) async {
+    final client = _Client();
+    await _mount(
+      tester,
+      client,
+      Scaffold(
+        body: ScoutSearchTab(instance: _instance, settings: () {}),
+      ),
+    );
+    final title = find.text('API 连接');
+    final colors = AppColors.of(tester.element(title));
+    Color? dot(String key) =>
+        tester.widget<Icon>(find.byKey(ValueKey('service-$key'))).color;
+    expect(dot('pansou'), colors.statusRunning);
+    expect(dot('subtitle'), colors.statusError);
+    expect(dot('agent'), colors.textSecondary);
+    expect(find.text('Agent API (未配置)'), findsOneWidget);
+    await tester.tap(find.text('字幕 API'));
+    await tester.pumpAndSettle();
+    expect(find.text('HTTP 502'), findsOneWidget);
+    expect(client.checks, 1);
+    await tester.tap(find.text('PanSou'));
+    await tester.pumpAndSettle();
+    expect(client.checks, 2);
+  });
+
+  testWidgets('legacy backend hides API card and leaves search available', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      _Client()..legacy = true,
+      Scaffold(
+        body: ScoutSearchTab(instance: _instance, settings: () {}),
+      ),
+    );
+    expect(find.text('API 连接'), findsNothing);
+    expect(find.text('元数据连接'), findsOneWidget);
+    expect(find.byTooltip('提交搜索'), findsOneWidget);
   });
 
   testWidgets('search shows saved history and only the submitted card spins',
