@@ -166,6 +166,8 @@ void main() {
     for (final tab in ['剧集', '动漫', '电影']) {
       await tester.tap(find.bySemanticsLabel(tab));
       await tester.pumpAndSettle();
+      final source = tab == '动漫' ? 'AniList' : 'TMDB';
+      expect(find.text('$source · 近期高分$tab'), findsOneWidget);
       if (tab == '剧集') expect(find.text('潮汐档案 · 1'), findsOneWidget);
       if (tab == '动漫') expect(find.text('★ AniList 91%').hitTestable(), findsOneWidget);
     }
@@ -490,6 +492,8 @@ void main() {
     expect(dot('pansou'), colors.statusRunning);
     expect(dot('subtitle'), colors.statusError);
     expect(dot('agent'), colors.textSecondary);
+    expect(dot('omdb'), colors.statusRunning);
+    expect(find.text('OMDb API'), findsOneWidget);
     expect(find.text('Agent API (未配置)'), findsOneWidget);
     await tester.tap(find.text('字幕 API'));
     await tester.pumpAndSettle();
