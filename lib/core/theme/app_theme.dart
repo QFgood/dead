@@ -1,25 +1,28 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'accent.dart';
 import 'system_overlays.dart';
 
 abstract final class AppTheme {
-  static final light = _build(Brightness.light, AppColors.light);
-  static final dark = _build(Brightness.dark, AppColors.dark);
+  static final light = forAccent(Brightness.light, Accent.blue);
+  static final dark = forAccent(Brightness.dark, Accent.blue);
+  static final _themes = <(Brightness, Accent), ThemeData>{};
+  static ThemeData forAccent(Brightness brightness, Accent accent) => _themes
+      .putIfAbsent((brightness, accent), () => _build(brightness, accent));
 
-  static ThemeData _build(Brightness brightness, AppColors colors) {
+  static ThemeData _build(Brightness brightness, Accent accent) {
+    final colors =
+        brightness == Brightness.dark ? AppColors.dark : AppColors.light;
     final dark = brightness == Brightness.dark;
     final base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: colors.primary,
+        seedColor: accent.seed,
+        dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
         brightness: brightness,
       ).copyWith(
-        primary: colors.primary,
-        onPrimary: brightness == Brightness.dark
-            ? const Color(0xFF06132B)
-            : Colors.white,
         surface: colors.bgSurface,
         onSurface: colors.textPrimary,
         onSurfaceVariant: colors.textSecondary,

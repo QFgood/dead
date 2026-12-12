@@ -20,7 +20,9 @@ class ScoutMediaDetailPage extends ConsumerStatefulWidget {
       required this.instance,
       required this.items,
       required this.heroTag,
+      this.preview = false,
       this.onCleaned});
+  final bool preview;
   final ScoutInstance instance;
   final List<ScoutLibraryItem> items;
   final Object heroTag;
@@ -54,20 +56,19 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.black,
-        title: const Text('确认手动清理？', style: TextStyle(color: Colors.white)),
+        title: const Text('确认手动清理？'),
         content: Text(
             seasonOnly
                 ? '清理第 ${item.seasonNumber} 季的夸克网盘文件，并将该季移出媒体库。此操作无法撤销。'
                 : '清理巡影记录的夸克网盘文件，并将该作品移出媒体库。此操作无法撤销。',
-            style: const TextStyle(color: Colors.white70)),
+            style: Theme.of(context).textTheme.bodyMedium),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('取消')),
           TextButton(
               style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFF87171)),
+                  foregroundColor: Theme.of(context).colorScheme.error),
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('确认清理')),
         ],
@@ -149,8 +150,9 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final first = widget.items.first;
     final media = first.media;
     final instance = widget.instance;
-    final libraryState = ref.watch(scoutLibraryProvider(instance));
-    final library = libraryState.valueOrNull;
+    final libraryState =
+        widget.preview ? null : ref.watch(scoutLibraryProvider(instance));
+    final library = libraryState?.valueOrNull;
     final fresh = library
         ?.where((item) =>
             item.media.key == media.key && item.storageId == first.storageId)
@@ -160,7 +162,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final seasonCleanup = media.anilistId != null &&
         items.length > 1 &&
         items.any((item) => item.metadataAniListId != null);
-    if (!libraryState.isLoading) {
+    if (libraryState?.isLoading == false) {
       if (items.any((item) => item.acquiring)) {
         _progressPoll ??= Timer.periodic(const Duration(seconds: 6), (_) {
           if (mounted && ModalRoute.of(context)?.isCurrent == true) {
@@ -233,14 +235,15 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                               ])),
                         ],
                       ))),
-              const SectionTitle('获取进度'),
-              if (!seasonCleanup) _CleanupInfo(item: display),
+              if (!widget.preview) const SectionTitle('获取进度'),
+              if (!widget.preview && !seasonCleanup)
+                _CleanupInfo(item: display),
               const SizedBox(height: 12),
             ])),
         SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),
             sliver: SliverList.builder(
-              itemCount: items.length,
+              itemCount: widget.preview ? 0 : items.length,
               itemBuilder: (context, index) {
                 final item = items[index];
                 return Padding(
@@ -270,10 +273,6 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                 ]),
                               if (item.needsRetry && item.libraryId != null)
                                 FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF3B82F6),
-                                    foregroundColor: Colors.white,
-                                  ),
                                   onPressed: _retrying.contains(item.libraryId)
                                       ? null
                                       : () => _retry(item),
@@ -290,8 +289,9 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                 if (item.libraryId != null)
                                   OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                        foregroundColor:
-                                            const Color(0xFFEF4444)),
+                                        foregroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .error),
                                     onPressed:
                                         _cleaning ? null : () => _cleanup(item),
                                     child: Text('清理第 ${item.seasonNumber} 季'),
@@ -370,7 +370,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFEF4444)),
+                      foregroundColor: Theme.of(context).colorScheme.error),
                   onPressed: _cleaning ? null : () => _cleanup(cleanupTarget),
                   icon: _cleaning
                       ? _spinner(context)

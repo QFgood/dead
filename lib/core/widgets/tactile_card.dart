@@ -57,8 +57,8 @@ class _TactileCardState extends State<TactileCard> {
     if (!interactive || reduceMotion) return card;
 
     return AnimatedScale(
-      scale: _pressed ? .965 : 1,
-      duration: Duration(milliseconds: _pressed ? 110 : 180),
+      scale: _pressed ? .97 : 1,
+      duration: Duration(milliseconds: _pressed ? 100 : 180),
       curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
       child: card,
     );

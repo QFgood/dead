@@ -67,12 +67,17 @@ class _HistoryPainter extends CustomPainter {
 
   void _drawSeries(Canvas canvas, Rect rect, Color color,
       double Function(SystemStats) value) {
-    final dx = rect.width / (SystemStats.historyLimit - 1);
+    final dx =
+        rect.width / (samples.length - 1).clamp(1, SystemStats.historyLimit);
     final points = List.generate(samples.length, (index) {
       final percent = value(samples[index]).clamp(0, 100);
       return Offset(rect.right - (samples.length - 1 - index) * dx,
           rect.bottom - percent * rect.height / 100);
     });
+    // A single reading is a level, not a fabricated sample history.
+    if (points.length == 1) {
+      points.insert(0, Offset(rect.left, points.first.dy));
+    }
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (var i = 1; i < points.length; i++) {
       final from = points[i - 1];

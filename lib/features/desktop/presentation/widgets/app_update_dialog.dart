@@ -195,15 +195,9 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: const Color(0xFF151517),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: const BorderSide(color: Color(0x1AFFFFFF)),
-        ),
-        title: const Text('发现新版本', style: TextStyle(color: Colors.white)),
+        title: const Text('发现新版本'),
         content: DefaultTextStyle.merge(
-          style: const TextStyle(color: Color(0xFFD1D5DB)),
+          style: Theme.of(context).textTheme.bodyMedium,
           child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,8 +208,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _VersionBadge('v${widget.update.installed}'),
-                    const Icon(Icons.arrow_forward_rounded,
-                        size: 16, color: Color(0xFFD1D5DB)),
+                    const Icon(Icons.arrow_forward_rounded, size: 16),
                     _VersionBadge('v${widget.update.release.version}',
                         latest: true),
                   ],
@@ -232,8 +225,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                   const SizedBox(height: 12),
                   Text(
                     _sourceLabel,
-                    style:
-                        const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
                 if (_downloading) ...[
@@ -254,26 +246,23 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         actions: [
           TextButton(
               style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF9CA3AF)),
+                  foregroundColor:
+                      Theme.of(context).colorScheme.onSurfaceVariant),
               onPressed: _busy ? null : _skip,
               child: const Text('跳过此版本')),
           TextButton(
               style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFD1D5DB)),
+                  foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => Navigator.pop(context),
               child: const Text('稍后再说')),
           if (widget.url != null)
             TextButton(
                 style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF93C5FD)),
+                    foregroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: _busy ? null : _browser,
                 child: const Text('浏览器下载')),
           if (widget.android && widget.url != null)
             FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF3B82F6),
-                  foregroundColor: const Color(0xFF071421),
-                ),
                 onPressed: _busy ? null : _install,
                 child: Text(_apk == null ? '立即更新' : '打开安装器')),
         ],
@@ -299,7 +288,9 @@ class _VersionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: latest ? const Color(0xFF172C4E) : const Color(0xFF232326),
+          color: latest
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: .12)
+              : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Padding(
@@ -307,8 +298,8 @@ class _VersionBadge extends StatelessWidget {
           child: Text(label,
               style: TextStyle(
                   color: latest
-                      ? const Color(0xFF93C5FD)
-                      : const Color(0xFFD1D5DB),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w600)),
         ),
       );

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/shell_motion.dart';
+import '../../../core/widgets/spring_segmented_control.dart';
+import '../../../core/theme/accent.dart';
 import '../../../core/widgets/tactile_card.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -19,6 +21,7 @@ class HostSettingsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark;
+    final accent = ref.watch(accentProvider).valueOrNull ?? Accent.blue;
     final node = ref.watch(authProvider);
     final scoutApps = ref
         .watch(stacksProvider)
@@ -30,23 +33,46 @@ class HostSettingsTab extends ConsumerWidget {
       TactileCard(
           child: Padding(
               padding: const EdgeInsets.all(14),
-              child: SegmentedButton<ThemeMode>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-                segments: const [
-                  ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('跟随系统',
-                          maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
-                  ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
-                ],
-                selected: {mode},
-                onSelectionChanged: (values) =>
-                    ref.read(themeModeProvider.notifier).select(values.single),
-              ))),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SpringSegmentedControl<ThemeMode>(
+                        options: const {
+                          ThemeMode.system: '跟随系统',
+                          ThemeMode.light: '浅色',
+                          ThemeMode.dark: '深色'
+                        },
+                        value: mode,
+                        onChanged: ref.read(themeModeProvider.notifier).select),
+                    const SizedBox(height: 16),
+                    Text('主题强调色 · ${accent.label}',
+                        style: Theme.of(context).textTheme.labelLarge),
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          for (final choice in Accent.values)
+                            Semantics(
+                                selected: accent == choice,
+                                child: IconButton(
+                                  tooltip: choice.label,
+                                  onPressed: () => ref
+                                      .read(accentProvider.notifier)
+                                      .select(choice),
+                                  icon: CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: choice.seed,
+                                      child: accent == choice
+                                          ? Icon(Icons.check_rounded,
+                                              size: 20,
+                                              color: choice.seed
+                                                          .computeLuminance() >
+                                                      .18
+                                                  ? Colors.black
+                                                  : Colors.white)
+                                          : null),
+                                ))
+                        ])
+                  ]))),
       const SectionTitle('原生应用'),
       TactileCard(
         onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(

@@ -168,11 +168,12 @@ void main() {
     await _mount(tester, client,
         Scaffold(body: ScoutLibraryTab(instance: _instance, settings: () {})));
     await tester.enterText(find.byType(TextField), _partial.media.title);
-    await tester.tap(find.widgetWithText(ChoiceChip, '电影'));
-    await tester.tap(find.widgetWithText(FilterChip, '有缺集'));
+    await tester.tap(find.text('电影'));
+    await tester.tap(find.text('有缺集'));
     await tester.pumpAndSettle();
     final switchView = find.byKey(const ValueKey('scout-library-section'));
-    await tester.tap(switchView);
+    await tester
+        .tap(find.descendant(of: switchView, matching: find.text('追剧表')));
     await tester.pumpAndSettle();
 
     bool? selected(DateTime day) => tester
@@ -185,9 +186,20 @@ void main() {
     expect(find.text('TMDB'), findsOneWidget);
     expect(find.text('今日更新'), findsOneWidget);
     expect(find.text('第五月台'), findsOneWidget);
+    final heroes = tester
+        .widgetList<Hero>(find.byType(Hero))
+        .map((hero) => hero.tag)
+        .toList();
+    expect(heroes, isNotEmpty);
+    expect(heroes.toSet(), hasLength(heroes.length));
     await tester.tap(find.text(show.media.title));
     await tester.pumpAndSettle();
     expect(find.text('作品详情'), findsOneWidget);
+    expect(
+        tester
+            .widgetList<Hero>(find.byType(Hero))
+            .any((hero) => heroes.contains(hero.tag)),
+        isTrue);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
@@ -217,7 +229,8 @@ void main() {
     await tester.tap(find.byTooltip('上周'));
     await tester.pumpAndSettle();
     expect(selected(scoutScheduleDay(tomorrow, -7)), isTrue);
-    await tester.tap(switchView);
+    await tester
+        .tap(find.descendant(of: switchView, matching: find.text('媒体库')));
     await tester.pumpAndSettle();
     expect(
         tester.widget<TextField>(find.byType(TextField)).controller?.text ??
@@ -226,16 +239,15 @@ void main() {
                 .controller
                 .text,
         _partial.media.title);
-    expect(
-        tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '电影'))
-            .selected,
-        isTrue);
-    expect(
-        tester
-            .widget<FilterChip>(find.widgetWithText(FilterChip, '有缺集'))
-            .selected,
-        isTrue);
+    for (final label in ['电影', '有缺集']) {
+      final segment =
+          find.ancestor(of: find.text(label), matching: find.byType(Semantics));
+      expect(
+          tester
+              .widgetList<Semantics>(segment)
+              .any((node) => node.properties.selected == true),
+          isTrue);
+    }
     expect(find.widgetWithText(ListTile, _partial.media.title), findsOneWidget);
     expect(find.text(show.media.title), findsNothing);
     expect(find.byTooltip('切换网格'), findsOneWidget);
