@@ -142,7 +142,7 @@ class ScoutSearchItem {
           'seasons': 'all'
         else if (anilistId != null && aniListSeasons != null)
           'seasons': aniListSeasons
-        else if (anilistId != null && reserve)
+        else if (reserve && (anilistId != null || type == 'movie'))
           'reserve': true,
       };
 }

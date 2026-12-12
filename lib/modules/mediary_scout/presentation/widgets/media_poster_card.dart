@@ -41,7 +41,8 @@ class MediaPoster extends ConsumerWidget {
         color: colors.bgSurfaceElevated,
         child: Center(
             child: Icon(Icons.movie_outlined, color: colors.textSecondary)));
-    final urls = resolveScoutPoster(path, instance.url);
+    final urls = resolveScoutPoster(path, instance.url,
+        highResolution: cacheWidth >= 500);
     Widget network(Uri url, {Map<String, String>? headers, Widget? fallback}) =>
         CachedNetworkImage(
           imageUrl: url.toString(),

@@ -147,6 +147,49 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  testWidgets('discovery swipes either way, remembers tabs and queues once',
+      (tester) async {
+    final client = _Client();
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    await tester.tap(find.text('影视推荐 · 卡片发现'));
+    await tester.pumpAndSettle();
+    expect(find.text('🍅 92% · ⭐ 8.2'), findsOneWidget);
+    final deck = find.byKey(const ValueKey('discover-deck'));
+    await tester.drag(deck, const Offset(-210, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('沙海信标 · 2'), findsOneWidget);
+    expect(find.text('⭐ TMDB 8.2').hitTestable(), findsOneWidget);
+    await tester.drag(deck, const Offset(210, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('沙海信标 · 3'), findsOneWidget);
+    for (final tab in ['剧集', '动漫', '电影']) {
+      await tester.tap(find.bySemanticsLabel(tab));
+      await tester.pumpAndSettle();
+      if (tab == '剧集') expect(find.text('潮汐档案 · 1'), findsOneWidget);
+      if (tab == '动漫') expect(find.text('★ AniList 91%').hitTestable(), findsOneWidget);
+    }
+    expect(find.text('沙海信标 · 3'), findsOneWidget);
+    await tester.tap(find.text('沙海信标 · 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('作品详情'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final action = find.widgetWithText(FilledButton, '一键获取').hitTestable();
+    expect(tester.getSize(action).width, greaterThan(300));
+    await tester.tap(action);
+    await tester.pump();
+    expect(find.text('获取中...'), findsOneWidget);
+    expect(client.acquirePayload?['tmdbId'], 10102);
+    client.acquireResult.complete((status:'requested',message:'已提交',candidates:<ScoutSearchItem>[]));
+    await tester.pumpAndSettle();
+    expect(find.text('已加入队列'), findsOneWidget);
+    await tester.tap(find.byTooltip('退出推荐'));
+    await tester.pumpAndSettle();
+    expect(find.text('影视推荐 · 卡片发现'), findsOneWidget);
+  });
+
+
   testWidgets('metadata keeps the healthy source visible and retries independently',
       (tester) async {
     final client = _Client()..pendingHealth = Completer<List<Json>>();

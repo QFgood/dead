@@ -21,8 +21,10 @@ class ScoutMediaDetailPage extends ConsumerStatefulWidget {
       required this.items,
       required this.heroTag,
       this.preview = false,
+      this.previewAction,
       this.onCleaned});
   final bool preview;
+  final Widget? previewAction;
   final ScoutInstance instance;
   final List<ScoutLibraryItem> items;
   final Object heroTag;
@@ -235,6 +237,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                               ])),
                         ],
                       ))),
+              if (widget.previewAction case final action?) action,
               if (!widget.preview) const SectionTitle('获取进度'),
               if (!widget.preview && !seasonCleanup)
                 _CleanupInfo(item: display),

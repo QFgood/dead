@@ -15,6 +15,7 @@ import '../../../../features/auth/presentation/auth_controller.dart';
 import '../../data/models/scout_library_item.dart';
 import '../../data/models/scout_search_item.dart';
 import '../scout_calendar_date.dart';
+import '../scout_discover_page.dart';
 import '../scout_providers.dart';
 import '../widgets/media_poster_card.dart';
 import '../widgets/scout_feedback.dart';
@@ -145,7 +146,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     }
   }
 
-  Future<void> _acquire({ScoutSearchItem? item}) async {
+  Future<void> _acquire({ScoutSearchItem? item, ValueChanged<String>? submitted}) async {
     final key = item?.key;
     if (key == null ? _submittingQuery : _submittingKeys.contains(key)) return;
     setState(() {
@@ -179,7 +180,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       var seasons = <int?>[null];
       List<int>? aniListSeasons;
       var allAniListSeasons = false;
-      if (item.canDiscoverAniListSeasons) {
+      if (item.canDiscoverAniListSeasons && !item.reserve) {
         final chain = await client.aniListSeasons(item.anilistId!, storage);
         if (!mounted) return;
         if (item.hasAniListSeries && chain.isEmpty) {
@@ -206,7 +207,8 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
         final selected =
             await SeasonPickerBottomSheet.show(context, item.seasonNumbers);
         if (!mounted || selected == null) return;
-        seasons = selected;
+        // A missing TMDB season defaults to S1 at the Agent endpoint.
+        seasons = selected.contains(null) ? item.seasonNumbers : selected;
       }
       for (final season in seasons) {
         var result = await client.acquire(item.acquireParameters(
@@ -227,6 +229,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
             result.status == 'queued') {
           _queuedKeys.add(item.key);
         }
+        submitted?.call(result.status);
         showMessage(
             context,
             result.message.isNotEmpty
@@ -343,6 +346,24 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                   retry: _search,
                   settings: widget.settings)
             else if (_items == null) ...[
+              TactileCard(
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  Navigator.of(context).push(CupertinoPageRoute<void>(
+                    builder: (_) => ScoutDiscoverPage(
+                      instance: widget.instance,
+                      acquire: (item, done) => _acquire(item: item, submitted: done),
+                    ),
+                  ));
+                },
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.auto_awesome, color: colors.primary),
+                  title: const Text('影视推荐 · 卡片发现'),
+                  subtitle: const Text('左右滑动刷高分电影、剧集与动漫'),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+              ),
               if (_history.isNotEmpty) ...[
                 const SectionTitle('最近搜索'),
                 Wrap(spacing: 8, children: [
