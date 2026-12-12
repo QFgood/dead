@@ -161,6 +161,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),
             sliver: SliverList.builder(
+              addRepaintBoundaries: false,
               itemCount: entry.value.length + 1,
               itemBuilder: (context, index) {
                 if (index == 0) return SectionTitle(entry.key);
@@ -169,8 +170,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                 return Padding(
                   key: ValueKey(notice.id),
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: StaggeredEntrance(
-                    index: index - 1,
+                  child: RepaintBoundary(
                     child: HostNoticeCard(
                       notice: notice,
                       sourceLabel: notice.source == 'system'

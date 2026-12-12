@@ -43,6 +43,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
         SliverPadding(
           padding: shellListPadding(context, top: 0),
           sliver: SliverList.builder(
+            addRepaintBoundaries: false,
             itemCount: apps.length,
             itemBuilder: (context, index) {
               final app = apps[index];
@@ -51,8 +52,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
               return Padding(
                 key: ValueKey(app.stackName),
                 padding: const EdgeInsets.only(bottom: 9),
-                child: StaggeredEntrance(
-                  index: index,
+                child: RepaintBoundary(
                   child: TactileCard(
                     onTap: () => editDockerBinding(context, ref, app),
                     child: ListTile(

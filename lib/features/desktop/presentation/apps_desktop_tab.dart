@@ -39,9 +39,8 @@ class AppsDesktopTab extends ConsumerWidget {
         SliverPadding(
           padding:
               EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, 0),
-          sliver: SliverList.list(children: [
-            StaggeredEntrance(
-              index: 0,
+          sliver: SliverList.list(addRepaintBoundaries: false, children: [
+            RepaintBoundary(
               child: HostSystemCard(
                   key: ValueKey(node.id),
                   node: node,
@@ -59,12 +58,11 @@ class AppsDesktopTab extends ConsumerWidget {
                 subtitle: Text('可在设置中管理 Stack 与原生面板的绑定。'),
               )),
             if (apps.length <= 2)
-              for (final (index, app) in apps.indexed)
+              for (final app in apps)
                 Padding(
                   key: ValueKey(app.stackName),
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: StaggeredEntrance(
-                    index: index + 1,
+                  child: RepaintBoundary(
                     child: TactileCard(
                       onTap: () => _open(context, ref, app),
                       child: ListTile(
@@ -97,6 +95,7 @@ class AppsDesktopTab extends ConsumerWidget {
             sliver: SliverLayoutBuilder(builder: (context, constraints) {
               final width = constraints.crossAxisExtent;
               return SliverGrid.builder(
+                addRepaintBoundaries: false,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: width >= 360 ? 3 : 2,
                   mainAxisSpacing: 12,
@@ -106,9 +105,8 @@ class AppsDesktopTab extends ConsumerWidget {
                 itemCount: apps.length,
                 itemBuilder: (context, index) {
                   final app = apps[index];
-                  return StaggeredEntrance(
+                  return RepaintBoundary(
                     key: ValueKey(app.stackName),
-                    index: index + 1,
                     child: TactileCard(
                       onTap: () => _open(context, ref, app),
                       child: Padding(

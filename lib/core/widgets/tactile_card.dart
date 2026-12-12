@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,7 +24,25 @@ class TactileCard extends StatefulWidget {
 }
 
 class _TactileCardState extends State<TactileCard> {
-  bool _pressed = false;
+  final _pressed = ValueNotifier(false);
+  Timer? _delay;
+
+  void _highlight(bool pressed) {
+    _delay?.cancel();
+    if (pressed) {
+      _delay =
+          Timer(const Duration(milliseconds: 60), () => _pressed.value = true);
+    } else {
+      _pressed.value = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _pressed.dispose();
+    super.dispose();
+  }
 
   void _activate(VoidCallback callback) {
     HapticFeedback.lightImpact();
@@ -43,24 +63,22 @@ class _TactileCardState extends State<TactileCard> {
             borderRadius: BorderRadius.circular(22),
             onTap: tap == null ? null : () => _activate(tap),
             onLongPress: longPress == null ? null : () => _activate(longPress),
-            onHighlightChanged: (pressed) {
-              if (mounted && pressed != _pressed) {
-                setState(() => _pressed = pressed);
-              }
-            },
+            onHighlightChanged: reduceMotion ? null : _highlight,
             child: widget.child,
           )
         : widget.child;
-    final card = widget.surface
-        ? SurfaceCard(pressed: interactive && _pressed, child: child)
-        : child;
+    final card = widget.surface ? SurfaceCard(child: child) : child;
     if (!interactive || reduceMotion) return card;
 
-    return AnimatedScale(
-      scale: _pressed ? .97 : 1,
-      duration: Duration(milliseconds: _pressed ? 100 : 180),
-      curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+    return ValueListenableBuilder<bool>(
+      valueListenable: _pressed,
       child: card,
+      builder: (_, pressed, content) => AnimatedScale(
+        scale: pressed ? .97 : 1,
+        duration: Duration(milliseconds: pressed ? 100 : 140),
+        curve: Curves.easeOutCubic,
+        child: content,
+      ),
     );
   }
 }

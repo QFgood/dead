@@ -14,6 +14,31 @@ import java.io.File
 import java.net.Inet4Address
 
 class MainActivity : FlutterActivity() {
+    @Suppress("DEPRECATION")
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        try {
+            val screen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display ?: return
+            } else {
+                windowManager.defaultDisplay
+            }
+            val current = screen.mode
+            val fastest = screen.supportedModes
+                .filter { it.physicalWidth == current.physicalWidth &&
+                    it.physicalHeight == current.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            val params = window.attributes
+            if (params.preferredDisplayModeId != fastest.modeId) {
+                params.preferredDisplayModeId = fastest.modeId
+                window.attributes = params
+            }
+        } catch (_: RuntimeException) {
+            // Display mode selection is optional on vendor window managers.
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dockdesk/lan")

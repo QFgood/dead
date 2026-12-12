@@ -91,10 +91,12 @@ class _OledNavigationBarState extends State<OledNavigationBar>
     final highlight = colors.primary;
     final inactiveIcon = dark ? const Color(0xFFD1D5DB) : colors.textSecondary;
     final inactiveText = dark ? const Color(0xFF8E8E93) : colors.textSecondary;
-    return SafeArea(
+    return RepaintBoundary(
+        child: SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: ClipRRect(
+        clipBehavior: Clip.hardEdge,
         key: const ValueKey('oled-dock-surface'),
         borderRadius: _borderRadius,
         child: DecoratedBox(
@@ -178,7 +180,7 @@ class _OledNavigationBarState extends State<OledNavigationBar>
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -190,28 +192,30 @@ class _TouchGlowPainter extends CustomPainter {
   final Animation<double> opacity;
   final Color color;
 
+  static const _radius = 64.0;
+  final _paint = Paint();
+  double? _lastAlpha;
+
   @override
   void paint(Canvas canvas, Size size) {
     final alpha = opacity.value;
     if (alpha == 0) return;
     final center = position.value;
-    const radius = 64.0;
-    final gradient = RadialGradient(
-      colors: [
-        color.withValues(alpha: .55 * alpha),
-        color.withValues(alpha: .25 * alpha),
-        color.withValues(alpha: 0),
-      ],
-      stops: const [0, .48, 1],
-    );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = gradient.createShader(
-          Rect.fromCircle(center: center, radius: radius),
-        ),
-    );
+    if (_lastAlpha != alpha) {
+      _lastAlpha = alpha;
+      _paint.shader = RadialGradient(
+        colors: [
+          color.withValues(alpha: .55 * alpha),
+          color.withValues(alpha: .25 * alpha),
+          color.withValues(alpha: 0),
+        ],
+        stops: const [0, .48, 1],
+      ).createShader(Rect.fromCircle(center: Offset.zero, radius: _radius));
+    }
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawCircle(Offset.zero, _radius, _paint);
+    canvas.restore();
   }
 
   @override

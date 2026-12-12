@@ -54,19 +54,31 @@ void main() {
         await tester.startGesture(bounds.topLeft + const Offset(64, 10));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(glow, paints..circle(x: 64, y: 10, radius: 64));
+    expect(
+        glow,
+        paints
+          ..translate(x: 64, y: 10)
+          ..circle(x: 0, y: 0, radius: 64));
 
     final middleX = bounds.width / 2;
     await drag.moveTo(bounds.topLeft + Offset(middleX, 53));
     await tester.pump();
-    expect(glow, paints..circle(x: middleX, y: 53, radius: 64));
+    expect(
+        glow,
+        paints
+          ..translate(x: middleX, y: 53)
+          ..circle(x: 0, y: 0, radius: 64));
     expect(_labelColor(tester, '通知'), AppTheme.dark.colorScheme.primary);
     expect(_labelColor(tester, '桌面'), const Color(0xFF8E8E93));
     expect(selections, isEmpty);
 
     await drag.moveTo(bounds.topRight + const Offset(15, -9));
     await tester.pump();
-    expect(glow, paints..circle(x: bounds.width, y: 0, radius: 64));
+    expect(
+        glow,
+        paints
+          ..translate(x: bounds.width, y: 0)
+          ..circle(x: 0, y: 0, radius: 64));
     expect(_labelColor(tester, '设置'), AppTheme.dark.colorScheme.primary);
     expect(selections, isEmpty);
     expect(haptics, List.filled(2, 'HapticFeedbackType.selectionClick'));
@@ -76,7 +88,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(selections, [2]);
     expect(tester.widget<SlidingPill>(find.byType(SlidingPill)).index, 2);
-    expect(glow, paints..circle(x: bounds.width, y: 0, radius: 64));
+    expect(
+        glow,
+        paints
+          ..translate(x: bounds.width, y: 0)
+          ..circle(x: 0, y: 0, radius: 64));
     await tester.pump(const Duration(milliseconds: 121));
     expect(glow, paintsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse);
