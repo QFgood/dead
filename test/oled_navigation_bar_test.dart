@@ -36,6 +36,49 @@ void main() {
     });
   }
 
+  testWidgets('short fling projects to adjacent slot but slow motion does not',
+      (tester) async {
+    final selections = <int>[];
+    await _showDock(tester, selections);
+    expect(await preloadDockLens(), isNull);
+    for (final ms in [50, 10]) {
+      final drag = await tester.startGesture(tester.getCenter(find.text('桌面')));
+      for (var i = 1; i <= 5; i++) {
+        await drag.moveBy(const Offset(16, 0),
+            timeStamp: Duration(milliseconds: i * ms));
+        await tester.pump(Duration(milliseconds: ms));
+      }
+      await drag.up(timeStamp: Duration(milliseconds: 5 * ms + 1));
+      await tester.pumpAndSettle();
+      expect(selections, ms == 50 ? isEmpty : equals([1]));
+    }
+  });
+
+  testWidgets('rubber band bounds overscroll and returns to rest',
+      (tester) async {
+    final selections = <int>[];
+    await _showDock(tester, selections);
+    final size =
+        tester.getSize(find.byKey(const ValueKey('oled-dock-surface')));
+    Rect bounds() => tester
+        .widgetList<ClipPath>(find.byType(ClipPath))
+        .last
+        .clipper!
+        .getClip(size)
+        .getBounds();
+    final rest = bounds();
+    final drag = await tester.startGesture(tester.getCenter(find.text('桌面')));
+    await drag.moveBy(const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(rest.center.dx - bounds().center.dx,
+        inExclusiveRange(0, size.width * .05));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(bounds(), rest);
+    expect(selections, isEmpty);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('lens follows the finger, cancels and snaps on release',
       (tester) async {
     final selections = <int>[];
@@ -63,10 +106,12 @@ void main() {
     final drag = await tester.startGesture(tester.getCenter(find.text('桌面')));
     await drag.moveTo(tester.getTopLeft(dock) + Offset(size.width * .4, 32));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(lens().center.dx, inExclusiveRange(rest.center.dx, size.width * .4));
+    await tester.pumpAndSettle();
     expect(lens().center.dx, closeTo(size.width * .4, .01));
     expect(lens().width, greaterThan(rest.width));
-    expect(lens().top, lessThan(-3));
+    expect(lens().top, closeTo(-7, .01));
     expect(selections, isEmpty);
     await drag.moveTo(tester.getCenter(find.text('设置')));
     await tester.pump();

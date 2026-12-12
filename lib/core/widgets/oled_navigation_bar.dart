@@ -1,6 +1,7 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui;
 import 'package:flutter/physics.dart';
-import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/gestures.dart' show kPrimaryButton, VelocityTracker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,63 +23,131 @@ class OledNavigationBar extends StatefulWidget {
   State<OledNavigationBar> createState() => _OledNavigationBarState();
 }
 
+Future<ui.FragmentProgram?>? _program;
+
+Future<ui.FragmentProgram?> preloadDockLens() =>
+    ui.ImageFilter.isShaderFilterSupported
+        ? (_program ??= _loadLens())
+        : Future.value(null);
+
+Future<ui.FragmentProgram?> _loadLens() async {
+  try {
+    return await ui.FragmentProgram.fromAsset('shaders/liquid_glass_lens.frag');
+  } catch (error) {
+    debugPrint('Dock lens fallback: $error');
+    return null;
+  }
+}
+
+// Retarget without resetting elapsed time on every touch sample.
+class _AxisSpring {
+  _AxisSpring(this.value, double stiffness, double damping)
+      : spring =
+            SpringDescription(mass: 1, stiffness: stiffness, damping: damping);
+  final SpringDescription spring;
+  double value;
+  double velocity = 0;
+  bool step(double target, double dt, bool instant) {
+    if (instant || ((value - target).abs() < .0001 && velocity.abs() < .002)) {
+      value = target;
+      velocity = 0;
+      return false;
+    }
+    final s = SpringSimulation(spring, value, target, velocity);
+    value = s.x(dt);
+    velocity = s.dx(dt);
+    return true;
+  }
+}
+
 class _OledNavigationBarState extends State<OledNavigationBar>
-    with TickerProviderStateMixin {
-  late final _position = AnimationController.unbounded(
-      vsync: this, value: widget.selectedIndex.toDouble());
-  late final _stretch = AnimationController.unbounded(vsync: this);
-  late final _motion = Listenable.merge([_position, _stretch]);
-  static const _spring =
-      SpringDescription(mass: 1, stiffness: 460, damping: 36);
-  static final _blur = ImageFilter.blur(sigmaX: 16, sigmaY: 16);
+    with SingleTickerProviderStateMixin {
+  late final _position = _AxisSpring(widget.selectedIndex.toDouble(), 1250, 62);
+  final _lift = _AxisSpring(0, 580, 38);
+  final _jelly = _AxisSpring(0, 440, 16);
+  late double _target = widget.selectedIndex.toDouble();
+  late final Ticker _ticker;
+  final _motion = ValueNotifier<int>(0);
+  Duration _last = Duration.zero;
+  static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
+  ui.FragmentShader? _shader;
   int? _pointer;
   int? _preview;
+  late VelocityTracker _tracker;
+  Duration _lastMove = Duration.zero;
+  double _raw = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+    preloadDockLens().then((program) {
+      if (!mounted || program == null) return;
+      _shader = program.fragmentShader();
+      _motion.value++;
+    });
+  }
 
   @override
   void dispose() {
-    _position.dispose();
-    _stretch.dispose();
+    _ticker.dispose();
+    _motion.dispose();
+    _shader?.dispose();
     super.dispose();
   }
 
-  void _settle(AnimationController controller, double target) {
-    if (MediaQuery.disableAnimationsOf(context) ||
-        (controller.value - target).abs() < .001) {
-      controller.value = target;
-      return;
+  void _wake() {
+    if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
     }
-    controller
-        .animateWith(SpringSimulation(_spring, controller.value, target, 0))
-        .then((_) {
-      if (mounted) controller.value = target;
-    });
+  }
+
+  void _tick(Duration elapsed) {
+    final dt = (elapsed - _last).inMicroseconds / 1e6;
+    _last = elapsed;
+    final instant = MediaQuery.disableAnimationsOf(context);
+    final moving = _position.step(_target, dt, instant);
+    final lifting = _lift.step(_pointer == null ? 0 : 1, dt, instant);
+    final deforming = _jelly.step(
+        (_position.velocity.abs() / 13).clamp(0.0, 1.0), dt, instant);
+    _motion.value++;
+    if (!moving && !lifting && !deforming) _ticker.stop();
   }
 
   @override
   void didUpdateWidget(OledNavigationBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_pointer == null && oldWidget.selectedIndex != widget.selectedIndex) {
-      _settle(_position, widget.selectedIndex.toDouble());
+      _target = widget.selectedIndex.toDouble();
+      _wake();
     }
   }
 
   void _track(PointerEvent event, double slot) {
-    final position = (event.localPosition.dx / slot - .5)
-        .clamp(0.0, widget.destinations.length - 1.0);
-    _position.value = position;
-    final index = position.round();
+    _tracker.addPosition(event.timeStamp, event.localPosition);
+    _lastMove = event.timeStamp;
+    _raw = event.localPosition.dx / slot - .5;
+    final edge = _raw.clamp(0.0, widget.destinations.length - 1.0);
+    final excess = _raw - edge;
+    _target = edge + .14 * excess / (.32 + excess.abs());
+    _wake();
+    final index = edge.round();
     if (index != (_preview ?? widget.selectedIndex)) {
       HapticFeedback.selectionClick();
     }
     _preview = index;
   }
 
-  void _release(bool commit) {
-    final index = commit ? _preview! : widget.selectedIndex;
+  void _release(bool commit, [double projection = 0]) {
+    final index = commit
+        ? (_raw + projection).round().clamp(0, widget.destinations.length - 1)
+        : widget.selectedIndex;
+    if (commit && index != _preview) HapticFeedback.selectionClick();
     _pointer = null;
     _preview = null;
-    _settle(_stretch, 0);
-    _settle(_position, index.toDouble());
+    _target = index.toDouble();
+    _wake();
     if (index != widget.selectedIndex) {
       FocusManager.instance.primaryFocus?.unfocus();
       widget.onDestinationSelected(index);
@@ -132,16 +201,24 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                         return;
                       }
                       _pointer = event.pointer;
+                      _tracker = VelocityTracker.withKind(event.kind);
                       _track(event, slot);
-                      _settle(_stretch, 1);
                     },
                     onPointerMove: (event) {
                       if (event.pointer == _pointer) _track(event, slot);
                     },
                     onPointerUp: (event) {
                       if (event.pointer != _pointer) return;
-                      _track(event, slot);
-                      _release(true);
+                      _raw = event.localPosition.dx / slot - .5;
+                      final speed =
+                          (event.timeStamp - _lastMove).inMilliseconds > 70
+                              ? 0.0
+                              : _tracker.getVelocity().pixelsPerSecond.dx;
+                      _release(
+                          true,
+                          speed.abs() < 320
+                              ? 0
+                              : (speed * .1 / slot).clamp(-.95, .95));
                     },
                     onPointerCancel: (event) {
                       if (event.pointer == _pointer) _release(false);
@@ -170,17 +247,26 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                           AnimatedBuilder(
                               animation: _motion,
                               builder: (_, __) {
-                                final stretch = _stretch.value.clamp(0.0, 1.1);
-                                final lensWidth =
-                                    (slot - 10 + slot * .11 * stretch)
-                                        .clamp(0.0, width);
-                                final x = ((_position.value + .5) * slot).clamp(
-                                    lensWidth / 2, width - lensWidth / 2);
+                                final lift = _lift.value.clamp(0.0, 1.0);
+                                final jelly = _jelly.value.clamp(-.25, 1.35);
+                                final lensWidth = (slot -
+                                        10 +
+                                        slot * (.11 * lift + .15 * jelly))
+                                    .clamp(0.0, width);
+                                final x = (_position.value + .5) * slot;
+                                final shader = _shader;
+                                if (shader != null) {
+                                  shader
+                                    ..setFloat(2, colors.primary.r)
+                                    ..setFloat(3, colors.primary.g)
+                                    ..setFloat(4, colors.primary.b)
+                                    ..setFloat(5, lift);
+                                }
                                 final lens = RRect.fromRectAndRadius(
                                     Rect.fromCenter(
                                         center: Offset(x, 32),
                                         width: lensWidth,
-                                        height: 52 + 19 * stretch),
+                                        height: 52 + 26 * lift - 6 * jelly),
                                     const Radius.circular(40));
                                 return Stack(
                                     clipBehavior: Clip.none,
@@ -198,10 +284,23 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                                       ClipPath(
                                           clipper: _LensClip(lens),
                                           child: Transform.scale(
-                                              scale: 1.06,
+                                              scale: 1.0 + .12 * lift,
                                               alignment: Alignment(
                                                   2 * x / width - 1, 0),
                                               child: tinted)),
+                                      if (shader != null && lensWidth > 0)
+                                        Positioned.fromRect(
+                                            rect: lens.outerRect,
+                                            child: IgnorePointer(
+                                                child: ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            40),
+                                                    child: BackdropFilter(
+                                                        filter: ui.ImageFilter
+                                                            .shader(shader),
+                                                        child: const SizedBox
+                                                            .expand())))),
                                     ]);
                               })
                         ]),
