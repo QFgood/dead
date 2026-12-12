@@ -15,7 +15,7 @@ import 'widgets/media_poster_card.dart';
 import 'widgets/scout_media_detail_page.dart';
 
 const _categories = ['movie', 'tv', 'anime'];
-const _titles = ['TMDB · 热门电影', 'TMDB · 热门剧集', 'AniList · 高分动漫'];
+const _titles = ['TMDB · 近期高分电影', 'TMDB · 近期高分剧集', 'AniList · 近期高分动漫'];
 const _tabs = [
   prism.NavigationDockDestination(
     label: '电影',

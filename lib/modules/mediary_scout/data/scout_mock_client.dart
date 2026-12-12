@@ -407,6 +407,7 @@ class ScoutMockClient implements ScoutClient {
       'error': 'HTTP 502',
     },
     {'key': 'agent', 'service': 'Agent API', 'configured': false, 'ok': false},
+    {'key': 'omdb', 'service': 'OMDb API', 'configured': true, 'ok': true},
   ];
 
   @override
