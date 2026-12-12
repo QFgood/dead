@@ -1,16 +1,17 @@
-<div align="center" width="100%">
-    <img src="./frontend/public/icon.svg" width="128" alt="" />
-</div>
+# dockge-o0521 (Unofficial Fork / 非官方个人修改版)
 
-# Dockge
+> **声明 / Notice**:
+> 本仓库是上游开源项目 **[louislam/dockge](https://github.com/louislam/dockge)** 的**非官方个人修改版（Unofficial Fork）**，用于个人自部署以及配合 DockDesk 移动端使用，与官方 Dockge 项目无任何隶属关系。
+>
+> This repository is an **unofficial personal fork** of **[louislam/dockge](https://github.com/louislam/dockge)** for self-hosting and DockDesk companion integration. It is not an official Dockge release.
+>
+> - **上游原项目 / Upstream**: https://github.com/louislam/dockge
+> - **开源许可 / License**: 完整保留上游的 [MIT License](LICENSE) 及原作者 `Copyright (c) 2023 Louis Lam` 版权声明。
+> - **相对上游的改动 / Changes from Upstream**: 扩展移动端系统监控接口、内置通知通道与 APK 更新中转等定制功能（详见 `git log`）。
 
-A fancy, easy-to-use and reactive self-hosted docker compose.yaml stack-oriented manager.
+---
 
-[![GitHub Repo stars](https://img.shields.io/github/stars/louislam/dockge?logo=github&style=flat)](https://github.com/louislam/dockge) [![Docker Pulls](https://img.shields.io/docker/pulls/louislam/dockge?logo=docker)](https://hub.docker.com/r/louislam/dockge/tags) [![Docker Image Version (latest semver)](https://img.shields.io/docker/v/louislam/dockge/latest?label=docker%20image%20ver.)](https://hub.docker.com/r/louislam/dockge/tags) [![GitHub last commit (branch)](https://img.shields.io/github/last-commit/louislam/dockge/master?logo=github)](https://github.com/louislam/dockge/commits/master/)
-
-<img src="https://github.com/louislam/dockge/assets/1336778/26a583e1-ecb1-4a8d-aedf-76157d714ad7" width="900" alt="" />
-
-View Video: https://youtu.be/AWAlOQeNpgU?t=48
+A self-hosted `compose.yaml` stack-oriented manager (modified from [louislam/dockge](https://github.com/louislam/dockge)).
 
 ## ⭐ Features
 
