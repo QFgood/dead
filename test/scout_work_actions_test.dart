@@ -41,6 +41,15 @@ final _partial = ScoutLibraryItem(
 );
 
 class _Client extends ScoutMockClient {
+  final metadataChecks = <bool>[];
+  Completer<List<Json>>? pendingHealth;
+
+  @override
+  Future<List<Json>> metadataHealth({bool refresh = false}) {
+    metadataChecks.add(refresh);
+    return pendingHealth?.future ?? super.metadataHealth(refresh: refresh);
+  }
+
   int checks = 0;
   bool legacy = false;
   @override
@@ -138,6 +147,41 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  testWidgets('metadata keeps the healthy source visible and retries independently',
+      (tester) async {
+    final client = _Client()..pendingHealth = Completer<List<Json>>();
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    expect(find.text('检测中...'), findsOneWidget);
+    client.pendingHealth!.complete([
+      {'service': 'TMDB', 'ok': false, 'latencyMs': 5000, 'error': '连接超时'},
+      {'service': 'AniList', 'ok': true, 'latencyMs': 123},
+    ]);
+    await tester.pumpAndSettle();
+    final colors = AppColors.of(tester.element(find.text('元数据连接')));
+    Color? dot(String key) =>
+        tester.widget<Icon>(find.byKey(ValueKey('service-$key'))).color;
+    expect(dot('TMDB'), colors.statusError);
+    expect(dot('AniList'), colors.statusRunning);
+    expect(find.text('AniList 123 ms'), findsOneWidget);
+    await tester.tap(find.text('TMDB 超时'));
+    await tester.pumpAndSettle();
+    expect(find.text('连接超时'), findsOneWidget);
+    client.pendingHealth = Completer<List<Json>>();
+    await tester.tap(find.text('AniList 123 ms'));
+    await tester.pumpAndSettle();
+    expect(find.text('检测中...'), findsOneWidget);
+    expect(client.metadataChecks, [false, true]);
+    expect(client.checks, 1);
+    client.pendingHealth!.complete([
+      {'service': 'TMDB', 'ok': true, 'latencyMs': 1200},
+      {'service': 'AniList', 'ok': true, 'latencyMs': 124},
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('TMDB 1200 ms'), findsOneWidget);
+  });
+
+
   testWidgets(
       'weekly schedule follows swipes and restores the filtered library',
       (tester) async {

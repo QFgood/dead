@@ -43,7 +43,6 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
   String? _type;
   List<ScoutSearchItem>? _items;
   List<String> _history = const [];
-  List<Json> _health = const [];
   Object? _error;
   int _request = 0;
   bool _loading = false, _submittingQuery = false;
@@ -84,14 +83,6 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     final saved = await ref.read(prefsStoreProvider).readJson(_historyKey);
     if (!mounted) return;
     setState(() => _history = jsonList(saved).whereType<String>().toList());
-    try {
-      final client =
-          await ref.read(scoutClientProvider(widget.instance).future);
-      final health = await client.metadataHealth();
-      if (mounted) setState(() => _health = health);
-    } catch (_) {
-      if (mounted) setState(() => _health = []);
-    }
   }
 
   @override
@@ -364,25 +355,10 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                         })
                 ]),
               ],
-              const SectionTitle('元数据连接'),
-              TactileCard(
-                  child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Wrap(
-                          spacing: 14,
-                          runSpacing: 7,
-                          children: _health.isEmpty
-                              ? [const Text('暂无连通状态')]
-                              : [
-                                  for (final service in _health)
-                                    Text(
-                                        '● ${jsonString(service['service'])} ${service['latencyMs'] ?? '—'} ms',
-                                        style: TextStyle(
-                                            color: service['ok'] == true
-                                                ? colors.statusRunning
-                                                : colors.statusError)),
-                                ]))),
-              if (widget.visible) _ServiceHealthCard(instance: widget.instance),
+              if (widget.visible) ...[
+                _ServiceHealthCard(instance: widget.instance, metadata: true),
+                _ServiceHealthCard(instance: widget.instance),
+              ],
             ] else ...[
               if (_source == ScoutSource.tmdb)
                 Align(
@@ -576,6 +552,18 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
   }
 }
 
+final _metadataRetry = StateProvider.autoDispose.family<int, ScoutInstance>(
+    (ref, instance) => 0);
+
+final _metadataHealth = FutureProvider.autoDispose
+    .family<List<Json>, ScoutInstance>((ref, instance) async {
+      final retry = ref.watch(_metadataRetry(instance));
+      final client = await ref.watch(scoutClientProvider(instance).future);
+      final services = await client.metadataHealth(refresh: retry > 0);
+      if (services.isEmpty) throw const NetworkException('元数据检测未返回结果');
+      return services;
+    });
+
 final _serviceHealth = FutureProvider.autoDispose
     .family<List<Json>, ScoutInstance>((ref, instance) async {
       final client = await ref.watch(scoutClientProvider(instance).future);
@@ -583,12 +571,13 @@ final _serviceHealth = FutureProvider.autoDispose
     });
 
 class _ServiceHealthCard extends ConsumerWidget {
-  const _ServiceHealthCard({required this.instance});
+  const _ServiceHealthCard({required this.instance, this.metadata = false});
+  final bool metadata;
   final ScoutInstance instance;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final provider = _serviceHealth(instance);
+    final provider = metadata ? _metadataHealth(instance) : _serviceHealth(instance);
     final result = ref.watch(provider);
     if (result.asData?.value.isEmpty == true && !result.isLoading) {
       return const SizedBox.shrink();
@@ -596,13 +585,20 @@ class _ServiceHealthCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('API 连接'),
+        SectionTitle(metadata ? '元数据连接' : 'API 连接'),
         TactileCard(
-          onTap: result.isLoading ? null : () => ref.invalidate(provider),
+          onTap: result.isLoading ? null : () {
+            if (metadata) {
+              ref.read(_metadataRetry(instance).notifier).state++;
+            } else {
+              ref.invalidate(provider);
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: result.when(
               skipLoadingOnRefresh: false,
+              skipLoadingOnReload: false,
               loading: () => const Text('检测中...'),
               error: (_, _) => const Text('检测失败，点击重试'),
               data: (services) => Wrap(
@@ -621,17 +617,24 @@ class _ServiceHealthCard extends ConsumerWidget {
 
   Widget _indicator(BuildContext context, Json service) {
     final colors = AppColors.of(context);
-    final configured = service['configured'] == true;
+    final configured = metadata || service['configured'] == true;
     final ok = service['ok'] == true;
     final name = jsonString(service['service']);
     final failed = configured && !ok;
+    final latency = service['latencyMs'];
+    var label = configured ? name : '$name (未配置)';
+    if (metadata && failed) {
+      label = '$name ${service['error'] == '连接超时' ? '超时' : '异常'}';
+    } else if (metadata && latency is num) {
+      label = '$name $latency ms';
+    }
     final status = !configured
         ? '未配置'
         : ok
         ? '正常'
         : '异常';
     return Semantics(
-      label: '$name，$status',
+      label: '$label，$status',
       excludeSemantics: true,
       button: failed,
       onTap: failed ? () => _showError(context, service) : null,
@@ -642,7 +645,7 @@ class _ServiceHealthCard extends ConsumerWidget {
           children: [
             Icon(
               Icons.circle,
-              key: ValueKey('service-${service['key']}'),
+              key: ValueKey('service-${service['key'] ?? name}'),
               size: 10,
               color: !configured
                   ? colors.textSecondary
@@ -651,7 +654,7 @@ class _ServiceHealthCard extends ConsumerWidget {
                   : colors.statusError,
             ),
             const SizedBox(width: 5),
-            Flexible(child: Text(configured ? name : '$name (未配置)')),
+            Flexible(child: Text(label)),
           ],
         ),
       ),
