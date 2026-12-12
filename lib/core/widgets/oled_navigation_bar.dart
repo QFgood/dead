@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
+import 'spring_segmented_control.dart';
 
 class OledNavigationBar extends StatefulWidget {
   const OledNavigationBar({
@@ -28,7 +29,7 @@ class _OledNavigationBarState extends State<OledNavigationBar>
 
   final _position = ValueNotifier(Offset.zero);
   late final _opacity = AnimationController(vsync: this);
-  late final _glowPainter = _TouchGlowPainter(_position, _opacity);
+
   int? _pointer;
   int? _previewIndex;
 
@@ -87,7 +88,7 @@ class _OledNavigationBarState extends State<OledNavigationBar>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    final highlight = dark ? const Color(0xFF3B82F6) : colors.primary;
+    final highlight = colors.primary;
     final inactiveIcon = dark ? const Color(0xFFD1D5DB) : colors.textSecondary;
     final inactiveText = dark ? const Color(0xFF8E8E93) : colors.textSecondary;
     return SafeArea(
@@ -139,8 +140,17 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
+                      Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 6),
+                          child: SlidingPill(
+                              index: _previewIndex ?? widget.selectedIndex,
+                              count: widget.destinations.length,
+                              color: highlight.withValues(alpha: .14))),
                       RepaintBoundary(
-                        child: CustomPaint(painter: _glowPainter),
+                        child: CustomPaint(
+                            painter: _TouchGlowPainter(
+                                _position, _opacity, highlight)),
                       ),
                       Row(children: [
                         for (var index = 0;
@@ -173,11 +183,12 @@ class _OledNavigationBarState extends State<OledNavigationBar>
 }
 
 class _TouchGlowPainter extends CustomPainter {
-  _TouchGlowPainter(this.position, this.opacity)
+  _TouchGlowPainter(this.position, this.opacity, this.color)
       : super(repaint: Listenable.merge([position, opacity]));
 
   final ValueListenable<Offset> position;
   final Animation<double> opacity;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -187,9 +198,9 @@ class _TouchGlowPainter extends CustomPainter {
     const radius = 64.0;
     final gradient = RadialGradient(
       colors: [
-        const Color(0xFF3B82F6).withValues(alpha: .55 * alpha),
-        const Color(0xFF2563EB).withValues(alpha: .25 * alpha),
-        const Color(0x002563EB),
+        color.withValues(alpha: .55 * alpha),
+        color.withValues(alpha: .25 * alpha),
+        color.withValues(alpha: 0),
       ],
       stops: const [0, .48, 1],
     );
@@ -205,7 +216,9 @@ class _TouchGlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TouchGlowPainter oldDelegate) =>
-      position != oldDelegate.position || opacity != oldDelegate.opacity;
+      color != oldDelegate.color ||
+      position != oldDelegate.position ||
+      opacity != oldDelegate.opacity;
 }
 
 class _Destination extends StatefulWidget {
@@ -254,17 +267,25 @@ class _DestinationState extends State<_Destination> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconTheme(
-                data: IconThemeData(
-                  color: widget.highlighted
-                      ? widget.highlight
-                      : widget.inactiveIcon,
-                  size: 22,
-                ),
-                child: widget.highlighted
-                    ? destination.selectedIcon ?? destination.icon
-                    : destination.icon,
-              ),
+              TweenAnimationBuilder<double>(
+                  tween: Tween(end: widget.selected ? 1.0 : 0.0),
+                  duration: MediaQuery.disableAnimationsOf(context) ||
+                          !widget.selected
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  builder: (_, value, child) => Transform.scale(
+                      scale: 1 + .14 * 4 * value * (1 - value), child: child),
+                  child: IconTheme(
+                    data: IconThemeData(
+                      color: widget.highlighted
+                          ? widget.highlight
+                          : widget.inactiveIcon,
+                      size: 22,
+                    ),
+                    child: widget.highlighted
+                        ? destination.selectedIcon ?? destination.icon
+                        : destination.icon,
+                  )),
               const SizedBox(height: 3),
               Text(
                 destination.label,

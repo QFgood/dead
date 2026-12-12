@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
+import '../../../../core/widgets/spring_segmented_control.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../../../core/storage/prefs_store.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -321,37 +322,26 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                         icon: const Icon(Icons.arrow_forward))),
                 onSubmitted: (_) => _search()),
             const SizedBox(height: 12),
-            Align(
-                alignment: Alignment.centerLeft,
-                child: SegmentedButton<ScoutSource>(
-                  segments: const [
-                    ButtonSegment(value: ScoutSource.tmdb, label: Text('TMDB')),
-                    ButtonSegment(
-                        value: ScoutSource.anilist, label: Text('AniList'))
-                  ],
-                  selected: {_source},
-                  onSelectionChanged: (values) {
-                    setState(() => _source = values.single);
+            SpringSegmentedControl<ScoutSource>(
+                options: const {
+                  ScoutSource.tmdb: 'TMDB',
+                  ScoutSource.anilist: 'AniList'
+                },
+                value: _source,
+                onChanged: (value) {
+                  setState(() => _source = value);
+                  _search();
+                }),
+            if (_source == ScoutSource.tmdb) ...[
+              const SizedBox(height: 8),
+              SpringSegmentedControl<String?>(
+                  options: const {null: '全部', 'movie': '电影', 'tv': '剧集'},
+                  value: _type,
+                  onChanged: (type) {
+                    setState(() => _type = type);
                     _search();
-                  },
-                )),
-            if (_source == ScoutSource.tmdb)
-              Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Wrap(spacing: 8, children: [
-                    for (final (label, type) in const [
-                      ('全部', null),
-                      ('电影', 'movie'),
-                      ('剧集', 'tv')
-                    ])
-                      ChoiceChip(
-                          label: Text(label),
-                          selected: _type == type,
-                          onSelected: (_) {
-                            setState(() => _type = type);
-                            _search();
-                          }),
-                  ])),
+                  }),
+            ],
             const SizedBox(height: 12),
             if (_loading)
               const ScoutFeedback()
@@ -413,12 +403,14 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
+              final tag = ('search', item.key, index);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: StaggeredEntrance(
                   key: ValueKey(item.key),
                   index: index,
                   child: TactileCard(
+                      onTap: () => _openWork(item, tag),
                       child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Row(
@@ -427,7 +419,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                               SizedBox(
                                   width: 74,
                                   child: Hero(
-                                    tag: _heroTag(item),
+                                    tag: tag,
                                     child: MediaPoster(item.poster,
                                         instance: widget.instance,
                                         prefix: prefix),
@@ -443,7 +435,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                         alignment: Alignment.centerRight,
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
-                                              color: const Color(0xFF26262A),
+                                              color: colors.bgSurfaceElevated,
                                               borderRadius:
                                                   BorderRadius.circular(12)),
                                           child: Padding(
@@ -451,9 +443,10 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                                 horizontal: 8, vertical: 4),
                                             child: Text(
                                                 '上次保存 ${scoutCalendarDate(date)}',
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                     fontSize: 11,
-                                                    color: Color(0xFFD1D5DB))),
+                                                    color:
+                                                        colors.textSecondary)),
                                           ),
                                         ),
                                       ),
@@ -478,7 +471,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis),
                                     const SizedBox(height: 6),
-                                    _acquireButton(item),
+                                    _acquireButton(item, tag),
                                   ])),
                             ],
                           ))),
@@ -491,7 +484,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     ]);
   }
 
-  Widget _acquireButton(ScoutSearchItem item) {
+  Widget _acquireButton(ScoutSearchItem item, Object tag) {
     final series = item.hasAniListSeries;
     final busy = _submittingKeys.contains(item.key) ||
         (!series &&
@@ -514,7 +507,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
       onPressed: busy
           ? null
           : !series && (acquired || missing)
-              ? () => _openWork(item)
+              ? () => _openWork(item, tag)
               : () => _acquire(item: item),
       icon: busy
           ? SizedBox.square(
@@ -540,9 +533,17 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     );
   }
 
-  String _heroTag(ScoutSearchItem item) => 'scout-search:${item.key}';
-
-  Future<void> _openWork(ScoutSearchItem item) async {
+  Future<void> _openWork(ScoutSearchItem item, Object tag) async {
+    if (item.libraryStatus != ScoutLibraryStatus.acquired &&
+        item.libraryStatus != ScoutLibraryStatus.missing) {
+      await Navigator.of(context).push(CupertinoPageRoute<void>(
+          builder: (_) => ScoutMediaDetailPage(
+              instance: widget.instance,
+              items: [ScoutLibraryItem(media: item)],
+              heroTag: tag,
+              preview: true)));
+      return;
+    }
     try {
       final library =
           await ref.read(scoutLibraryProvider(widget.instance).future);
@@ -564,7 +565,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
         builder: (_) => ScoutMediaDetailPage(
             instance: widget.instance,
             items: matched,
-            heroTag: _heroTag(item),
+            heroTag: tag,
             onCleaned: widget.onWorkCleaned),
       ));
       if (mounted) await _search(silent: true);

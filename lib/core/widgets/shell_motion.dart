@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Keeps every tab mounted while painting and animating only the selected tab.
+/// Keeps inactive pages mounted and silences their tickers.
 class FadeIndexedStack extends StatefulWidget {
   const FadeIndexedStack(
       {super.key, required this.index, required this.children});
@@ -18,20 +18,28 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
     duration: const Duration(milliseconds: 200),
     value: 1,
   );
-  late final _opacity =
-      _controller.drive(CurveTween(curve: Curves.easeOutCubic));
-  late final _offset = _opacity.drive(
-    Tween(begin: const Offset(0, .018), end: Offset.zero),
-  );
+  int? _outgoing;
+  late final _opacity = _controller.drive(
+      CurveTween(curve: const Interval(.3, 1, curve: Curves.easeOutCubic)));
+  late final _exit = _controller
+      .drive(CurveTween(curve: const Interval(0, .3)))
+      .drive(Tween(begin: 1.0, end: 0.0));
+  late final _scale = _opacity.drive(Tween(begin: .97, end: 1.0));
 
   @override
   void didUpdateWidget(covariant FadeIndexedStack oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index != widget.index) {
       if (MediaQuery.disableAnimationsOf(context)) {
+        _outgoing = null;
         _controller.value = 1;
       } else {
-        _controller.forward(from: 0);
+        _outgoing = oldWidget.index;
+        _controller.forward(from: 0).then((_) {
+          if (mounted && _controller.isCompleted) {
+            setState(() => _outgoing = null);
+          }
+        });
       }
     }
   }
@@ -43,29 +51,26 @@ class _FadeIndexedStackState extends State<FadeIndexedStack>
   }
 
   @override
-  Widget build(BuildContext context) => IndexedStack(
-        index: widget.index,
-        children: [
-          for (var i = 0; i < widget.children.length; i++)
-            TickerMode(
-              enabled: i == widget.index,
-              child: HeroMode(
-                enabled: i == widget.index,
-                child: FadeTransition(
-                  opacity: i == widget.index
-                      ? _opacity
-                      : const AlwaysStoppedAnimation(1.0),
-                  child: SlideTransition(
-                    position: i == widget.index
-                        ? _offset
-                        : const AlwaysStoppedAnimation(Offset.zero),
-                    child: widget.children[i],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        for (var i = 0; i < widget.children.length; i++)
+          Offstage(
+              offstage: i != widget.index && i != _outgoing,
+              child: IgnorePointer(
+                  ignoring: i != widget.index,
+                  child: ExcludeSemantics(
+                      excluding: i != widget.index,
+                      child: TickerMode(
+                          enabled: i == widget.index,
+                          child: HeroMode(
+                              enabled: i == widget.index,
+                              child: FadeTransition(
+                                  opacity: i == widget.index ? _opacity : _exit,
+                                  child: ScaleTransition(
+                                      scale: i == widget.index
+                                          ? _scale
+                                          : const AlwaysStoppedAnimation(1.0),
+                                      child: widget.children[i])))))))
+      ]);
 }
 
 class StaggeredEntrance extends StatelessWidget {

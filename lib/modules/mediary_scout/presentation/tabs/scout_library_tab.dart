@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_widgets.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
 import '../../../../core/widgets/tactile_card.dart';
+import '../../../../core/widgets/spring_segmented_control.dart';
 import '../../data/models/scout_library_item.dart';
 import '../../data/models/scout_schedule.dart';
 import '../scout_providers.dart';
@@ -102,7 +103,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
             heroTag: heroTag ?? key)));
   }
 
-  Future<void> _openScheduledWork(ScoutScheduleItem episode) async {
+  Future<void> _openScheduledWork(ScoutScheduleItem episode, Object tag) async {
     try {
       final items =
           await ref.read(scoutLibraryProvider(widget.instance).future);
@@ -116,7 +117,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
         showMessage(context, '该作品已不在当前媒体库。');
         return;
       }
-      _open(item, items, heroTag: Object());
+      _open(item, items, heroTag: tag);
     } catch (error) {
       if (mounted) showFailure(context, error);
     }
@@ -132,16 +133,11 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
         child: Row(children: [
           Expanded(
-              child: Text(_showSchedule ? '追剧表' : '媒体库',
-                  style: Theme.of(context).textTheme.headlineSmall)),
-          OutlinedButton.icon(
-            key: const ValueKey('scout-library-section'),
-            icon: Icon(_showSchedule
-                ? Icons.video_library_outlined
-                : Icons.calendar_view_week_outlined),
-            label: Text(_showSchedule ? '媒体库' : '追剧表'),
-            onPressed: _switchSection,
-          ),
+              child: SpringSegmentedControl<bool>(
+                  key: const ValueKey('scout-library-section'),
+                  value: _showSchedule,
+                  options: const {false: '媒体库', true: '追剧表'},
+                  onChanged: (_) => _switchSection())),
           if (!_showSchedule)
             IconButton(
               tooltip: grid ? '切换列表' : '切换网格',
@@ -183,20 +179,20 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                 onChanged: (value) =>
                     setState(() => _query = value.trim().toLowerCase())),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, children: [
-              for (final label in const ['全部', '电影', '剧集', '动漫'])
-                ChoiceChip(
-                    label: Text(label),
-                    selected: _category == label,
-                    onSelected: (_) => setState(() => _category = label)),
-            ]),
-            Wrap(spacing: 6, children: [
-              for (final label in const ['全部', '已完结', '追更中', '有缺集'])
-                FilterChip(
-                    label: Text(label == '全部' ? '全部状态' : label),
-                    selected: _status == label,
-                    onSelected: (_) => setState(() => _status = label)),
-            ]),
+            SpringSegmentedControl<String>(
+                value: _category,
+                options: const {'全部': '全部', '电影': '电影', '剧集': '剧集', '动漫': '动漫'},
+                onChanged: (label) => setState(() => _category = label)),
+            const SizedBox(height: 8),
+            SpringSegmentedControl<String>(
+                value: _status,
+                options: const {
+                  '全部': '全部状态',
+                  '已完结': '已完结',
+                  '追更中': '追更中',
+                  '有缺集': '有缺集'
+                },
+                onChanged: (label) => setState(() => _status = label)),
             const SizedBox(height: 12),
           ])),
       SliverPadding(

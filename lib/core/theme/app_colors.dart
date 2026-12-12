@@ -48,6 +48,19 @@ class AppColors {
     statusError: Color(0xFFF87171),
   );
 
-  static AppColors of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static AppColors of(BuildContext context) {
+    final theme = Theme.of(context);
+    final base = theme.brightness == Brightness.dark ? dark : light;
+    return AppColors(
+        bgCanvas: base.bgCanvas,
+        bgSurface: base.bgSurface,
+        bgSurfaceElevated: base.bgSurfaceElevated,
+        borderSubtle: base.borderSubtle,
+        primary: theme.colorScheme.primary,
+        textPrimary: base.textPrimary,
+        textSecondary: base.textSecondary,
+        statusRunning: base.statusRunning,
+        statusError: base.statusError,
+        statusWarning: base.statusWarning);
+  }
 }

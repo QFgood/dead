@@ -18,7 +18,7 @@ class ScoutWeeklySchedule extends ConsumerStatefulWidget {
 
   final ScoutInstance instance;
   final VoidCallback settings;
-  final ValueChanged<ScoutScheduleItem> openWork;
+  final void Function(ScoutScheduleItem, Object) openWork;
 
   @override
   ConsumerState<ScoutWeeklySchedule> createState() =>
@@ -223,16 +223,18 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
                 itemCount: entries.length,
                 itemBuilder: (context, row) {
                   final item = entries[row];
+                  final tag = ('schedule', date, item.libraryId, row);
                   return RepaintBoundary(
                       child: Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _EpisodeCard(
+                        heroTag: tag,
                         item: item,
                         today: today,
                         now: now,
                         instance: widget.instance,
                         prefix: prefix,
-                        onTap: () => widget.openWork(item)),
+                        onTap: () => widget.openWork(item, tag)),
                   ));
                 },
               );
@@ -256,7 +258,9 @@ class _EpisodeCard extends StatelessWidget {
       required this.now,
       required this.instance,
       required this.prefix,
+      required this.heroTag,
       required this.onTap});
+  final Object heroTag;
 
   final ScoutScheduleItem item;
   final String today, prefix;
@@ -298,8 +302,10 @@ class _EpisodeCard extends StatelessWidget {
         child: Row(children: [
           SizedBox(
               width: 46,
-              child: MediaPoster(item.poster,
-                  instance: instance, prefix: prefix, cacheWidth: 240)),
+              child: Hero(
+                  tag: heroTag,
+                  child: MediaPoster(item.poster,
+                      instance: instance, prefix: prefix, cacheWidth: 240))),
           const SizedBox(width: 10),
           Expanded(
               child: Column(

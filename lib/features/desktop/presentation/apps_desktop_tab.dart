@@ -80,7 +80,10 @@ class AppsDesktopTab extends ConsumerWidget {
                             style:
                                 const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text('${app.stackName} · ${_endpoint(app)}',
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: colors.textSecondary)),
                         trailing: const ListEndBadge.chevron(),
                       ),
                     ),
@@ -98,7 +101,7 @@ class AppsDesktopTab extends ConsumerWidget {
                   crossAxisCount: width >= 360 ? 3 : 2,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 118,
+                  mainAxisExtent: 144,
                 ),
                 itemCount: apps.length,
                 itemBuilder: (context, index) {
@@ -126,8 +129,9 @@ class AppsDesktopTab extends ConsumerWidget {
                                       .titleSmall
                                       ?.copyWith(fontWeight: FontWeight.w700)),
                               const SizedBox(height: 3),
-                              Text(app.stackName,
-                                  maxLines: 1,
+                              Text('${app.stackName} · ${_endpoint(app)}',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       color: colors.textSecondary,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/accent.dart';
 import 'core/theme/system_overlays.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/desktop/presentation/widgets/ntfy_app_bridge.dart';
@@ -14,11 +15,12 @@ class DockDeskApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    final accent = ref.watch(accentProvider).valueOrNull ?? Accent.blue;
     return MaterialApp.router(
       title: 'DockDesk',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: AppTheme.forAccent(Brightness.light, accent),
+      darkTheme: AppTheme.forAccent(Brightness.dark, accent),
       themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark,
       scrollBehavior: const _DockDeskScrollBehavior(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(

@@ -126,6 +126,10 @@ void main() {
     expect(find.text('容器'), findsNothing);
     expect(find.text('alist'), findsNothing);
     expect(find.textContaining('其他 Docker 服务'), findsNothing);
+    expect(find.text('192.168.1.10:5001'), findsOneWidget);
+    expect(find.text('HomeLab-NAS'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('mediary-scout · :18080')).overflow,
+        isNot(TextOverflow.ellipsis));
     final address = tester.widget<Text>(find.text('192.168.1.10:5001'));
     expect(address.maxLines, 1);
     expect(address.overflow, TextOverflow.ellipsis);

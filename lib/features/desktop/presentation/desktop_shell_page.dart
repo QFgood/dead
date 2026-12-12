@@ -76,7 +76,9 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
           onPressed: busy ? null : () => _chooseNode(node),
           icon: const Icon(Icons.dns_outlined),
           label: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: Text(node.label, overflow: TextOverflow.ellipsis)),
+            Flexible(
+                child: Text(node.address,
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
             const Icon(Icons.expand_more, size: 18),
           ]),
         ),
