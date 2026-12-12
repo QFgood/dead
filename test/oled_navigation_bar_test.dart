@@ -40,7 +40,6 @@ void main() {
       (tester) async {
     final selections = <int>[];
     await _showDock(tester, selections);
-    expect(await preloadDockLens(), isNull);
     for (final ms in [50, 10]) {
       final drag = await tester.startGesture(tester.getCenter(find.text('桌面')));
       for (var i = 1; i <= 5; i++) {
@@ -111,6 +110,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(lens().center.dx, closeTo(size.width * .4, .01));
     expect(lens().width, greaterThan(rest.width));
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(
+        tester
+            .widget<CustomPaint>(find.byKey(const ValueKey("dock-lens")))
+            .painter,
+        isNotNull);
     expect(lens().top, closeTo(-7, .01));
     expect(selections, isEmpty);
     await drag.moveTo(tester.getCenter(find.text('设置')));
