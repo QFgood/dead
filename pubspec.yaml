@@ -1,7 +1,7 @@
 name: dockdesk
 description: Native mobile dashboard for private Docker services.
 publish_to: none
-version: 0.1.30+4033
+version: 0.1.31+4034
 environment:
   sdk: ^3.5.0
 dependencies:
@@ -31,6 +31,8 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
+  shaders:
+    - shaders/liquid_glass_lens.frag
   uses-material-design: true
   assets:
     - assets/scout/
