@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
@@ -271,7 +271,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
           builder: (context) => SafeArea(
                 child: ListView.builder(
                   shrinkWrap: true,
-                  cacheExtent: 800,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(800),
                   padding: const EdgeInsets.all(16),
                   itemCount: candidates.isEmpty ? 2 : candidates.length + 1,
                   itemBuilder: (context, index) {
@@ -302,7 +302,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
             'https://image.tmdb.org/t/p/w342';
     final padding = shellListPadding(context);
     final items = !_loading && _error == null ? _items : null;
-    return CustomScrollView(cacheExtent: 800, slivers: [
+    return CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(800), slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [

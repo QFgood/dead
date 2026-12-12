@@ -1,10 +1,15 @@
 name: dockdesk
 description: Native mobile dashboard for private Docker services.
 publish_to: none
-version: 0.1.32+4035
+version: 0.1.33+4036
 environment:
-  sdk: ^3.5.0
+  sdk: '>=3.10.0 <4.0.0'
+  flutter: '>=3.50.0'
 dependencies:
+  prism_ui:
+    git:
+      url: https://github.com/chen08209/prism_ui.git
+      ref: 54d965df44e240c26b9d41460cd0b37fb86d2126
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
@@ -22,10 +27,12 @@ dependencies:
   path_provider: ^2.1.5
   pub_semver: ^2.1.5
   url_launcher: ^6.3.1
-  intl: ^0.19.0
+  intl: ^0.20.2
   flutter_local_notifications: 19.4.2
   flutter_foreground_task: 9.1.0
   web_socket_channel: ^3.0.3
+  material_ui: ^1.1.0
+  cupertino_ui: ^1.1.8
 dev_dependencies:
   flutter_test:
     sdk: flutter

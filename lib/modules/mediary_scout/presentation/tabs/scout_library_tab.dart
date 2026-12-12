@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -169,7 +169,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
     final padding = shellListPadding(context, top: 8);
-    return CustomScrollView(cacheExtent: 800, slivers: [
+    return CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(800), slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [

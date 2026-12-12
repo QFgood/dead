@@ -60,7 +60,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.29.3'
+          flutter-version: '3.50.1'
           cache: true
 
       - name: Get Flutter dependencies
@@ -138,7 +138,7 @@ jobs:
             exit 1
           fi
           # Start above legacy split APK codes and keep both downloadable variants upgrade-compatible.
-          # Flutter 3.29 adds 2000 to the arm64 output when --split-per-abi is enabled.
+          # Flutter adds 2000 to the arm64 output when --split-per-abi is enabled.
           build_number=$((4000 + GITHUB_RUN_NUMBER))
           arm64_build_number=$((build_number - 2000))
           mkdir -p dist

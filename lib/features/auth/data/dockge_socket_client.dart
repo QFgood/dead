@@ -122,7 +122,7 @@ class DockgeSocketClient implements DockgeClient {
       final ack = await _agent('requestStackList');
       if (ack['ok'] != true) throw const NetworkException('获取 Stack 列表失败。');
       final stacks = await response.future.timeout(_timeout);
-      return Future.wait(stacks.entries.map((entry) async {
+      return await Future.wait(stacks.entries.map((entry) async {
         final stack = {...jsonMap(entry.value), 'name': entry.key};
         Json details;
         try {
