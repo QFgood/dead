@@ -118,7 +118,7 @@ final scoutReadProvider = FutureProvider.autoDispose
 });
 
 final scoutPosterAuthRevisionProvider =
-    StateProvider.autoDispose.family<int, ScoutInstance>((ref, instance) => 0);
+    StateProvider.family<int, ScoutInstance>((ref, instance) => 0);
 
 final scoutPosterPrefixProvider = FutureProvider.autoDispose
     .family<String, ScoutInstance>((ref, instance) async {

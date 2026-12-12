@@ -37,5 +37,18 @@ class _DockDeskScrollBehavior extends MaterialScrollBehavior {
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+      getPlatform(context) == TargetPlatform.android
+          ? const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
+          : const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics());
+
+  @override
+  Widget buildOverscrollIndicator(
+      BuildContext context, Widget child, ScrollableDetails details) {
+    if (getPlatform(context) != TargetPlatform.android) {
+      return super.buildOverscrollIndicator(context, child, details);
+    }
+    return StretchingOverscrollIndicator(
+        axisDirection: details.direction, child: child);
+  }
 }

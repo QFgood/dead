@@ -61,7 +61,7 @@ class ScoutNotificationsTab extends ConsumerWidget {
           await ref.read(scoutNotificationsProvider(instance).future);
         } catch (_) {}
       },
-      child: CustomScrollView(cacheExtent: 400, slivers: [
+      child: CustomScrollView(cacheExtent: 800, slivers: [
         SliverPadding(
             padding: padding.copyWith(bottom: 0),
             sliver: SliverToBoxAdapter(

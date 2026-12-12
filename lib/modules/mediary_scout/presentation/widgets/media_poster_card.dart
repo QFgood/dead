@@ -1,3 +1,4 @@
+import '../../../../features/auth/presentation/auth_controller.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,14 +11,17 @@ import '../../data/scout_api_client.dart';
 import '../../data/scout_poster.dart';
 import '../scout_providers.dart';
 
-final _posterHeaders = FutureProvider.autoDispose
-    .family<Map<String, String>, ({ScoutInstance instance, Uri uri})>(
-        (ref, request) async {
-  ref.watch(scoutPosterAuthRevisionProvider(request.instance));
-  final client = await ref.watch(scoutClientProvider(request.instance).future);
-  return client is ScoutApiClient
-      ? client.posterHeaders(request.uri)
-      : const {};
+// The shell keeps the client alive. All proxy images share the same cookie path.
+final _posterHeaders =
+    FutureProvider.family<Map<String, String>, ScoutInstance>(
+        (ref, instance) async {
+  ref.watch(authProvider);
+  ref.watch(scoutPosterAuthRevisionProvider(instance));
+  final client = await ref.read(scoutClientProvider(instance).future);
+  if (client is! ScoutApiClient) return const {};
+  final base = Uri.parse(instance.url);
+  return client.posterHeaders(base.replace(
+      path: "${base.path.replaceFirst(RegExp(r'/+$'), '')}/api/tmdb-image"));
 });
 
 class MediaPoster extends ConsumerWidget {
@@ -41,6 +45,9 @@ class MediaPoster extends ConsumerWidget {
     Widget network(Uri url, {Map<String, String>? headers, Widget? fallback}) =>
         CachedNetworkImage(
           imageUrl: url.toString(),
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
+          placeholderFadeInDuration: Duration.zero,
           httpHeaders: headers,
           memCacheWidth: cacheWidth,
           filterQuality: FilterQuality.low,
@@ -69,8 +76,7 @@ class MediaPoster extends ConsumerWidget {
       if (proxy == null) {
         content = fallback;
       } else {
-        final credentials =
-            ref.watch(_posterHeaders((instance: instance, uri: proxy)));
+        final credentials = ref.watch(_posterHeaders(instance));
         content = credentials.when(
             data: (headers) =>
                 network(proxy, headers: headers, fallback: fallback),

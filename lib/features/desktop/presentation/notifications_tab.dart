@@ -107,7 +107,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
           // The provider exposes the failure in the tab.
         }
       },
-      child: CustomScrollView(cacheExtent: 400, slivers: [
+      child: CustomScrollView(cacheExtent: 800, slivers: [
         SliverPadding(
           padding:
               EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, 0),

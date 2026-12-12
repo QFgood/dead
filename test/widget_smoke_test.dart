@@ -94,9 +94,8 @@ void main() {
         const FakeAccessibilityFeatures();
     await _loginDemo(tester);
     final navigation = find.byType(OledNavigationBar);
-    final glow =
-        find.descendant(of: navigation, matching: find.byType(CustomPaint));
-    expect(glow, paintsNothing);
+    final glow = find.byKey(const ValueKey('dock-lens'));
+    expect(glow, findsOneWidget);
     expect(Theme.of(tester.element(navigation)).scaffoldBackgroundColor,
         Colors.black);
     await tester.pump(const Duration(milliseconds: 700));
@@ -104,7 +103,7 @@ void main() {
 
     await _tapTab(tester, '设置');
     expect(tester.widget<OledNavigationBar>(navigation).selectedIndex, 2);
-    expect(glow, paintsNothing);
+    expect(glow, findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 

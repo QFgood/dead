@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'dart:ui' show ImageFilter;
+import 'package:flutter/physics.dart';
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
-import 'spring_segmented_control.dart';
 
 class OledNavigationBar extends StatefulWidget {
   const OledNavigationBar({
@@ -23,292 +23,309 @@ class OledNavigationBar extends StatefulWidget {
 }
 
 class _OledNavigationBarState extends State<OledNavigationBar>
-    with SingleTickerProviderStateMixin {
-  static const _height = 64.0;
-  static const _borderRadius = BorderRadius.all(Radius.circular(32));
-
-  final _position = ValueNotifier(Offset.zero);
-  late final _opacity = AnimationController(vsync: this);
-
+    with TickerProviderStateMixin {
+  late final _position = AnimationController.unbounded(
+      vsync: this, value: widget.selectedIndex.toDouble());
+  late final _stretch = AnimationController.unbounded(vsync: this);
+  late final _motion = Listenable.merge([_position, _stretch]);
+  static const _spring =
+      SpringDescription(mass: 1, stiffness: 460, damping: 36);
+  static final _blur = ImageFilter.blur(sigmaX: 16, sigmaY: 16);
   int? _pointer;
-  int? _previewIndex;
+  int? _preview;
 
   @override
   void dispose() {
-    _opacity.dispose();
     _position.dispose();
+    _stretch.dispose();
     super.dispose();
   }
 
-  int _track(Offset position, double width) {
-    final x = position.dx.clamp(0.0, width);
-    final y = position.dy.clamp(0.0, _height);
-    _position.value = Offset(x, y);
-    final count = widget.destinations.length;
-    return (x / width * count).floor().clamp(0, count - 1);
+  void _settle(AnimationController controller, double target) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (controller.value - target).abs() < .001) {
+      controller.value = target;
+      return;
+    }
+    controller
+        .animateWith(SpringSimulation(_spring, controller.value, target, 0))
+        .then((_) {
+      if (mounted) controller.value = target;
+    });
   }
 
-  void _preview(int index) {
-    if (index == (_previewIndex ?? widget.selectedIndex)) return;
-    HapticFeedback.selectionClick();
-    setState(() => _previewIndex = index);
-  }
-
-  void _select(int index) {
-    if (index == widget.selectedIndex) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    widget.onDestinationSelected(index);
-  }
-
-  void _activate(int index) {
-    if (_pointer != null || index == widget.selectedIndex) return;
-    HapticFeedback.selectionClick();
-    _select(index);
-  }
-
-  void _fadeTo(double target, Duration duration) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _opacity.value = target;
-    } else {
-      _opacity.animateTo(target, duration: duration, curve: Curves.easeOut);
+  @override
+  void didUpdateWidget(OledNavigationBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_pointer == null && oldWidget.selectedIndex != widget.selectedIndex) {
+      _settle(_position, widget.selectedIndex.toDouble());
     }
   }
 
-  void _finish([int? index]) {
-    if (index != null && index != (_previewIndex ?? widget.selectedIndex)) {
+  void _track(PointerEvent event, double slot) {
+    final position = (event.localPosition.dx / slot - .5)
+        .clamp(0.0, widget.destinations.length - 1.0);
+    _position.value = position;
+    final index = position.round();
+    if (index != (_preview ?? widget.selectedIndex)) {
       HapticFeedback.selectionClick();
     }
+    _preview = index;
+  }
+
+  void _release(bool commit) {
+    final index = commit ? _preview! : widget.selectedIndex;
     _pointer = null;
-    if (_previewIndex != null) setState(() => _previewIndex = null);
-    _fadeTo(0, const Duration(milliseconds: 220));
-    if (index != null) _select(index);
+    _preview = null;
+    _settle(_stretch, 0);
+    _settle(_position, index.toDouble());
+    if (index != widget.selectedIndex) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      widget.onDestinationSelected(index);
+    }
+  }
+
+  Widget _items(BuildContext context, bool active) {
+    final colors = AppColors.of(context);
+    final row = Row(children: [
+      for (final (index, destination) in widget.destinations.indexed)
+        Expanded(
+            child: _Destination(
+                destination: destination,
+                active: active,
+                selected: index == widget.selectedIndex,
+                onActivate: () {
+                  if (index == widget.selectedIndex || _pointer != null) return;
+                  HapticFeedback.selectionClick();
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  widget.onDestinationSelected(index);
+                },
+                colors: colors))
+    ]);
+    return RepaintBoundary(
+        child:
+            active ? ExcludeSemantics(child: IgnorePointer(child: row)) : row);
   }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    final highlight = colors.primary;
-    final inactiveIcon = dark ? const Color(0xFFD1D5DB) : colors.textSecondary;
-    final inactiveText = dark ? const Color(0xFF8E8E93) : colors.textSecondary;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(32));
     return RepaintBoundary(
         child: SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: ClipRRect(
-        clipBehavior: Clip.hardEdge,
-        key: const ValueKey('oled-dock-surface'),
-        borderRadius: _borderRadius,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: _borderRadius,
-            border: Border.all(
-              color: dark ? const Color(0x1FFFFFFF) : colors.borderSubtle,
-            ),
-          ),
-          child: ColoredBox(
-            color: dark ? const Color(0xFF141416) : colors.bgSurface,
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: SizedBox(
-              height: _height,
-              child: LayoutBuilder(builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                return Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (event) {
-                    if (_pointer != null ||
-                        event.buttons != kPrimaryButton ||
-                        widget.destinations.isEmpty ||
-                        width <= 0) {
-                      return;
-                    }
-                    _pointer = event.pointer;
-                    _preview(_track(event.localPosition, width));
-                    _fadeTo(1, const Duration(milliseconds: 100));
-                  },
-                  onPointerMove: (event) {
-                    if (event.pointer == _pointer) {
-                      _preview(_track(event.localPosition, width));
-                    }
-                  },
-                  onPointerUp: (event) {
-                    if (event.pointer == _pointer) {
-                      _finish(_track(event.localPosition, width));
-                    }
-                  },
-                  onPointerCancel: (event) {
-                    if (event.pointer == _pointer) _finish();
-                  },
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 6),
-                          child: SlidingPill(
-                              index: _previewIndex ?? widget.selectedIndex,
-                              count: widget.destinations.length,
-                              color: highlight.withValues(alpha: .14))),
-                      RepaintBoundary(
-                        child: CustomPaint(
-                            painter: _TouchGlowPainter(
-                                _position, _opacity, highlight)),
-                      ),
-                      Row(children: [
-                        for (var index = 0;
-                            index < widget.destinations.length;
-                            index++)
-                          Expanded(
-                            child: _Destination(
-                              destination: widget.destinations[index],
-                              selected: widget.selectedIndex == index,
-                              highlighted:
-                                  (_previewIndex ?? widget.selectedIndex) ==
-                                      index,
-                              highlight: highlight,
-                              inactiveIcon: inactiveIcon,
-                              inactiveText: inactiveText,
-                              onActivate: () => _activate(index),
-                            ),
-                          ),
-                      ]),
-                    ],
-                  ),
-                );
-              }),
-            ),
-          ),
-        ),
-      ),
-    ));
+                height: 64,
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final slot = width / widget.destinations.length;
+                  final base = _items(context, false);
+                  final tinted = _items(context, true);
+                  return Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (event) {
+                      if (_pointer != null ||
+                          event.buttons != kPrimaryButton ||
+                          slot <= 0) {
+                        return;
+                      }
+                      _pointer = event.pointer;
+                      _track(event, slot);
+                      _settle(_stretch, 1);
+                    },
+                    onPointerMove: (event) {
+                      if (event.pointer == _pointer) _track(event, slot);
+                    },
+                    onPointerUp: (event) {
+                      if (event.pointer != _pointer) return;
+                      _track(event, slot);
+                      _release(true);
+                    },
+                    onPointerCancel: (event) {
+                      if (event.pointer == _pointer) _release(false);
+                    },
+                    child: Stack(
+                        clipBehavior: Clip.none,
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                              key: const ValueKey('oled-dock-surface'),
+                              borderRadius: radius,
+                              clipBehavior: Clip.hardEdge,
+                              child: BackdropFilter(
+                                  filter: _blur,
+                                  child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                          color: colors.bgSurface.withValues(
+                                              alpha: dark ? .78 : .82),
+                                          borderRadius: radius,
+                                          border: Border.all(
+                                              color: colors.textPrimary
+                                                  .withValues(
+                                                      alpha: dark
+                                                          ? .15
+                                                          : .12)))))),
+                          AnimatedBuilder(
+                              animation: _motion,
+                              builder: (_, __) {
+                                final stretch = _stretch.value.clamp(0.0, 1.1);
+                                final lensWidth =
+                                    (slot - 10 + slot * .11 * stretch)
+                                        .clamp(0.0, width);
+                                final x = ((_position.value + .5) * slot).clamp(
+                                    lensWidth / 2, width - lensWidth / 2);
+                                final lens = RRect.fromRectAndRadius(
+                                    Rect.fromCenter(
+                                        center: Offset(x, 32),
+                                        width: lensWidth,
+                                        height: 52 + 19 * stretch),
+                                    const Radius.circular(40));
+                                return Stack(
+                                    clipBehavior: Clip.none,
+                                    fit: StackFit.expand,
+                                    children: [
+                                      ClipPath(
+                                          clipper:
+                                              _LensClip(lens, outside: true),
+                                          child: base),
+                                      IgnorePointer(
+                                          child: CustomPaint(
+                                              key: const ValueKey('dock-lens'),
+                                              painter: _LensPainter(
+                                                  lens, colors.primary, dark))),
+                                      ClipPath(
+                                          clipper: _LensClip(lens),
+                                          child: Transform.scale(
+                                              scale: 1.06,
+                                              alignment: Alignment(
+                                                  2 * x / width - 1, 0),
+                                              child: tinted)),
+                                    ]);
+                              })
+                        ]),
+                  );
+                }))));
   }
 }
 
-class _TouchGlowPainter extends CustomPainter {
-  _TouchGlowPainter(this.position, this.opacity, this.color)
-      : super(repaint: Listenable.merge([position, opacity]));
+class _LensClip extends CustomClipper<Path> {
+  const _LensClip(this.lens, {this.outside = false});
+  final RRect lens;
+  final bool outside;
+  @override
+  Path getClip(Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(lens);
+    if (outside) path.addRect(Offset.zero & size);
+    return path;
+  }
 
-  final ValueListenable<Offset> position;
-  final Animation<double> opacity;
+  @override
+  bool shouldReclip(_LensClip old) =>
+      old.lens != lens || old.outside != outside;
+}
+
+class _LensPainter extends CustomPainter {
+  const _LensPainter(this.lens, this.color, this.dark);
+  final RRect lens;
   final Color color;
-
-  static const _radius = 64.0;
-  final _paint = Paint();
-  double? _lastAlpha;
-
+  final bool dark;
   @override
   void paint(Canvas canvas, Size size) {
-    final alpha = opacity.value;
-    if (alpha == 0) return;
-    final center = position.value;
-    if (_lastAlpha != alpha) {
-      _lastAlpha = alpha;
-      _paint.shader = RadialGradient(
-        colors: [
-          color.withValues(alpha: .55 * alpha),
-          color.withValues(alpha: .25 * alpha),
-          color.withValues(alpha: 0),
-        ],
-        stops: const [0, .48, 1],
-      ).createShader(Rect.fromCircle(center: Offset.zero, radius: _radius));
-    }
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.drawCircle(Offset.zero, _radius, _paint);
-    canvas.restore();
+    final bounds = lens.outerRect;
+    final fill = Paint()
+      ..shader = RadialGradient(radius: 1.15, colors: [
+        color.withValues(alpha: dark ? .26 : .16),
+        color.withValues(alpha: .07)
+      ]).createShader(bounds);
+    canvas.drawRRect(lens, fill);
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: dark ? .58 : .94),
+            color.withValues(alpha: .16),
+            Colors.white.withValues(alpha: .48)
+          ],
+          stops: const [
+            0,
+            .46,
+            1
+          ]).createShader(bounds);
+    canvas.drawRRect(lens.deflate(.6), rim);
+    canvas.drawRRect(
+        lens.deflate(1.8),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .7
+          ..color = color.withValues(alpha: .19));
   }
 
   @override
-  bool shouldRepaint(covariant _TouchGlowPainter oldDelegate) =>
-      color != oldDelegate.color ||
-      position != oldDelegate.position ||
-      opacity != oldDelegate.opacity;
+  bool shouldRepaint(_LensPainter old) =>
+      old.lens != lens || old.color != color || old.dark != dark;
 }
 
-class _Destination extends StatefulWidget {
-  const _Destination({
-    required this.destination,
-    required this.selected,
-    required this.highlighted,
-    required this.highlight,
-    required this.inactiveIcon,
-    required this.inactiveText,
-    required this.onActivate,
-  });
-
+class _Destination extends StatelessWidget {
+  const _Destination(
+      {required this.destination,
+      required this.active,
+      required this.selected,
+      required this.onActivate,
+      required this.colors});
   final NavigationDestination destination;
-  final bool selected, highlighted;
-  final Color highlight, inactiveIcon, inactiveText;
+  final bool active, selected;
   final VoidCallback onActivate;
-
-  @override
-  State<_Destination> createState() => _DestinationState();
-}
-
-class _DestinationState extends State<_Destination> {
-  bool _showFocus = false;
-
+  final AppColors colors;
   @override
   Widget build(BuildContext context) {
-    final destination = widget.destination;
+    final style = TextStyle(
+        fontSize: 11,
+        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        color: active ? colors.primary : colors.textSecondary);
+    final content =
+        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      IconTheme(
+          data: IconThemeData(
+              size: 22, color: active ? colors.primary : colors.textSecondary),
+          child: active
+              ? destination.selectedIcon ?? destination.icon
+              : destination.icon),
+      const SizedBox(height: 3),
+      if (active)
+        RichText(
+            text: TextSpan(
+                text: destination.label,
+                style: DefaultTextStyle.of(context).style.merge(style)),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: MediaQuery.textScalerOf(context))
+      else
+        Text(destination.label,
+            style: style, maxLines: 1, overflow: TextOverflow.ellipsis)
+    ]);
+    if (active) return content;
     return Semantics(
-      button: true,
-      selected: widget.selected,
-      label: destination.tooltip ?? destination.label,
-      onTap: widget.onActivate,
-      child: FocusableActionDetector(
-        onShowFocusHighlight: (value) => setState(() => _showFocus = value),
-        mouseCursor: SystemMouseCursors.click,
-        actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onActivate(),
-          ),
-          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-            onInvoke: (_) => widget.onActivate(),
-          ),
-        },
+        container: true,
+        button: true,
+        selected: selected,
+        label: destination.tooltip ?? destination.label,
+        onTap: onActivate,
         child: ExcludeSemantics(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TweenAnimationBuilder<double>(
-                  tween: Tween(end: widget.selected ? 1.0 : 0.0),
-                  duration: MediaQuery.disableAnimationsOf(context) ||
-                          !widget.selected
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  builder: (_, value, child) => Transform.scale(
-                      scale: 1 + .14 * 4 * value * (1 - value), child: child),
-                  child: IconTheme(
-                    data: IconThemeData(
-                      color: widget.highlighted
-                          ? widget.highlight
-                          : widget.inactiveIcon,
-                      size: 22,
-                    ),
-                    child: widget.highlighted
-                        ? destination.selectedIcon ?? destination.icon
-                        : destination.icon,
-                  )),
-              const SizedBox(height: 3),
-              Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: widget.highlighted
-                      ? widget.highlight
-                      : widget.inactiveText,
-                  fontSize: 11,
-                  fontWeight:
-                      widget.highlighted ? FontWeight.w700 : FontWeight.w500,
-                  decoration: _showFocus ? TextDecoration.underline : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+            child: FocusableActionDetector(
+                mouseCursor: SystemMouseCursors.click,
+                actions: {
+                  ActivateIntent: CallbackAction<ActivateIntent>(
+                      onInvoke: (_) => onActivate()),
+                  ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                      onInvoke: (_) => onActivate()),
+                },
+                child: content)));
   }
 }
