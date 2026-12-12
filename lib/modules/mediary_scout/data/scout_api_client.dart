@@ -43,7 +43,10 @@ class ScoutQrSession {
           confirmation: confirmation ?? this.confirmation);
 }
 
+typedef DiscoverBatch = ({List<Json> items, bool hasMore});
+
 abstract class ScoutClient {
+  Future<DiscoverBatch> discover(String category, int page, String? storage);
   bool get isMock;
   bool get hasToken;
   Future<void> saveToken(String token);
@@ -237,6 +240,17 @@ class ScoutApiClient implements ScoutClient {
       if (error.status == 404) return const [];
       rethrow;
     }
+  }
+
+  @override
+  Future<DiscoverBatch> discover(String category, int page, String? storage) async {
+    final body = await _agent('GET', 'discover', query: {
+      'category': category, 'page': page, if (storage != null) 'storageId': storage,
+    });
+    return (
+      items: jsonList(body['items']).whereType<Map>().map(jsonMap).toList(),
+      hasMore: body['hasMore'] == true,
+    );
   }
 
   @override

@@ -26,6 +26,30 @@ ScoutApiClient _fixture((int, Object) Function(RequestOptions options) respond,
 }
 
 void main() {
+  test('upcoming movie recommendations use the reservation API', () {
+    final item = ScoutSearchItem.fromJson({
+      'tmdbId': 42, 'mediaType': 'movie', 'title': '新片', 'reserve': true,
+    });
+    expect(item.acquireParameters(storageId: 'drive'), {
+      'tmdbId': 42, 'type': 'movie', 'storageId': 'drive', 'reserve': true,
+    });
+  });
+
+
+  test('discovery sends the agent token and selected drive', () async {
+    final client = _fixture((options) {
+      expect(options.path, '/api/agent/discover');
+      expect(options.headers['Authorization'], 'Bearer test-key');
+      expect(options.queryParameters, {'category': 'tv', 'page': 2, 'storageId': 'drive'});
+      return (200, {'items': [{'tmdbId': 42}], 'hasMore': true});
+    }, token: 'test-key');
+    addTearDown(client.close);
+    final result = await client.discover('tv', 2, 'drive');
+    expect(result.items.single['tmdbId'], 42);
+    expect(result.hasMore, isTrue);
+  });
+
+
   test('metadata waits twelve seconds and bypasses cache on retry', () async {
     final calls = <RequestOptions>[];
     final client = _fixture((request) {

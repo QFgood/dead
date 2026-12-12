@@ -193,6 +193,34 @@ class ScoutMockClient implements ScoutClient {
             ]
           : const [];
 
+  final _discoveries = <int, ScoutSearchItem>{};
+
+  @override
+  Future<DiscoverBatch> discover(String category, int page, String? storage) async {
+    final template = switch (category) {
+      'tv' => _show, 'anime' => _anime, _ => _film
+    };
+    final items = <Json>[];
+    for (var i = 0; i < 5; i++) {
+      final index = (page - 1) * 5 + i;
+      final id = (template.tmdbId ?? template.anilistId!) * 100 + index;
+      final media = template.copyWith(
+          title: '${template.title} · ${index + 1}',
+          tmdbId: category == 'anime' ? null : id,
+          anilistId: category == 'anime' ? id : null);
+      _discoveries[id] = media;
+      items.add({
+        ...media.toJson(),
+        'genres': ['冒险', '剧情'],
+        if (category == 'movie') 'runtime': 116,
+        if (category == 'tv') 'seasonCount': 3,
+        if (category == 'anime') 'anilistScore': 91 else 'tmdbScore': 8.2,
+        if (category == 'movie' && index == 0) 'rottenTomatoes': '92%',
+      });
+    }
+    return (items: items, hasMore: page < 3);
+  }
+
   @override
   Future<ScoutResult> acquire(Json parameters) async {
     if (parameters['query'] != null) {
@@ -205,7 +233,7 @@ class ScoutMockClient implements ScoutClient {
     final id = parameters['anilistId'] ?? parameters['tmdbId'];
     final media = [_film, _show, _anime, _reserve].firstWhere(
         (item) => item.anilistId == id || item.tmdbId == id,
-        orElse: () => _show);
+        orElse: () => _discoveries[id] ?? _show);
     final storage =
         parameters['storageId'] as String? ?? _config.storages.first.id;
     final season = jsonInt(parameters['season']);
