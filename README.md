@@ -1,86 +1,69 @@
 # DockDesk
 
-DockDesk 是面向 Android 和 iOS 的 Flutter 应用。连接 Dockge 节点后，可查看 Linux 运行情况、打开已适配的 Docker 应用，并在统一通知中心查看系统和模块动态。巡影提供原生搜索、媒体库、活动、动态和设置。
+<p>
+  <a href="https://github.com/QFgood/dead/releases"><img src="https://img.shields.io/github/v/release/QFgood/dead?label=Release&color=2563EB" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue" alt="GPLv3"></a>
+  <img src="https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter&logoColor=white" alt="Flutter 3.50.1">
+  <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS-34D399" alt="Android | iOS">
+</p>
 
-开发规范见 [DEVELOPMENT_SPEC.md](DEVELOPMENT_SPEC.md)。
+**DockDesk** 是一款面向私有 NAS / Linux 服务器的原生移动端管理桌面（Flutter，Android 包名 `com.qfgood.dockdesk`）。连接局域网或公网的 Dockge 节点后，即可在手机上实时查看宿主机状态、使用已适配的自托管应用原生面板，并通过统一通知中心接收系统与模块推送。
 
-## 下载 APK
+## 核心特性
 
-在 [GitHub Releases](https://github.com/QFgood/dead/releases) 下载与版本标签对应的 APK。大多数近年的 Android 设备可用 `arm64-v8a.apk`。不确定设备架构时选择 `universal.apk`。同一 Release 提供 `SHA256SUMS.txt`，下载后可用 `sha256sum -c SHA256SUMS.txt` 校验两个 APK。
+- **液态玻璃交互与 120Hz 高刷体验**
+  - 集成 [`prism_ui`](https://github.com/chen08209/prism_ui) 原版液态玻璃浮动底栏（光学折射透镜 + 弹簧拖拽手感），全面适配浅色与纯黑 OLED 深色双主题，内置 5 套主题强调色预设；
+  - 开启 Android 120Hz 高刷锁定与触摸输入重采样，配合 Poster 内存缓存与组件重绘隔离，列表滚动与切页丝滑跟手。
+- **主机监控与多节点管理**
+  - 支持局域网免密快速登录、账号密码登录与 TOTP 双重验证，可随时在多个 Dockge 节点之间切换；
+  - 首页 Bento 仪表盘展示 Linux 宿主机运行状态、CPU / 内存平滑贝塞尔实时曲线与已绑定的 Docker 原生应用入口。
+- **巡影（Mediary Scout）全原生面板**
+  - **搜索与获取**：支持 TMDB / AniList 双元数据切换、一键获取与未上映预定；首页内置「元数据连接（TMDB / AniList）」与「API 连接（PanSou / 字幕 API / Agent API）」状态卡片，单源独立超时防拖累，支持点击重测与故障原因查看；
+  - **媒体库与追剧表**：支持列表/网格双视图、按分类与状态筛选、海报共享元素转场进入详情页，内置每周追剧表；
+  - **活动与动态**：实时查看获取任务队列、异常重试与系统动态。
+- **统一通知中心与即时推送**
+  - 登录支持内置推送的 Dockge 节点后自动建立订阅，Android 支持轻量前台保活接收系统通知，iOS 支持运行期 WebSocket 实时推送；
+  - 支持一键将 Dockge 内置推送通道同步至巡影。
+- **应用内更新（NAS 中转 + GitHub 直连回退）**
+  - 在「设置 → 检查更新」可直接拉取最新 Release 并校验 `SHA256SUMS.txt` 覆盖安装；
+  - 优先通过已连接的 Dockge NAS 中转拉取，中转不可用时自动无缝回退 GitHub 直连。
 
-Android 版也可从宿主「设置 → 检查更新」查看最新正式版本与更新日志，下载后由系统安装器确认。跨版本覆盖安装要求两份 APK 使用同一签名。已登录且 Dockge 支持更新中转时，检查和 APK 下载优先通过 NAS。中转失败时自动回退到 GitHub 直连。
+## 下载与安装
 
-## 触发发版与配置正式签名
+前往 [GitHub Releases](https://github.com/QFgood/dead/releases) 下载对应版本 APK：
 
-工作流使用 Java 21 和 Flutter 3.50.1 stable。手动触发入口在工作流进入 GitHub 默认分支后可用。
+- **大多数现代 Android 手机**：选择 `DockDesk-v*-arm64-v8a.apk`
+- **不确定设备架构**：选择 `DockDesk-v*-universal.apk`
+- **完整性校验**：同一 Release 提供 `SHA256SUMS.txt`，可执行 `sha256sum -c SHA256SUMS.txt` 校验
 
-- 自动发版可推送 `v*` 标签，例如先运行 `git tag v0.1.0`，再运行 `git push origin v0.1.0`。标签可使用字母、数字、点、下划线和连字符。
-- 手动发版可在 **Actions → Release Android APK → Run workflow** 填写 `tag_name`（默认 `v0.1.0`）和 `prerelease`（默认关闭）。已有标签会构建该标签的提交。新标签会指向所选分支或标签的提交。APK 的版本名取自标签，构建号随 Actions 运行编号递增，通用版与 ARM64 版保持一致。
-- 正式签名可在 **Settings → Secrets and variables → Actions** 配置 `ANDROID_KEYSTORE_BASE64`（keystore 文件的 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`。本地也可通过 `android/key.properties` 设置 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`，其中相对 `storeFile` 路径以 `android/` 为基准。
+> 跨版本覆盖安装需保证两份 APK 使用同一签名密钥；已安装正式签名版后可直接在 App 内点击「检查更新」无缝覆盖升级。
 
-### 一分钟配置正式签名
+## 本地开发与验证
 
-已有正式发版密钥时继续使用原密钥。首次配置可以运行：
-
-```sh
-keytool -genkeypair -storetype PKCS12 -keystore dockdesk-release.p12 \
-  -alias dockdesk -keyalg RSA -keysize 2048 -validity 10000
-base64 < dockdesk-release.p12 | tr -d '\n'
-```
-
-在 GitHub 的 **Settings → Secrets and variables → Actions** 添加四个仓库 Secret。
-
-| Secret | 填写内容 |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | 上述 Base64 命令输出 |
-| `ANDROID_KEYSTORE_PASSWORD` | 生成 keystore 时输入的密码 |
-| `ANDROID_KEY_ALIAS` | `dockdesk`，或已有密钥的别名 |
-| `ANDROID_KEY_PASSWORD` | 私钥密码。上述 PKCS12 命令使用与 keystore 相同的密码 |
-
-离线备份 keystore 和密码。工作流会记录 `release-keystore` 或 `debug-fallback`，并在上传前校验两种 APK 的签名证书一致。四项全空时使用调试签名，仅填写部分时构建会失败。已安装调试签名版的设备首次切换到正式签名时需要重新安装，之后持续使用同一正式密钥即可覆盖更新。
-
-## 运行
-
-开发与测试使用 Flutter 3.50.1。Android 最低 API 24，iOS 最低 13.0。
+环境要求：Flutter `3.50.1`、Dart `>=3.10.0`（Android 最低 API 24，iOS 最低 13.0）。
 
 ```sh
 flutter pub get
+flutter analyze
+flutter test
 flutter run
 ```
 
-在登录页选择 **进入 Mock 演示模式** 即可在无需 NAS 的情况下使用演示数据。模拟节点包含 6 个 Stack，桌面默认展示 Linux 图表和已绑定的巡影。通知中心包含系统告警与巡影动态，巡影初始提供 115 和夸克两个工作区。扫码时可在弹窗内模拟手机扫码和确认。启用 **高级选项** 后可演示双重验证，验证码为 `123456`。
+在登录页点击 **进入 Mock 演示模式**，无需连接真实 NAS 即可完整体验主机图表、巡影面板与通知中心。更多架构与接口细节见 [DEVELOPMENT_SPEC.md](DEVELOPMENT_SPEC.md)。
 
-如需在浏览器演示，运行 `flutter run -d chrome`。浏览器演示使用 Mock，真机上的局域网服务与原生 WebView 由 Android 和 iOS 应用提供。
+## 自动发版与签名配置
 
-## 连接实际服务
+GitHub Actions 工作流（Java 21 + Flutter 3.50.1）支持推送 `v*` 标签自动发版或在 **Actions → Release Android APK** 手动触发。在仓库 **Settings → Secrets and variables → Actions** 配置以下 4 项即可启用正式签名：
 
-输入 Dockge 的 IP 或域名、协议、端口和账号。客户端优先使用规范第 5.1 节的 REST 接口，REST 不可用时走现有 Socket.IO。自签名 HTTPS 实例需要设备信任对应证书，或经由带受信证书的反向代理访问。
-
-巡影在单用户局域网直连模式下可直接使用。需要 Web 账号时，可从巡影设置登录 Web 会话。画质、语言和巡检计划在「打开完整 Web 设置页」中修改。
-
-在 **设置 → 应用绑定与端口** 可为自定义命名的 Stack 选择原生面板，也可覆盖其端口和 URL。
-
-### 可选的节点接口
-
-- `GET /api/system/stats` 返回 `cpuPercent`、`cpuCores`、`loadAvg`（数值或 1／5／15 分钟负载数组）、`memoryPercent`、`memoryUsedBytes`、`memoryTotalBytes` 和 `uptimeSeconds`。接口未提供时，桌面保留节点连接信息。
-- `GET /api/notifications` 返回通知数组，或包含 `notifications` 数组的对象。通知包含 `id`、`source`、`title`、`summary` 和 ISO 8601 格式的 `createdAt`，可选 `read`、`stackName` 和 `moduleId`。 `POST /api/notifications/read` 接收 `{"ids": [...]}`。统一接口未提供时，应用聚合已绑定模块的通知。左滑删除只影响当前设备的通知列表。
-
-## 验证
-
-```sh
-flutter analyze
-flutter test
-```
-
-
-### 即时通知
-
-支持内置推送的 Dockge 会在手机登录后自动建立订阅。前往宿主「设置 → 通知与推送」查看连接状态、测手机系统通知，或发送同时验证订阅与 Dockge 历史的全链路测试推送。「高级调试」保留旧版节点的外部 ntfy 配置。
-
-在「巡影设置 → 同步 DockDesk 推送通道」可让巡影直接向 Dockge 内置通道发布。Android 支持静默后台常驻，受系统前台服务时限约束。iOS 在 App 运行时可通过 WebSocket 实时接收。
+| Secret | 说明 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | PKCS12 / JKS 密钥库文件的 Base64 编码 |
+| `ANDROID_KEYSTORE_PASSWORD` | 密钥库密码 |
+| `ANDROID_KEY_ALIAS` | 签名别名 |
+| `ANDROID_KEY_PASSWORD` | 私钥密码 |
 
 ## 开源许可与致谢
 
-- 本项目（DockDesk，Android 包名 `com.qfgood.dockdesk`）采用 **[GNU General Public License v3.0 (GPLv3)](LICENSE)** 协议开源。
-- 界面组件与液态玻璃底栏依赖并使用了开源 UI 库 [prism_ui](https://github.com/chen08209/prism_ui)（GPLv3），特此致谢。
+- 本项目采用 **[GNU General Public License v3.0 (GPLv3)](LICENSE)** 协议开源。
+- 底部液态玻璃导航栏依赖并使用了开源 UI 库 [prism_ui](https://github.com/chen08209/prism_ui)（GPLv3），特此致谢。
 - 本项目为独立客户端项目，与上述上游 UI 库及所对接的第三方服务端（Dockge、ntfy、Mediary Scout 等）官方无隶属关系。
