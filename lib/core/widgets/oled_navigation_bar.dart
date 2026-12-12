@@ -23,22 +23,6 @@ class OledNavigationBar extends StatefulWidget {
   State<OledNavigationBar> createState() => _OledNavigationBarState();
 }
 
-Future<ui.FragmentProgram?>? _program;
-
-Future<ui.FragmentProgram?> preloadDockLens() =>
-    ui.ImageFilter.isShaderFilterSupported
-        ? (_program ??= _loadLens())
-        : Future.value(null);
-
-Future<ui.FragmentProgram?> _loadLens() async {
-  try {
-    return await ui.FragmentProgram.fromAsset('shaders/liquid_glass_lens.frag');
-  } catch (error) {
-    debugPrint('Dock lens fallback: $error');
-    return null;
-  }
-}
-
 // Retarget without resetting elapsed time on every touch sample.
 class _AxisSpring {
   _AxisSpring(this.value, double stiffness, double damping)
@@ -70,7 +54,6 @@ class _OledNavigationBarState extends State<OledNavigationBar>
   final _motion = ValueNotifier<int>(0);
   Duration _last = Duration.zero;
   static final _blur = ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16);
-  ui.FragmentShader? _shader;
   int? _pointer;
   int? _preview;
   late VelocityTracker _tracker;
@@ -81,18 +64,12 @@ class _OledNavigationBarState extends State<OledNavigationBar>
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
-    preloadDockLens().then((program) {
-      if (!mounted || program == null) return;
-      _shader = program.fragmentShader();
-      _motion.value++;
-    });
   }
 
   @override
   void dispose() {
     _ticker.dispose();
     _motion.dispose();
-    _shader?.dispose();
     super.dispose();
   }
 
@@ -254,14 +231,6 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                                         slot * (.11 * lift + .15 * jelly))
                                     .clamp(0.0, width);
                                 final x = (_position.value + .5) * slot;
-                                final shader = _shader;
-                                if (shader != null) {
-                                  shader
-                                    ..setFloat(2, colors.primary.r)
-                                    ..setFloat(3, colors.primary.g)
-                                    ..setFloat(4, colors.primary.b)
-                                    ..setFloat(5, lift);
-                                }
                                 final lens = RRect.fromRectAndRadius(
                                     Rect.fromCenter(
                                         center: Offset(x, 32),
@@ -288,19 +257,6 @@ class _OledNavigationBarState extends State<OledNavigationBar>
                                               alignment: Alignment(
                                                   2 * x / width - 1, 0),
                                               child: tinted)),
-                                      if (shader != null && lensWidth > 0)
-                                        Positioned.fromRect(
-                                            rect: lens.outerRect,
-                                            child: IgnorePointer(
-                                                child: ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            40),
-                                                    child: BackdropFilter(
-                                                        filter: ui.ImageFilter
-                                                            .shader(shader),
-                                                        child: const SizedBox
-                                                            .expand())))),
                                     ]);
                               })
                         ]),
