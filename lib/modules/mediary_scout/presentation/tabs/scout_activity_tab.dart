@@ -216,11 +216,11 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),
             sliver: SliverList.builder(
+              addRepaintBoundaries: false,
               itemCount: active.length,
               itemBuilder: (context, index) {
                 final item = active[index];
                 return _ActivityCard(
-                    index: index,
                     item: item,
                     detail: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,11 +247,11 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),
             sliver: SliverList.builder(
+              addRepaintBoundaries: false,
               itemCount: queued.length,
               itemBuilder: (context, index) {
                 final item = queued[index];
                 return _ActivityCard(
-                    index: index,
                     item: item,
                     detail: Wrap(
                         spacing: 12,
@@ -273,11 +273,11 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),
             sliver: SliverList.builder(
+              addRepaintBoundaries: false,
               itemCount: feed.recent.length,
               itemBuilder: (context, index) {
                 final item = feed.recent[index];
                 return _ActivityCard(
-                    index: index,
                     item: item,
                     detail: Wrap(
                         spacing: 10,
@@ -318,18 +318,15 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
 }
 
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard(
-      {required this.item, required this.detail, required this.index});
+  const _ActivityCard({required this.item, required this.detail});
   final ScoutActivity item;
   final Widget detail;
-  final int index;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: StaggeredEntrance(
+        child: RepaintBoundary(
           key: ValueKey(item.id),
-          index: index,
           child: TactileCard(
               child: Padding(
                   padding: const EdgeInsets.all(14),

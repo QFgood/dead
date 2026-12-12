@@ -224,14 +224,14 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
               }
               if (!grid) {
                 return SliverList.builder(
+                  addRepaintBoundaries: false,
                   itemCount: shown.length,
                   itemBuilder: (context, index) {
                     final item = shown[index];
                     return Padding(
                       key: ValueKey(_mediaKey(item)),
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: StaggeredEntrance(
-                        index: index,
+                      child: RepaintBoundary(
                         child: TactileCard(
                           onTap: () => _open(item, items),
                           child: ListTile(
@@ -256,6 +256,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
               }
               return SliverLayoutBuilder(
                   builder: (context, constraints) => SliverGrid.builder(
+                        addRepaintBoundaries: false,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount:
                                 constraints.crossAxisExtent >= 550 ? 3 : 2,
@@ -265,9 +266,8 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                         itemCount: shown.length,
                         itemBuilder: (context, index) {
                           final item = shown[index];
-                          return StaggeredEntrance(
+                          return RepaintBoundary(
                             key: ValueKey(_mediaKey(item)),
-                            index: index,
                             child: MediaPosterCard(
                               heroTag: _mediaKey(item),
                               item: item,

@@ -400,15 +400,15 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: padding.left),
           sliver: SliverList.builder(
+            addRepaintBoundaries: false,
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
               final tag = ('search', item.key, index);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: StaggeredEntrance(
+                child: RepaintBoundary(
                   key: ValueKey(item.key),
-                  index: index,
                   child: TactileCard(
                       onTap: () => _openWork(item, tag),
                       child: Padding(
