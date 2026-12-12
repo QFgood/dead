@@ -147,6 +147,31 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  testWidgets('upcoming anime shows dates and reserves without a score or season picker',
+      (tester) async {
+    final client = _Client();
+    await _mount(tester, client,
+        Scaffold(body: ScoutSearchTab(instance: _instance, settings: () {})));
+    await tester.tap(find.text('影视推荐 · 卡片发现'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('动漫'));
+    await tester.pumpAndSettle();
+    final year = DateTime.now().year + 1;
+    expect(find.text('$year-04-02').hitTestable(), findsOneWidget);
+    expect(find.text('暂无评分'), findsNothing);
+    expect(find.textContaining('★ AniList'), findsNothing);
+    await tester.drag(find.byKey(const ValueKey('discover-deck')), const Offset(-210, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('$year 春').hitTestable(), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '预定').hitTestable());
+    await tester.pump();
+    expect(client.acquirePayload?['reserve'], isTrue);
+    expect(client.acquirePayload?['anilistId'], isNotNull);
+    client.acquireResult.complete((status: 'reserved', message: '成功', candidates: <ScoutSearchItem>[]));
+    await tester.pumpAndSettle();
+    expect(find.text('已预定').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('discovery swipes either way, remembers tabs and queues once',
       (tester) async {
     final client = _Client();
@@ -166,10 +191,9 @@ void main() {
     for (final tab in ['剧集', '动漫', '电影']) {
       await tester.tap(find.bySemanticsLabel(tab));
       await tester.pumpAndSettle();
-      final source = tab == '动漫' ? 'AniList' : 'TMDB';
-      expect(find.text('$source · 近期高分$tab'), findsOneWidget);
+      final title = tab == '动漫' ? 'AniList · 即将上映新番' : 'TMDB · 近期高分$tab';
+      expect(find.text(title), findsOneWidget);
       if (tab == '剧集') expect(find.text('潮汐档案 · 1'), findsOneWidget);
-      if (tab == '动漫') expect(find.text('★ AniList 91%').hitTestable(), findsOneWidget);
     }
     expect(find.text('沙海信标 · 3'), findsOneWidget);
     await tester.tap(find.text('沙海信标 · 3'));

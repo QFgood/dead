@@ -204,7 +204,10 @@ class ScoutMockClient implements ScoutClient {
     for (var i = 0; i < 5; i++) {
       final index = (page - 1) * 5 + i;
       final id = (template.tmdbId ?? template.anilistId!) * 100 + index;
+      final year = DateTime.now().year + 1;
       final media = template.copyWith(
+          reserve: category == 'anime',
+          year: category == 'anime' ? year : template.year,
           title: '${template.title} · ${index + 1}',
           tmdbId: category == 'anime' ? null : id,
           anilistId: category == 'anime' ? id : null);
@@ -214,7 +217,12 @@ class ScoutMockClient implements ScoutClient {
         'genres': ['冒险', '剧情'],
         if (category == 'movie') 'runtime': 116,
         if (category == 'tv') 'seasonCount': 3,
-        if (category == 'anime') 'anilistScore': 91 else 'tmdbScore': 8.2,
+        if (category == 'anime') ...{
+          'anilistScore': null,
+          'season': 'SPRING',
+          if (index == 0) 'releaseDate': '$year-04-02',
+        } else
+          'tmdbScore': 8.2,
         if (category == 'movie' && index == 0) 'rottenTomatoes': '92%',
       });
     }
