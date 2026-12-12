@@ -30,7 +30,9 @@ class MainActivity : FlutterActivity() {
                     it.physicalHeight == current.physicalHeight }
                 .maxByOrNull { it.refreshRate } ?: return
             val params = window.attributes
-            if (params.preferredDisplayModeId != fastest.modeId) {
+            if (params.preferredDisplayModeId != fastest.modeId ||
+                params.preferredRefreshRate != fastest.refreshRate) {
+                params.preferredRefreshRate = fastest.refreshRate
                 params.preferredDisplayModeId = fastest.modeId
                 window.attributes = params
             }

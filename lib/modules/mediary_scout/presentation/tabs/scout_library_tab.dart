@@ -169,7 +169,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     final prefix = ref.watch(scoutPosterPrefixProvider(instance)).valueOrNull ??
         'https://image.tmdb.org/t/p/w342';
     final padding = shellListPadding(context, top: 8);
-    return CustomScrollView(cacheExtent: 400, slivers: [
+    return CustomScrollView(cacheExtent: 800, slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [
@@ -240,7 +240,9 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                                 child: Hero(
                                   tag: _mediaKey(item),
                                   child: MediaPoster(item.media.poster,
-                                      instance: instance, prefix: prefix),
+                                      cacheWidth: 120,
+                                      instance: instance,
+                                      prefix: prefix),
                                 )),
                             title: Text(item.media.title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis),

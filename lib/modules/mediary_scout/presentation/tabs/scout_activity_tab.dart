@@ -190,7 +190,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         const <ScoutActivity>[];
     final colors = AppColors.of(context);
     final padding = shellListPadding(context);
-    return CustomScrollView(cacheExtent: 400, slivers: [
+    return CustomScrollView(cacheExtent: 800, slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [

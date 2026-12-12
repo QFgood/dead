@@ -190,7 +190,6 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
             if (week.hasError || week.isLoading && !week.hasValue) {
               list = ListView(
                 padding: padding,
-                physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   ScoutFeedback(
                     error: week.error,
@@ -201,24 +200,20 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
                 ],
               );
             } else if (entries.isEmpty) {
-              list = ListView(
-                  padding: padding,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 44),
-                      child: Center(
-                          child: Text('当天没有剧集更新',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: colors.onSurfaceVariant))),
-                    ),
-                  ]);
+              list = ListView(padding: padding, children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 44),
+                  child: Center(
+                      child: Text('当天没有剧集更新',
+                          style: theme.textTheme.bodyMedium
+                              ?.copyWith(color: colors.onSurfaceVariant))),
+                ),
+              ]);
             } else {
               list = ListView.builder(
                 key: ValueKey(date),
                 padding: padding,
-                physics: const AlwaysScrollableScrollPhysics(),
-                cacheExtent: 400,
+                cacheExtent: 800,
                 addRepaintBoundaries: false,
                 itemCount: entries.length,
                 itemBuilder: (context, row) {
@@ -305,7 +300,7 @@ class _EpisodeCard extends StatelessWidget {
               child: Hero(
                   tag: heroTag,
                   child: MediaPoster(item.poster,
-                      instance: instance, prefix: prefix, cacheWidth: 240))),
+                      instance: instance, prefix: prefix, cacheWidth: 120))),
           const SizedBox(width: 10),
           Expanded(
               child: Column(
