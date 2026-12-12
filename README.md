@@ -78,3 +78,9 @@ flutter test
 支持内置推送的 Dockge 会在手机登录后自动建立订阅。前往宿主「设置 → 通知与推送」查看连接状态、测手机系统通知，或发送同时验证订阅与 Dockge 历史的全链路测试推送。「高级调试」保留旧版节点的外部 ntfy 配置。
 
 在「巡影设置 → 同步 DockDesk 推送通道」可让巡影直接向 Dockge 内置通道发布。Android 支持静默后台常驻，受系统前台服务时限约束。iOS 在 App 运行时可通过 WebSocket 实时接收。
+
+## 开源许可与致谢
+
+- 本项目（DockDesk，Android 包名 `com.qfgood.dockdesk`）采用 **[GNU General Public License v3.0 (GPLv3)](LICENSE)** 协议开源。
+- 界面组件与液态玻璃底栏依赖并使用了开源 UI 库 [prism_ui](https://github.com/chen08209/prism_ui)（GPLv3），特此致谢。
+- 本项目为独立客户端项目，与上述上游 UI 库及所对接的第三方服务端（Dockge、ntfy、Mediary Scout 等）官方无隶属关系。
