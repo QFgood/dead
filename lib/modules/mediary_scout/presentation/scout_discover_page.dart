@@ -15,7 +15,7 @@ import 'widgets/media_poster_card.dart';
 import 'widgets/scout_media_detail_page.dart';
 
 const _categories = ['movie', 'tv', 'anime'];
-const _titles = ['TMDB · 近期高分电影', 'TMDB · 近期高分剧集', 'AniList · 近期高分动漫'];
+const _titles = ['TMDB · 近期高分电影', 'TMDB · 近期高分剧集', 'AniList · 即将上映新番'];
 const _tabs = [
   prism.NavigationDockDestination(
     label: '电影',
@@ -67,19 +67,19 @@ class _Pick {
         anime = row['anilistScore'],
         tomato = row['rottenTomatoes'];
     final score = tmdb is num && tmdb > 0 ? tmdb.toStringAsFixed(1) : null;
-    rating = anime is num
+    rating = anime is num && anime > 0
         ? '★ AniList $anime%'
         : tomato is String
         ? '🍅 $tomato${score == null ? '' : ' · ⭐ $score'}'
         : score == null
-        ? '暂无评分'
+        ? (media.anilistId == null ? '暂无评分' : '')
         : '⭐ TMDB $score';
     final season = const {
       'SPRING': '春',
       'SUMMER': '夏',
       'FALL': '秋',
       'WINTER': '冬',
-    }[row['broadcastSeason']];
+    }[row['broadcastSeason'] ?? row['season']];
     date = jsonString(row['releaseDate']);
     if (date.isEmpty) {
       date = [
@@ -439,7 +439,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.centerLeft,
-                                    child: _chip(pick.rating),
+                                    child: pick.rating.isEmpty ? null : _chip(pick.rating),
                                   ),
                                 ),
                                 if (pick.date.isNotEmpty) _chip(pick.date),

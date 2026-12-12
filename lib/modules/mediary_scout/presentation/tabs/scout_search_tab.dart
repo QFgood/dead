@@ -360,7 +360,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                   dense: true,
                   leading: Icon(Icons.auto_awesome, color: colors.primary),
                   title: const Text('影视推荐 · 卡片发现'),
-                  subtitle: const Text('左右滑动刷近期高分电影、剧集与动漫'),
+                  subtitle: const Text('左右滑动刷近期高分影视与待播新番'),
                   trailing: const Icon(Icons.chevron_right),
                 ),
               ),
