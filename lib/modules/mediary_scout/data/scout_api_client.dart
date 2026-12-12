@@ -72,7 +72,7 @@ abstract class ScoutClient {
   Future<ScoutConfig> updateConfig(Json inputs);
   Future<Json> patrol();
   Future<List<Json>> serviceHealth();
-  Future<List<Json>> metadataHealth();
+  Future<List<Json>> metadataHealth({bool refresh = false});
   Future<Json> attention(String? storage);
   Future<ScoutQrSession> startQr(DriveBrand brand);
   Future<ScoutQrSession> pollQr(ScoutQrSession session);
@@ -411,8 +411,10 @@ class ScoutApiClient implements ScoutClient {
   }
 
   @override
-  Future<List<Json>> metadataHealth() async =>
-      jsonList((await _request('GET', '/api/metadata-health'))['services'])
+  Future<List<Json>> metadataHealth({bool refresh = false}) async =>
+      jsonList((await _request('GET', '/api/metadata-health',
+              query: refresh ? {'refresh': 1} : null,
+              receiveTimeout: const Duration(seconds: 12)))['services'])
           .whereType<Map>()
           .map(jsonMap)
           .toList();

@@ -382,7 +382,7 @@ class ScoutMockClient implements ScoutClient {
   ];
 
   @override
-  Future<List<Json>> metadataHealth() async => [
+  Future<List<Json>> metadataHealth({bool refresh = false}) async => [
         {'service': 'TMDB', 'ok': true, 'latencyMs': 120},
         {'service': 'AniList', 'ok': true, 'latencyMs': 210}
       ];

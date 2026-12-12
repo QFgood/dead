@@ -26,6 +26,22 @@ ScoutApiClient _fixture((int, Object) Function(RequestOptions options) respond,
 }
 
 void main() {
+  test('metadata waits twelve seconds and bypasses cache on retry', () async {
+    final calls = <RequestOptions>[];
+    final client = _fixture((request) {
+      calls.add(request);
+      return (200, {'services': <Object>[]});
+    });
+    addTearDown(client.close);
+    await client.metadataHealth();
+    await client.metadataHealth(refresh: true);
+    expect(calls.first.path, '/api/metadata-health');
+    expect(calls.first.receiveTimeout, const Duration(seconds: 12));
+    expect(calls.first.queryParameters, isEmpty);
+    expect(calls.last.queryParameters['refresh'], 1);
+  });
+
+
   test(
     'service health uses agent credentials and tolerates legacy HTML 404',
     () async {
