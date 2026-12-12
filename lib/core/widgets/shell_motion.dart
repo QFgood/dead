@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps inactive pages mounted and silences their tickers.
 class FadeIndexedStack extends StatefulWidget {

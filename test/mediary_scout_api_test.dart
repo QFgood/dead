@@ -8,7 +8,7 @@ import 'package:dockdesk/modules/mediary_scout/data/models/scout_library_item.da
 import 'package:dockdesk/modules/mediary_scout/data/models/scout_search_item.dart';
 import 'package:dockdesk/modules/mediary_scout/data/scout_api_client.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/widgets/scout_feedback.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const base = 'http://scout.local:3000';

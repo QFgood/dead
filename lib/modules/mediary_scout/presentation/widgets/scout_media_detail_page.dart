@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/app_widgets.dart';
@@ -195,7 +195,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
     final padding = shellListPadding(context);
     return Scaffold(
       appBar: AppBar(title: const Text('作品详情')),
-      body: CustomScrollView(cacheExtent: 400, slivers: [
+      body: CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(400), slivers: [
         SliverPadding(
             padding: padding.copyWith(bottom: 0),
             sliver: SliverList.list(children: [

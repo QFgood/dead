@@ -13,7 +13,7 @@ import 'package:dockdesk/features/auth/data/lan_discovery.dart';
 import 'package:dockdesk/features/auth/domain/server_node.dart';
 import 'package:dockdesk/features/auth/presentation/auth_controller.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

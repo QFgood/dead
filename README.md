@@ -12,7 +12,7 @@ Android 版也可从宿主「设置 → 检查更新」查看最新正式版本�
 
 ## 触发发版与配置正式签名
 
-工作流使用 Java 17 和 Flutter 3.29.3 stable。手动触发入口在工作流进入 GitHub 默认分支后可用。
+工作流使用 Java 21 和 Flutter 3.50.1 stable。手动触发入口在工作流进入 GitHub 默认分支后可用。
 
 - 自动发版可推送 `v*` 标签，例如先运行 `git tag v0.1.0`，再运行 `git push origin v0.1.0`。标签可使用字母、数字、点、下划线和连字符。
 - 手动发版可在 **Actions → Release Android APK → Run workflow** 填写 `tag_name`（默认 `v0.1.0`）和 `prerelease`（默认关闭）。已有标签会构建该标签的提交。新标签会指向所选分支或标签的提交。APK 的版本名取自标签，构建号随 Actions 运行编号递增，通用版与 ARM64 版保持一致。
@@ -41,7 +41,7 @@ base64 < dockdesk-release.p12 | tr -d '\n'
 
 ## 运行
 
-开发与测试使用 Flutter 3.29.3。Android 最低 API 23，iOS 最低 13.0。
+开发与测试使用 Flutter 3.50.1。Android 最低 API 24，iOS 最低 13.0。
 
 ```sh
 flutter pub get

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/module/app_module_registry.dart';
@@ -27,7 +27,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
         .toList();
     return Scaffold(
       appBar: AppBar(title: const Text('应用端口管理')),
-      body: CustomScrollView(cacheExtent: 400, slivers: [
+      body: CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(400), slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           sliver: SliverToBoxAdapter(

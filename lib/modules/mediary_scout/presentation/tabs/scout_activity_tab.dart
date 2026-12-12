@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
@@ -190,7 +190,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         const <ScoutActivity>[];
     final colors = AppColors.of(context);
     final padding = shellListPadding(context);
-    return CustomScrollView(cacheExtent: 800, slivers: [
+    return CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(800), slivers: [
       SliverPadding(
           padding: padding.copyWith(bottom: 0),
           sliver: SliverList.list(children: [

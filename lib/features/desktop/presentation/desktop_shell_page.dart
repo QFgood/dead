@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -26,20 +27,27 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final nodes =
         ref.read(recentNodesProvider).valueOrNull ?? const <ServerNode>[];
     final node = await showModalBottomSheet<ServerNode>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-                child: ListView(shrinkWrap: true, children: [
-              for (final node in [...nodes, ServerNode.demo])
-                ListTile(
-                  leading: Icon(node.id == current.id
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final node in [...nodes, ServerNode.demo])
+              ListTile(
+                leading: Icon(
+                  node.id == current.id
                       ? Icons.check_circle
-                      : Icons.dns_outlined),
-                  title: Text(node.label),
-                  subtitle: Text(node.address),
-                  onTap: () => Navigator.pop(context, node),
+                      : Icons.dns_outlined,
                 ),
-            ])));
+                title: Text(node.label),
+                subtitle: Text(node.address),
+                onTap: () => Navigator.pop(context, node),
+              ),
+          ],
+        ),
+      ),
+    );
     if (!mounted || node == null || node.id == current.id) return;
     setState(() => _switching = true);
     try {
@@ -66,75 +74,75 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final tab = ref.watch(desktopTabProvider);
     final busy = ref.watch(syncBusyProvider) || _switching;
     if (node == null) return const SizedBox.shrink();
-    return Scaffold(
-      extendBody: true,
-      appBar: AppBar(
-        title: TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
+    return prism.LiquidGlassHost(
+      enabled: true,
+      child: Scaffold(
+        extendBody: true,
+        appBar: AppBar(
+          title: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+            ),
+            onPressed: busy ? null : () => _chooseNode(node),
+            icon: const Icon(Icons.dns_outlined),
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    node.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(Icons.expand_more, size: 18),
+              ],
+            ),
           ),
-          onPressed: busy ? null : () => _chooseNode(node),
-          icon: const Icon(Icons.dns_outlined),
-          label: Row(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(
-                child: Text(node.address,
-                    maxLines: 1, overflow: TextOverflow.ellipsis)),
-            const Icon(Icons.expand_more, size: 18),
-          ]),
-        ),
-        actions: [
-          AppBarAction(
+          actions: [
+            AppBarAction(
               tooltip: '刷新同步',
               onPressed: busy ? null : _refresh,
-              icon: const Icon(Icons.refresh)),
-          const SizedBox(width: 8),
-          AppBarAction(
+              icon: const Icon(Icons.refresh),
+            ),
+            const SizedBox(width: 8),
+            AppBarAction(
               tooltip: '添加节点',
               onPressed: busy ? null : () => context.push('/login'),
-              icon: const Icon(Icons.add)),
-        ],
-      ),
-      body: Column(children: [
-        if (busy) const LinearProgressIndicator(),
-        Expanded(
-            child: FadeIndexedStack(index: tab, children: [
-          AppsDesktopTab(visible: tab == 0),
-          NotificationsTab(key: ValueKey(node.id)),
-          const HostSettingsTab(),
-        ])),
-      ]),
-      bottomNavigationBar: Consumer(builder: (context, ref, _) {
-        final unread = ref.watch(hasUnreadHostNoticesProvider);
-        return OledNavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (index) {
-            ref.read(desktopTabProvider.notifier).state = index;
-            if (index == 1) ref.invalidate(hostNoticeFeedProvider);
-          },
-          destinations: [
-            const NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined),
-                selectedIcon: Icon(Icons.grid_view_rounded),
-                label: '桌面'),
-            NavigationDestination(
-                icon: Badge(
-                  key: const ValueKey('host-notice-badge'),
-                  isLabelVisible: unread,
-                  child: const Icon(Icons.notifications_none_rounded),
-                ),
-                selectedIcon: Badge(
-                  isLabelVisible: unread,
-                  child: const Icon(Icons.notifications_rounded),
-                ),
-                tooltip: unread ? '通知，有未读消息' : '通知',
-                label: '通知'),
-            const NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: '设置'),
+              icon: const Icon(Icons.add),
+            ),
           ],
-        );
-      }),
+        ),
+        body: Column(
+          children: [
+            if (busy) const LinearProgressIndicator(),
+            Expanded(
+              child: FadeIndexedStack(
+                index: tab,
+                children: [
+                  AppsDesktopTab(visible: tab == 0),
+                  NotificationsTab(key: ValueKey(node.id)),
+                  const HostSettingsTab(),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: Consumer(
+          builder: (context, ref, _) {
+            final unread = ref.watch(hasUnreadHostNoticesProvider);
+            return OledNavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: (index) {
+                ref.read(desktopTabProvider.notifier).state = index;
+                if (index == 1) ref.invalidate(hostNoticeFeedProvider);
+              },
+              unread: unread,
+              destinations: OledNavigationBar.desktop,
+            );
+          },
+        ),
+      ),
     );
   }
 }

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,9 +24,12 @@ class DockDeskApp extends ConsumerWidget {
       darkTheme: AppTheme.forAccent(Brightness.dark, accent),
       themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.dark,
       scrollBehavior: const _DockDeskScrollBehavior(),
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: dockDeskOverlays(Theme.of(context).brightness),
-        child: NtfyAppBridge(router: router, child: child!),
+      builder: (context, child) => DockGlassTheme(
+        accent: accent,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: dockDeskOverlays(Theme.of(context).brightness),
+          child: NtfyAppBridge(router: router, child: child!),
+        ),
       ),
       routerConfig: router,
     );
@@ -38,17 +42,45 @@ class _DockDeskScrollBehavior extends MaterialScrollBehavior {
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) =>
       getPlatform(context) == TargetPlatform.android
-          ? const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
-          : const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics());
+      ? const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics())
+      : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
   @override
   Widget buildOverscrollIndicator(
-      BuildContext context, Widget child, ScrollableDetails details) {
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     if (getPlatform(context) != TargetPlatform.android) {
       return super.buildOverscrollIndicator(context, child, details);
     }
     return StretchingOverscrollIndicator(
-        axisDirection: details.direction, child: child);
+      axisDirection: details.direction,
+      child: child,
+    );
+  }
+}
+
+class DockGlassTheme extends StatelessWidget {
+  const DockGlassTheme({super.key, required this.accent, required this.child});
+  final Accent accent;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    return prism.LiquidGlassScope(
+      enabled: true,
+      quality: prism.LiquidGlassQuality.ultra,
+      child: prism.Theme(
+        data: prism.ThemeData(
+          brightness: brightness,
+          colorScheme: prism.ColorScheme.fromSeed(
+            seedColor: accent.seed,
+            brightness: brightness,
+          ),
+        ),
+        child: child,
+      ),
+    );
   }
 }

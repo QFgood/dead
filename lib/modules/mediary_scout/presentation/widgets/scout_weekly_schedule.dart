@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/shell_motion.dart';
@@ -213,7 +213,7 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
               list = ListView.builder(
                 key: ValueKey(date),
                 padding: padding,
-                cacheExtent: 800,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(800),
                 addRepaintBoundaries: false,
                 itemCount: entries.length,
                 itemBuilder: (context, row) {

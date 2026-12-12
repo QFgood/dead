@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/module/app_module_registry.dart';
@@ -136,7 +136,7 @@ class _BindingDialogState extends State<_BindingDialog> {
                 const SizedBox(height: 12),
                 if (!widget.connectionOnly) ...[
                   DropdownButtonFormField<String>(
-                    value: _module,
+                    initialValue: _module,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: '应用面板'),
                     items: [

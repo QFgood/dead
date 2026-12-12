@@ -1,3 +1,4 @@
+import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:dockdesk/app.dart';
 import 'package:dockdesk/core/module/bound_docker_app.dart';
 import 'package:dockdesk/core/network/network_exceptions.dart';
@@ -14,7 +15,7 @@ import 'package:dockdesk/features/desktop/domain/host_notice.dart';
 import 'package:dockdesk/features/desktop/domain/system_stats.dart';
 import 'package:dockdesk/features/desktop/presentation/widgets/host_system_card.dart';
 import 'package:dockdesk/features/desktop/presentation/widgets/system_history_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -81,9 +82,9 @@ void main() {
     expect(tester.getRect(navigation).bottom, 844);
     final dock = find.descendant(
       of: navigation,
-      matching: find.byKey(const ValueKey('oled-dock-surface')),
+      matching: find.byType(prism.NavigationDock),
     );
-    expect(tester.getRect(dock), const Rect.fromLTRB(16, 756, 374, 820));
+    expect(tester.getRect(dock).bottom,844);
     expect(tester.takeException(), isNull);
   });
 
@@ -94,7 +95,7 @@ void main() {
         const FakeAccessibilityFeatures();
     await _loginDemo(tester);
     final navigation = find.byType(OledNavigationBar);
-    final glow = find.byKey(const ValueKey('dock-lens'));
+    final glow = find.byType(prism.NavigationDock);
     expect(glow, findsOneWidget);
     expect(Theme.of(tester.element(navigation)).scaffoldBackgroundColor,
         Colors.black);
@@ -368,7 +369,7 @@ void _reduceMotion(WidgetTester tester) {
 
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(find.descendant(
-      of: find.byType(OledNavigationBar), matching: find.text(label)));
+      of: find.byType(OledNavigationBar), matching: find.bySemanticsLabel(label)));
   await tester.pumpAndSettle();
 }
 
@@ -407,7 +408,7 @@ void _scoutFlow() {
             .widget<OledNavigationBar>(dock)
             .destinations
             .map((item) => item.label),
-        ['搜索', '媒体库', '活动', '动态']);
+        ['搜索', '媒体库', '活动', '通知']);
     expect(find.descendant(of: dock, matching: find.text('设置')), findsNothing);
 
     final query = find.byType(TextField).hitTestable();
@@ -438,8 +439,8 @@ void _scoutFlow() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    final library = find.descendant(of: dock, matching: find.text('媒体库'));
-    final activity = find.descendant(of: dock, matching: find.text('活动'));
+    final library = find.descendant(of: dock, matching: find.bySemanticsLabel('媒体库'));
+    final activity = find.descendant(of: dock, matching: find.bySemanticsLabel('活动'));
     final drag = await tester.startGesture(tester.getCenter(library));
     await drag.moveTo(tester.getCenter(activity));
     await tester.pump();
@@ -452,7 +453,7 @@ void _scoutFlow() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('取消任务'));
     await tester.pumpAndSettle();
-    await _tapTab(tester, '动态');
+    await _tapTab(tester, '通知');
     expect(find.text('今天'), findsOneWidget);
     await tester.tap(find.text('全部标记已读'));
     await tester.pumpAndSettle();

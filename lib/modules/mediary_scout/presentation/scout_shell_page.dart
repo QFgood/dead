@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/app_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,7 +61,8 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
       final status = await client.health();
       if (status['status'] != 'ok') throw const NetworkException('巡影健康检查未通过。');
       final bootstrap = await client.bootstrap();
-      final needsSession = bootstrap['singleUser'] != true ||
+      final needsSession =
+          bootstrap['singleUser'] != true ||
           (bootstrap['remote'] == true && bootstrap['passwordSet'] == true);
       final hasCookie = needsSession && await client.hasCookie();
       if (!mounted || instance != _instance) return;
@@ -69,8 +71,11 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
           needsSession &&
           !hasCookie &&
           bootstrap['needsClaim'] != true) {
-        final signedIn = await showScoutLogin(context, client,
-            singleUser: bootstrap['singleUser'] == true);
+        final signedIn = await showScoutLogin(
+          context,
+          client,
+          singleUser: bootstrap['singleUser'] == true,
+        );
         if (signedIn == true && mounted && instance == _instance) {
           refreshScoutSession(ref, instance);
         }
@@ -96,16 +101,20 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     final instance = _instance;
     if (instance == null) {
       return Scaffold(
-          appBar: AppBar(title: const Text('巡影 Scout')),
-          body: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ScoutFeedback(
-                  error: const NetworkException('未检测到端口，请填写巡影服务端口或 URL。'),
-                  settings: _editConnection)));
+        appBar: AppBar(title: const Text('巡影 Scout')),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ScoutFeedback(
+            error: const NetworkException('未检测到端口，请填写巡影服务端口或 URL。'),
+            settings: _editConnection,
+          ),
+        ),
+      );
     }
     ref.watch(scoutClientProvider(instance));
-    final mock =
-        ref.watch(authProvider.select((node) => node?.isMock ?? false));
+    final mock = ref.watch(
+      authProvider.select((node) => node?.isMock ?? false),
+    );
     final storage = ref.watch(scoutStorageProvider(instance));
     final config = ref.watch(scoutConfigProvider(instance));
     final storages = config.valueOrNull?.storages ?? const [];
@@ -117,109 +126,128 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
         }
       });
     }
-    return Scaffold(
-      extendBody: true,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
-            if (storages.length >= 2)
-              Text(
-                storages
-                        .where((drive) => drive.id == storage)
-                        .firstOrNull
-                        ?.label ??
-                    '工作区',
-                style: Theme.of(context).textTheme.labelSmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-          ],
-        ),
-        leading: IconButton(
+    return prism.LiquidGlassHost(
+      enabled: true,
+      child: Scaffold(
+        extendBody: true,
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('巡影 Scout', overflow: TextOverflow.ellipsis),
+              if (storages.length >= 2)
+                Text(
+                  storages
+                          .where((drive) => drive.id == storage)
+                          .firstOrNull
+                          ?.label ??
+                      '工作区',
+                  style: Theme.of(context).textTheme.labelSmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+          leading: IconButton(
             tooltip: '返回桌面',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back)),
-        actions: [
-          if (storages.length >= 2)
-            PopupMenuButton<String>(
-              tooltip: '切换网盘工作区',
-              initialValue: storage,
-              onSelected: (value) => ref
-                  .read(scoutStorageProvider(instance).notifier)
-                  .state = value,
-              itemBuilder: (context) => [
-                for (final drive in storages)
-                  PopupMenuItem(value: drive.id, child: Text(drive.label)),
-              ],
-              style: AppBarAction.styleOf(context),
-              icon: const Icon(Icons.cloud_outlined, size: 19),
-            ),
-          if (storages.length >= 2) const SizedBox(width: 8),
-          AppBarAction(
+            icon: const Icon(Icons.arrow_back),
+          ),
+          actions: [
+            if (storages.length >= 2)
+              PopupMenuButton<String>(
+                tooltip: '切换网盘工作区',
+                initialValue: storage,
+                onSelected: (value) =>
+                    ref.read(scoutStorageProvider(instance).notifier).state =
+                        value,
+                itemBuilder: (context) => [
+                  for (final drive in storages)
+                    PopupMenuItem(value: drive.id, child: Text(drive.label)),
+                ],
+                style: AppBarAction.styleOf(context),
+                icon: const Icon(Icons.cloud_outlined, size: 19),
+              ),
+            if (storages.length >= 2) const SizedBox(width: 8),
+            AppBarAction(
               tooltip: '打开巡影 Web 设置',
               onPressed: () {
                 final url = Uri.parse(instance.url);
                 final basePath = url.path.replaceFirst(RegExp(r'/+$'), '');
-                openWebPanel(context, '巡影 Web 设置',
-                    url.replace(path: '$basePath/settings').toString(),
-                    mock: mock);
+                openWebPanel(
+                  context,
+                  '巡影 Web 设置',
+                  url.replace(path: '$basePath/settings').toString(),
+                  mock: mock,
+                );
               },
-              icon: const Icon(Icons.public)),
-        ],
-      ),
-      body: Column(children: [
-        if (_startupError != null)
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: ScoutFeedback(
+              icon: const Icon(Icons.public),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (_startupError != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: ScoutFeedback(
                   error: _startupError,
                   instance: instance,
                   retry: _connect,
-                  settings: _editConnection)),
-        Expanded(
-          child:
-              FadeIndexedStack(key: ValueKey(instance), index: _tab, children: [
-            ScoutSearchTab(
-                instance: instance,
-                settings: _editConnection,
-                visible: _tab == 0,
-                onWorkCleaned: () => _select(1)),
-            ScoutLibraryTab(instance: instance, settings: _editConnection),
-            ScoutActivityTab(
-                instance: instance,
-                visible: _tab == 2,
-                storage: storage,
-                settings: _editConnection),
-            ScoutNotificationsTab(
-                instance: instance, settings: _editConnection),
-          ]),
-        ),
-      ]),
-      bottomNavigationBar: Consumer(builder: (context, ref, _) {
-        final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
-        final unread = ref.watch(scoutBadgeProvider(instance).select((badge) =>
-            badge.valueOrNull
-                ?.any((date) => readAt == null || date.isAfter(readAt)) ??
-            false));
-        return OledNavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _select,
-          destinations: [
-            const NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
-            const NavigationDestination(
-                icon: Icon(Icons.video_library_outlined), label: '媒体库'),
-            const NavigationDestination(
-                icon: Icon(Icons.bolt_outlined), label: '活动'),
-            NavigationDestination(
-                icon: Badge(
-                    isLabelVisible: unread,
-                    child: const Icon(Icons.notifications_none)),
-                label: '动态'),
+                  settings: _editConnection,
+                ),
+              ),
+            Expanded(
+              child: FadeIndexedStack(
+                key: ValueKey(instance),
+                index: _tab,
+                children: [
+                  ScoutSearchTab(
+                    instance: instance,
+                    settings: _editConnection,
+                    visible: _tab == 0,
+                    onWorkCleaned: () => _select(1),
+                  ),
+                  ScoutLibraryTab(
+                    instance: instance,
+                    settings: _editConnection,
+                  ),
+                  ScoutActivityTab(
+                    instance: instance,
+                    visible: _tab == 2,
+                    storage: storage,
+                    settings: _editConnection,
+                  ),
+                  ScoutNotificationsTab(
+                    instance: instance,
+                    settings: _editConnection,
+                  ),
+                ],
+              ),
+            ),
           ],
-        );
-      }),
+        ),
+        bottomNavigationBar: Consumer(
+          builder: (context, ref, _) {
+            final readAt = ref.watch(scoutReadProvider(instance)).valueOrNull;
+            final unread = ref.watch(
+              scoutBadgeProvider(instance).select(
+                (badge) =>
+                    badge.valueOrNull?.any(
+                      (date) => readAt == null || date.isAfter(readAt),
+                    ) ??
+                    false,
+              ),
+            );
+            return OledNavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _select,
+              unread: unread,
+              destinations: OledNavigationBar.scout,
+            );
+          },
+        ),
+      ),
     );
   }
 }
