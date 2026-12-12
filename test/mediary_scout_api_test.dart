@@ -26,6 +26,19 @@ ScoutApiClient _fixture((int, Object) Function(RequestOptions options) respond,
 }
 
 void main() {
+  test(
+    'service health uses agent credentials and tolerates legacy HTML 404',
+    () async {
+      final client = _fixture((request) {
+        expect(request.path, '/api/agent/service-health');
+        expect(request.headers['Authorization'], 'Bearer agent-test');
+        return (404, '<html>not found</html>');
+      }, token: 'agent-test');
+      addTearDown(client.close);
+      expect(await client.serviceHealth(), isEmpty);
+    },
+  );
+
   test('weekly schedule sends refresh only for a manual sync', () async {
     final requests = <RequestOptions>[];
     final client = _fixture((options) {

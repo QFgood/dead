@@ -369,6 +369,19 @@ class ScoutMockClient implements ScoutClient {
   }
 
   @override
+  Future<List<Json>> serviceHealth() async => [
+    {'key': 'pansou', 'service': 'PanSou', 'configured': true, 'ok': true},
+    {
+      'key': 'subtitle',
+      'service': '字幕 API',
+      'configured': true,
+      'ok': false,
+      'error': 'HTTP 502',
+    },
+    {'key': 'agent', 'service': 'Agent API', 'configured': false, 'ok': false},
+  ];
+
+  @override
   Future<List<Json>> metadataHealth() async => [
         {'service': 'TMDB', 'ok': true, 'latencyMs': 120},
         {'service': 'AniList', 'ok': true, 'latencyMs': 210}
