@@ -80,10 +80,12 @@ class SpringSegmentedControl<T> extends StatelessWidget {
                                               ? scheme.onPrimary
                                               : scheme.onSurfaceVariant,
                                           fontWeight: FontWeight.w600),
-                                  child: Text(entry.value,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis))),
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(entry.value, maxLines: 1),
+                                    ),
+                                  ))),
                         )))
             ])
           ])),

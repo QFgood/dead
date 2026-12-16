@@ -81,7 +81,11 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     return switch (_status) {
       '已完结' => item.complete,
       '有缺集' => item.missingAired.isNotEmpty,
-      '追更中' => !item.complete && item.missingAired.isEmpty,
+      '追更中' => !item.upcoming &&
+          item.status != 'reserved' &&
+          !item.complete &&
+          item.missingAired.isEmpty,
+      '已预约' => item.upcoming || item.status == 'reserved',
       _ => true,
     };
   }
@@ -187,10 +191,11 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
             SpringSegmentedControl<String>(
                 value: _status,
                 options: const {
-                  '全部': '全部状态',
+                  '全部': '全部',
                   '已完结': '已完结',
                   '追更中': '追更中',
-                  '有缺集': '有缺集'
+                  '有缺集': '有缺集',
+                  '已预约': '已预约',
                 },
                 onChanged: (label) => setState(() => _status = label)),
             const SizedBox(height: 12),
