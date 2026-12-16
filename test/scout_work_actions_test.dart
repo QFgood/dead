@@ -147,6 +147,51 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  testWidgets('预约季与追更互斥，窄屏可筛选已完结作品的预约续季', (tester) async {
+    final series = ScoutSearchItem(title: '多季作品', tmdbId: 11);
+    final client = _Client()
+      ..libraryItems = [
+        ScoutLibraryItem(
+            media: series, seasonNumber: 1, totalEpisodes: 6, obtainedCount: 6),
+        ScoutLibraryItem(
+            media: series,
+            seasonNumber: 2,
+            seasonReleaseStatus: ScoutReleaseStatus.upcoming),
+        ScoutLibraryItem(
+            media: ScoutSearchItem(title: '已预订电影', tmdbId: 12, type: 'movie'),
+            status: 'reserved'),
+        ScoutLibraryItem(
+            media: ScoutSearchItem(title: '连载剧集', tmdbId: 13),
+            totalEpisodes: 12,
+            obtainedCount: 3),
+        _partial,
+      ];
+    await _mount(tester, client,
+        Scaffold(body: ScoutLibraryTab(instance: _instance, settings: () {})));
+    tester.view.physicalSize = const Size(320, 740);
+    await tester.pumpAndSettle();
+    expect(find.text('全部'), findsNWidgets(2));
+    expect(find.text('全部状态'), findsNothing);
+    final row = tester.getCenter(find.text('全部').last).dy;
+    for (final label in ['已完结', '追更中', '有缺集', '已预约']) {
+      expect(tester.getCenter(find.text(label)).dy, closeTo(row, 1));
+    }
+    await tester.tap(find.text('已预约'));
+    await tester.pumpAndSettle();
+    expect(find.text('多季作品'), findsOneWidget);
+    expect(find.text('已预订电影'), findsOneWidget);
+    expect(find.text('连载剧集'), findsNothing);
+    expect(find.text(_partial.media.title), findsNothing);
+
+    await tester.tap(find.text('追更中'));
+    await tester.pumpAndSettle();
+    expect(find.text('多季作品'), findsNothing);
+    expect(find.text('已预订电影'), findsNothing);
+    expect(find.text('连载剧集'), findsOneWidget);
+    expect(find.text(_partial.media.title), findsNothing);
+  });
+
+
   testWidgets('upcoming anime shows dates and reserves without a score or season picker',
       (tester) async {
     final client = _Client();
