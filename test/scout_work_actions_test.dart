@@ -147,6 +147,51 @@ Future<void> _mount(WidgetTester tester, _Client client, Widget body,
 }
 
 void main() {
+  test('预约日期经过缓存和复制后保留，已开播项目沿用进度', () {
+    final item = ScoutLibraryItem.fromJson({
+      'title': '续季',
+      'seasonReleaseStatus': 'upcoming',
+      'releaseDate': '2027-04-03',
+    });
+    expect(ScoutLibraryItem.fromJson(item.copyWith().toJson()).librarySubtitle,
+        '预约中 · 预计 2027-04-03');
+    expect(_partial.librarySubtitle, '缺 1 集 · 1/2');
+    expect(ScoutLibraryItem.fromJson({
+      'title': '暂无日期',
+      'status': 'reserved',
+      'releaseDate': '  ',
+    }).librarySubtitle, '预约中 · 待定档');
+  });
+
+  testWidgets('预约列表和网格展示完整日期、年份或待定档，不展示空进度',
+      (tester) async {
+    final client = _Client()
+      ..libraryItems = [
+        for (final date in ['2027-04-03', '2027', null])
+          ScoutLibraryItem.fromJson({
+            'title': '预约作品$date',
+            if (date != null) 'releaseDate': date,
+            if (date == '2027') 'status': 'reserved' else 'releaseStatus': 'upcoming',
+          }),
+      ];
+    await _mount(tester, client,
+        Scaffold(body: ScoutLibraryTab(instance: _instance, settings: () {})));
+    const dates = ['预计 2027-04-03', '预计 2027', '待定档'];
+    for (final date in dates) {
+      expect(find.text('预约中 · $date'), findsOneWidget);
+    }
+    expect(find.textContaining('0/0'), findsNothing);
+    await tester.tap(find.byTooltip('切换网格'));
+    await tester.pumpAndSettle();
+    expect(find.text('预约中'), findsNWidgets(3));
+    for (final date in dates) {
+      expect(find.text(date), findsOneWidget);
+    }
+    expect(find.text('0 / 0'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+
   testWidgets('预约季与追更互斥，窄屏可筛选已完结作品的预约续季', (tester) async {
     final series = ScoutSearchItem(title: '多季作品', tmdbId: 11);
     final client = _Client()

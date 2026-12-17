@@ -139,7 +139,7 @@ class MediaPosterCard extends StatelessWidget {
                             child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 7, vertical: 4),
-                                child: Text(item.statusLabel,
+                                child: Text(item.reserved ? '预约中' : item.statusLabel,
                                     style: TextStyle(
                                         fontSize: 11, color: statusColor))),
                           )),
@@ -150,8 +150,12 @@ class MediaPosterCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 5),
-            LinearProgressIndicator(value: item.progress, color: statusColor),
-            Text('${item.obtainedCount} / ${item.totalEpisodes}',
+            if (!item.reserved)
+              LinearProgressIndicator(value: item.progress, color: statusColor),
+            Text(
+                item.reserved
+                    ? item.expectedRelease
+                    : '${item.obtainedCount} / ${item.totalEpisodes}',
                 style: Theme.of(context).textTheme.bodySmall),
           ]),
         ));

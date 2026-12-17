@@ -81,11 +81,10 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
     return switch (_status) {
       '已完结' => item.complete,
       '有缺集' => item.missingAired.isNotEmpty,
-      '追更中' => !item.upcoming &&
-          item.status != 'reserved' &&
+      '追更中' => !item.reserved &&
           !item.complete &&
           item.missingAired.isEmpty,
-      '已预约' => item.upcoming || item.status == 'reserved',
+      '已预约' => item.reserved,
       _ => true,
     };
   }
@@ -251,8 +250,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                                 )),
                             title: Text(item.media.title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(
-                                '${item.statusLabel} · ${item.obtainedCount}/${item.totalEpisodes}'),
+                            subtitle: Text(item.librarySubtitle),
                             trailing: const ListEndBadge.chevron(),
                           ),
                         ),

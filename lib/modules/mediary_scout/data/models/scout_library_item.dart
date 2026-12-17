@@ -24,6 +24,7 @@ class ScoutLibraryItem {
       this.libraryId,
       this.metadataAniListId,
       this.acquisitionStatus,
+      this.releaseDate,
       this.completedAt,
       this.scheduledCleanupAt,
       this.cleanupRemainingDays,
@@ -41,6 +42,19 @@ class ScoutLibraryItem {
   final ScoutSearchItem media;
   final int? seasonNumber, metadataAniListId;
   final String status;
+  final String? releaseDate;
+
+  bool get reserved => upcoming || status == 'reserved';
+
+  String get expectedRelease {
+    final date = releaseDate?.trim() ?? '';
+    return date.isEmpty ? '待定档' : '预计 $date';
+  }
+
+  String get librarySubtitle => reserved
+      ? '预约中 · $expectedRelease'
+      : '$statusLabel · $obtainedCount/$totalEpisodes';
+
   final DateTime? completedAt, scheduledCleanupAt;
   final int? cleanupRemainingDays;
   final ScoutReleaseStatus releaseStatus, seasonReleaseStatus;
@@ -97,6 +111,7 @@ class ScoutLibraryItem {
             : null,
         metadataAniListId: jsonInt(json['metadataAniListId']),
         status: jsonString(json['status']),
+        releaseDate: json['releaseDate'] as String?,
         completedAt: DateTime.tryParse(jsonString(json['completedAt'])),
         scheduledCleanupAt:
             DateTime.tryParse(jsonString(json['scheduledCleanupAt'])),
@@ -123,6 +138,7 @@ class ScoutLibraryItem {
         'metadataAniListId': metadataAniListId,
         'acquisitionStatus': acquisitionStatus,
         'status': status,
+        'releaseDate': releaseDate,
         'completedAt': completedAt?.toIso8601String(),
         'scheduledCleanupAt': scheduledCleanupAt?.toIso8601String(),
         'cleanupRemainingDays': cleanupRemainingDays,
@@ -153,6 +169,7 @@ class ScoutLibraryItem {
           libraryId: libraryId ?? this.libraryId,
           metadataAniListId: metadataAniListId ?? this.metadataAniListId,
           acquisitionStatus: acquisitionStatus ?? this.acquisitionStatus,
+          releaseDate: releaseDate,
           completedAt: completedAt,
           scheduledCleanupAt: scheduledCleanupAt,
           cleanupRemainingDays: cleanupRemainingDays,
