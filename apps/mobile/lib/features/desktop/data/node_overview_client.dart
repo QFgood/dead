@@ -76,6 +76,26 @@ class RestNodeOverviewClient extends NodeOverviewClient {
     if (!_unsupported(response)) _check(response);
   }
 
+  Future<Json> suiteUpdate({String? target, bool local = false}) async {
+    const path = '/api/system/suite-update';
+    final response = target == null
+        ? await _dio.get<dynamic>(path,
+            queryParameters: {if (local) 'local': '1'}, options: _auth)
+        : await _dio.post<dynamic>(path,
+            data: {'target': target},
+            options: _auth.copyWith(receiveTimeout: const Duration(minutes: 40)));
+    if (_unsupported(response)) {
+      throw const NetworkException('当前节点暂不支持服务端更新，请先升级 Dockge。');
+    }
+    final data = jsonMap(response.data);
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300 || data.isEmpty) {
+      throw NetworkException(jsonString(data['msg'], '服务端更新请求失败'),
+          status: status);
+    }
+    return data;
+  }
+
   Future<Json?> registerPushChannel() async {
     final response = await _dio.post<dynamic>(
         '/api/notifications/channel/register',

@@ -1,3 +1,4 @@
+import { SuiteUpdate } from "../backend/suite-update.ts";
 import { createServer, get as httpGet } from "node:http";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -160,6 +161,7 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
     const vars = {
         NODE_ENV: "development",
         DOCKGE_DATA_DIR: dataDir,
+        DOCKDESK_SUITE_DIR: path.join(dir, "absent"),
         DOCKGE_STACKS_DIR: stacksDir,
         DOCKGE_NOTIFY_TOKEN: notifyToken,
         DOCKGE_SSL_KEY: "",
@@ -266,6 +268,7 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
         assert.match(preflight.headers.get("access-control-allow-headers"), /Authorization/);
         for (const [route, method] of [
             ["/auth/me", "GET"], ["/stacks", "GET"], ["/system/stats", "GET"], ["/dashboard", "GET"],
+            ["/system/suite-update", "GET"], ["/system/suite-update", "POST"],
             ["/notifications", "GET"], ["/notifications/read", "POST"],
             ["/notifications/push", "POST"], ["/notifications/unknown", "DELETE"],
             ["/notifications/channel/register", "POST"], ["/notifications/channel/test", "POST"],
@@ -285,6 +288,8 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
         userId = auth.json.user.id;
         assert.deepEqual(auth.json.user, { id: userId, username: login.username });
         const identity = await request("/auth/me", { token });
+        assert.equal((await request("/system/suite-update", { token })).json.configured, false);
+        assert.equal((await request("/system/suite-update", { token, method: "POST", body: { target: "db" } })).status, 400);
         assert.deepEqual(identity.json, {
             ok: true, version: server.packageJSON.version, primaryHostname: "127.0.0.1",
             user: { id: userId, username: login.username },
@@ -887,9 +892,61 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
         await R.exec("UPDATE user SET password = ? WHERE id = ?", [generatePasswordHash("NewTestPassword!"), userId]);
         assert.equal((await request("/auth/me", { token: otpToken })).status, 401);
         await Settings.set("disableAuth", true);
+        assert.equal((await request("/system/suite-update")).status, 401);
         assert.equal((await request("/auth/me")).json.user.username, login.username);
         assert.equal((await request("/notifications")).status, 200);
         await Settings.set("disableAuth", false);
         assert.equal((await request("/notifications")).status, 401);
     });
+});
+
+test("suite updates serialize targets, isolate database and persist restart state", async (t) => {
+    const dir = await mkdtemp(path.join(tmpdir(), "suite-update-"));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const calls = [];
+    const run = async (cwd, bin, args, sha) => {
+        assert.equal(cwd, dir);
+        calls.push([bin, args.join(" "), sha]);
+        switch (args[0]) {
+            case "log": return "abc 2026-01-01T00:00:00Z";
+            case "branch": return "main";
+            case "remote": return "https://github.com/QFgood/dead.git";
+            case "inspect": return JSON.stringify([{ Image: "image", Mounts: [{ Destination: dir, Source: "/host" }],
+                Config: { Labels: { "com.docker.compose.project": "deploy" } } }]);
+            default: return "";
+        }
+    };
+    const service = new SuiteUpdate(dir, () => dir, run, async () => ({ sha: "def", message: "update" }));
+    for (const target of ["postgres", "scout;echo", ["dockge"], undefined]) {
+        await assert.rejects(service.update(target), { status: 400 });
+    }
+    assert.equal(calls.length, 0);
+    const absent = new SuiteUpdate(dir, () => undefined);
+    assert.equal((await absent.status()).configured, false);
+    await assert.rejects(absent.update("scout"), { status: 503 });
+    const status = await service.status();
+    assert.equal(status.hasUpdate, true);
+    assert.equal(status.latestMessage, "update");
+    const scout = service.update("scout");
+    await assert.rejects(service.update("dockge"), { status: 409 });
+    assert.equal((await scout).lastResult.ok, true);
+    assert.ok(calls.some(([, cmd, sha]) => cmd.endsWith("up -d --no-deps --build scout-web") && sha === "abc"));
+    calls.length = 0;
+    await service.update("pansou");
+    assert.deepEqual(calls.filter(([bin]) => bin === "docker").map(([, cmd]) => cmd), [
+        "compose -f deploy/docker-compose.yml pull pansou", "compose -f deploy/docker-compose.yml up -d --no-deps pansou",
+    ]);
+    assert.equal(calls.some(([, cmd]) => cmd.startsWith("pull --ff-only")), false);
+    const failed = new SuiteUpdate(dir, () => dir, async (...args) => {
+        if (args[2].includes("build")) throw new Error("private build output");
+        return run(...args);
+    });
+    await assert.rejects(failed.update("dockge"), { status: 502 });
+    assert.equal((await failed.status(true)).busy, false);
+    assert.ok(!calls.some(([, cmd]) => cmd.startsWith("run ")));
+    assert.deepEqual(await service.update("dockge"), { accepted: true, restarting: true });
+    assert.match(calls.at(-1)[1], /run --rm -d .*suite-restart.mjs/);
+    const replacement = new SuiteUpdate(dir, () => dir, run);
+    assert.equal((await replacement.status(true)).runningTarget, "dockge");
+    await assert.rejects(replacement.update("pansou"), { status: 409 });
 });

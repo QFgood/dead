@@ -23,11 +23,16 @@ services:
     ports:
       - "${DOCKGE_PORT:-5001}:5001"
     volumes:
+      - "..:/dockdesk-suite"
       - /var/run/docker.sock:/var/run/docker.sock
       - "${DOCKGE_DATA_DIR:-./dockge-data}:/app/data"
       # ⚠️ 左右路径必须保持完全一致（Dockge 要求）
       - "${DOCKGE_STACKS_DIR:-/opt/stacks}:${DOCKGE_STACKS_DIR:-/opt/stacks}"
     environment:
+      DOCKDESK_SUITE_DIR: /dockdesk-suite
+      DOCKDESK_SUITE_PROJECT: "${COMPOSE_PROJECT_NAME}"
+      DOCKGE_OUTBOUND_PROXY: "${DOCKGE_OUTBOUND_PROXY:-}"
+      DOCKDESK_GITHUB_TOKEN: "${DOCKDESK_GITHUB_TOKEN:-}"
       DOCKGE_STACKS_DIR: "${DOCKGE_STACKS_DIR:-/opt/stacks}"
       TZ: "${TZ:-Asia/Shanghai}"
     networks:

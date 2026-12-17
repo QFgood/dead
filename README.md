@@ -110,3 +110,17 @@ GIT_SHA="$(git rev-parse HEAD)" docker compose up -d --build
 ## 📜 开源许可与致谢
 
 各子目录均完整保留上游原始 `LICENSE` 与版权声明，并与各上游官方项目无隶属关系。完整清单与出处见 **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**。
+
+### 在手机上更新服务端
+
+首次启用时，请在 Ubuntu 上已有的 QFgood/dead 主分支工作区执行以下命令，沿用原有 Compose 项目名和 deploy/.env。无需重新创建数据库。
+
+```sh
+git pull --ff-only origin main
+cd deploy
+docker compose up -d --no-deps --build dockge
+```
+
+使用主账号登录 DockDesk，在「设置 → 关于与更新 → 服务端更新」检查本地 HEAD 与 GitHub main。巡影与 Dockge 各自构建，更新一个服务后仍可单独更新另一个。官方 PanSou 独立拉取镜像。Dockge 替换期间连接会短暂中断，App 会自动重连。
+
+默认编排将仓库以可写方式挂载至容器的 `/dockdesk-suite`，由 `DOCKDESK_SUITE_DIR` 指定。请使用可信的干净工作区和 HTTPS 远端，确保 Docker Socket、仓库及数据目录可访问。自定义编排须保留相同挂载和 Compose 项目名。GitHub 检查可在 deploy/.env 设置 `DOCKGE_OUTBOUND_PROXY` 与 `DOCKDESK_GITHUB_TOKEN`。请仅在可信网络开放管理接口，非可信局域网应关闭免密登录。
