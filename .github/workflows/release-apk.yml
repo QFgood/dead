@@ -26,6 +26,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
 
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +38,7 @@ jobs:
 
       - name: Resolve release source
         id: release
+        working-directory: .
         env:
           RELEASE_TAG: ${{ inputs.tag_name || github.ref_name }}
         run: |
@@ -194,7 +198,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DockDesk-${{ steps.release.outputs.tag }}-apk
-          path: dist/*
+          path: apps/mobile/dist/*
           if-no-files-found: error
 
       - uses: softprops/action-gh-release@v2
@@ -204,4 +208,4 @@ jobs:
           prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: dist/*
+          files: apps/mobile/dist/*

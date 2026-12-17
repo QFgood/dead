@@ -1,0 +1,111 @@
+# DockDesk Suite 统一自部署编排
+# 一次拉起：Dockge + 巡影（Scout Web）+ PostgreSQL + 官方 PanSou
+#
+# 使用方式：
+#   cd deploy
+#   cp .env.example .env
+#   GIT_SHA="$(git rev-parse HEAD)" docker compose up -d --build
+#
+# 已有旧容器数据时：可通过 .env 中的 DOCKGE_DATA_DIR / DOCKGE_STACKS_DIR
+# 与外部卷名平滑挂载，无需迁移数据。
+
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  dockge:
+    build:
+      context: ../apps/dockge
+      dockerfile: docker/Dockerfile
+    ports:
+      - "${DOCKGE_PORT:-5001}:5001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - "${DOCKGE_DATA_DIR:-./dockge-data}:/app/data"
+      # ⚠️ 左右路径必须保持完全一致（Dockge 要求）
+      - "${DOCKGE_STACKS_DIR:-/opt/stacks}:${DOCKGE_STACKS_DIR:-/opt/stacks}"
+    environment:
+      DOCKGE_STACKS_DIR: "${DOCKGE_STACKS_DIR:-/opt/stacks}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    networks:
+      - dockdesk-net
+    logging: *default-logging
+    restart: unless-stopped
+
+  postgres:
+    image: ${DOCKER_MIRROR:+${DOCKER_MIRROR}/library/}postgres:16-alpine
+    environment:
+      POSTGRES_DB: mediatrack
+      POSTGRES_USER: mediatrack
+      POSTGRES_PASSWORD: mediatrack
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mediatrack -d mediatrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - dockdesk-net
+    logging: *default-logging
+    restart: unless-stopped
+
+  # PanSou 保持零侵入，直接使用官方版本（不合入本仓源码）
+  # 如需严格从官方 GitHub main 分支实时构建，可将下方 image 注释掉并取消 build 注释：
+  pansou:
+    image: ${PANSOU_IMAGE:-ghcr.io/fish2018/pansou-web:latest}
+    # build: https://github.com/fish2018/pansou.git#main
+    env_file:
+      - ../apps/scout/deploy/pansou.channels.env
+    networks:
+      - dockdesk-net
+    logging: *default-logging
+    restart: unless-stopped
+
+  scout-web:
+    build:
+      context: ../apps/scout
+      args:
+        MEDIA_TRACK_ALLOWED_ORIGINS: ${MEDIA_TRACK_ALLOWED_ORIGINS:-}
+        GIT_SHA: ${GIT_SHA:-unknown}
+        DOCKER_MIRROR: ${DOCKER_MIRROR:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pansou:
+        condition: service_started
+    environment:
+      MEDIA_TRACK_POSTGRES_URL: postgres://mediatrack:mediatrack@postgres:5432/mediatrack
+      PANSOU_BASE_URL: http://pansou
+      MEDIA_TRACK_SEARCH_PROVIDER: tmdb
+      MEDIA_TRACK_WORKFLOW_ADAPTER: pansou
+      MEDIA_TRACK_STORAGE_ADAPTER: "115"
+      MEDIA_TRACK_AGENT_ADAPTER: vercel-ai
+      MEDIA_TRACK_DEMO_SEED: "0"
+      TZ: "${TZ:-Asia/Shanghai}"
+      OMDB_API_KEY: "${OMDB_API_KEY:-}"
+    ports:
+      - "${SCOUT_PORT:-3004}:3000"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    networks:
+      - dockdesk-net
+    logging: *default-logging
+    restart: unless-stopped
+
+networks:
+  dockdesk-net:
+    driver: bridge
+
+volumes:
+  pgdata:
