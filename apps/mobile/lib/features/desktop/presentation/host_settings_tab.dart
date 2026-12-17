@@ -14,6 +14,7 @@ import 'stack_binding_dialog.dart';
 import 'stack_bindings_page.dart';
 import 'push_settings_page.dart';
 import 'widgets/app_update_tile.dart';
+import 'widgets/suite_update_tile.dart';
 
 class HostSettingsTab extends ConsumerWidget {
   const HostSettingsTab({super.key});
@@ -120,6 +121,8 @@ class HostSettingsTab extends ConsumerWidget {
       ),
       const SectionTitle('关于与更新'),
       const AppUpdateTile(),
+      const SizedBox(height: 12),
+      const SuiteUpdateTile(),
       const SectionTitle('节点'),
       TactileCard(
           child: Column(children: [

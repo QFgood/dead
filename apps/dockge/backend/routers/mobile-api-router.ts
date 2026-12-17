@@ -1,3 +1,4 @@
+import { SuiteUpdate, SuiteError } from "../suite-update";
 import express, { type ErrorRequestHandler, type Express, type NextFunction, type Request, type RequestHandler, type Response, type Router as ExpressRouter } from "express";
 import { hostname as osHostname } from "node:os";
 import jwt from "jsonwebtoken";
@@ -140,7 +141,7 @@ const onError: ErrorRequestHandler = (error, req, res, next) => {
     if (res.headersSent) {
         return next(error);
     }
-    if (error instanceof ChannelError || error instanceof AppUpdateError) {
+    if (error instanceof SuiteError || error instanceof ChannelError || error instanceof AppUpdateError) {
         return fail(res, error.status, error.message);
     }
     if (error instanceof BadRequest) {
@@ -207,6 +208,23 @@ export class MobileApiRouter extends Router {
             }
             next();
         });
+
+        const suite = new SuiteUpdate(server.config.dataDir);
+        const admin = asyncRoute(async (_req, res, next) => {
+            // Dockge has no role column. Its first active account owns the instance.
+            const owner = await R.findOne("user", "active = 1 ORDER BY id ASC");
+            if (!owner || owner.id !== res.locals.mobileUser.id) {
+                return fail(res, 403, "仅限管理员更新服务");
+            }
+            next();
+        });
+        api.get("/system/suite-update", protectChannel, admin, asyncRoute(async (req, res) => {
+            res.json(await suite.status(req.query.local === "1"));
+        }));
+        api.post("/system/suite-update", protectChannel, admin, parseJson, asyncRoute(async (req, res) => {
+            const result = await suite.update(req.body?.target);
+            res.status("accepted" in result ? 202 : 200).json(result);
+        }));
 
         const updates = this.appUpdates(server.config.dataDir);
         api.get("/app-update/latest", protectChannel, asyncRoute(async (req, res) => {

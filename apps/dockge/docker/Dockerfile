@@ -10,14 +10,18 @@ FROM louislam/dockge:base AS build
 WORKDIR /app
 COPY --chown=node:node  ./package.json ./package.json
 COPY --chown=node:node  ./package-lock.json ./package-lock.json
-RUN npm ci --omit=dev
+RUN npm ci
+COPY . .
+RUN npm run build:frontend && npm prune --omit=dev
 
 ############################################
 # ⭐ Main Image
 ############################################
 FROM louislam/dockge:base AS release
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
+COPY --from=build /app/frontend-dist /app/frontend-dist
 COPY --from=build /app/node_modules /app/node_modules
 COPY --chown=node:node  . .
 RUN mkdir ./data
