@@ -45,7 +45,7 @@ services:
     environment:
       POSTGRES_DB: mediatrack
       POSTGRES_USER: mediatrack
-      POSTGRES_PASSWORD: mediatrack
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediatrack}
       TZ: "${TZ:-Asia/Shanghai}"
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -84,12 +84,13 @@ services:
       pansou:
         condition: service_started
     environment:
-      MEDIA_TRACK_POSTGRES_URL: postgres://mediatrack:mediatrack@postgres:5432/mediatrack
-      PANSOU_BASE_URL: http://pansou
+      MEDIA_TRACK_POSTGRES_URL: postgres://mediatrack:${POSTGRES_PASSWORD:-mediatrack}@postgres:5432/mediatrack
+      PANSOU_BASE_URL: ${PANSOU_BASE_URL:-http://pansou}
       MEDIA_TRACK_SEARCH_PROVIDER: tmdb
       MEDIA_TRACK_WORKFLOW_ADAPTER: pansou
       MEDIA_TRACK_STORAGE_ADAPTER: "115"
       MEDIA_TRACK_AGENT_ADAPTER: vercel-ai
+      MEDIA_TRACK_AGENT_TOKEN: ${MEDIA_TRACK_AGENT_TOKEN:-}
       MEDIA_TRACK_DEMO_SEED: "0"
       TZ: "${TZ:-Asia/Shanghai}"
       OMDB_API_KEY: "${OMDB_API_KEY:-}"
