@@ -6,8 +6,9 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { outboundHttpsAgent, outboundProxyURL } from "./outbound-proxy";
 
-type Target = "scout" | "dockge" | "pansou";
-type Result = { target: Target; ok: boolean; message: string; time: number };
+type Component = "scout" | "dockge" | "pansou";
+type Target = Component | "auto";
+type Result = { target: Target; targets?: Component[]; pending?: Component[]; ok: boolean; message: string; time: number };
 type Latest = { sha: string; message: string };
 const compose = [ "compose", "-f", "deploy/docker-compose.yml" ];
 const exec = promisify(execFile);
@@ -27,9 +28,12 @@ function suiteDir() {
 
 async function run(cwd: string, binary: string, args: string[], sha?: string) {
     const git = binary === "git";
+    // Git's repository-specific http.proxy still takes precedence over HTTPS_PROXY.
+    const network = git && [ "ls-remote", "fetch", "pull" ].includes(args[0]);
+    const proxy = network ? outboundProxyURL()?.href : undefined;
     const result = await exec(binary, git ? [ "-c", "safe.directory=" + cwd, ...args ] : args, {
-        cwd, timeout: git ? 90000 : 1800000, maxBuffer: 32 * 1024 * 1024,
-        env: { ...process.env, ...(process.env.DOCKDESK_SUITE_PROJECT ? { COMPOSE_PROJECT_NAME: process.env.DOCKDESK_SUITE_PROJECT } : {}), GIT_TERMINAL_PROMPT: "0", ...(sha ? { GIT_SHA: sha } : {}) },
+        cwd, timeout: args[0] === "ls-remote" ? 8500 : git ? 90000 : 1800000, maxBuffer: 32 * 1024 * 1024,
+        env: { ...process.env, ...(proxy ? { https_proxy: proxy, HTTPS_PROXY: proxy } : {}), ...(process.env.DOCKDESK_SUITE_PROJECT ? { COMPOSE_PROJECT_NAME: process.env.DOCKDESK_SUITE_PROJECT } : {}), GIT_TERMINAL_PROMPT: "0", ...(sha ? { GIT_SHA: sha } : {}) },
     });
     return result.stdout.trim();
 }
@@ -38,7 +42,7 @@ function github(): Promise<Latest> {
     return new Promise((resolve, reject) => {
         const token = process.env.DOCKDESK_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
         get("https://api.github.com/repos/QFgood/dead/commits/main", {
-            agent: outboundHttpsAgent(outboundProxyURL()), signal: AbortSignal.timeout(8000),
+            agent: outboundHttpsAgent(outboundProxyURL()), signal: AbortSignal.timeout(3000),
             headers: { "User-Agent": "DockDesk", ...(token ? { Authorization: "Bearer " + token } : {}) },
         }, res => {
             if (res.statusCode !== 200) {
@@ -68,6 +72,7 @@ function github(): Promise<Latest> {
 
 export class SuiteUpdate {
     private running: Target | null = null;
+    private phase: string | null = null;
     private file: string;
     private latest?: Latest;
     constructor(dataDir: string, private directory = suiteDir, private command = run, private remote = github) {
@@ -86,7 +91,7 @@ export class SuiteUpdate {
         }
         const restarting = lastResult?.message === "restarting" && Date.now() - lastResult.time < 300000;
         const runningTarget = this.running ?? (restarting ? "dockge" : null);
-        return { busy: !!runningTarget, runningTarget, lastResult };
+        return { busy: !!runningTarget, runningTarget, phase: restarting ? "restarting" : this.phase, lastResult };
     }
 
     private async revision(dir: string) {
@@ -97,20 +102,41 @@ export class SuiteUpdate {
     async status(localOnly = false) {
         const dir = this.directory();
         const local = dir ? await this.revision(dir).catch(() => null) : null;
-        if (local && !localOnly && !this.state().busy) {
-            this.latest = await this.remote().catch(() => undefined);
+        if (dir && local && !localOnly && !this.state().busy) {
+            const refs = await this.command(dir, "git", [ "ls-remote", "origin", "refs/heads/main" ]).catch(() => "");
+            const sha = /^([a-f0-9]{40})\s+refs\/heads\/main$/m.exec(refs)?.[1];
+            if (!sha || this.latest?.sha !== sha || !this.latest.message) {
+                const summary = await this.remote().catch(() => undefined);
+                this.latest = sha ? { sha, message: summary?.sha === sha ? summary.message : "" } : summary;
+            }
         }
         const latestSha = this.latest?.sha ?? null;
         return { configured: !!local, currentSha: local?.currentSha ?? null, currentTime: local?.currentTime ?? null,
-            latestSha, latestMessage: this.latest?.message ?? null,
+            latestSha, latestMessage: this.latest?.message || null, supportsAuto: true,
             hasUpdate: !!local && !!latestSha && latestSha !== local.currentSha, ...this.state() };
     }
 
+    private async restart(dir: string) {
+        // Reuse the running image and daemon mounts, independent of the container being replaced.
+        const self = hostname();
+        const [ info ] = JSON.parse(await this.command(dir, "docker", [ "inspect", self ]));
+        const host = info.Mounts.find((m: { Destination: string }) => m.Destination === dir)?.Source;
+        const project = info.Config.Labels["com.docker.compose.project"];
+        if (!host || !project) {
+            throw new Error();
+        }
+        await this.command(dir, "docker", [ "run", "--rm", "-d", "--volumes-from", self,
+            ...(host === dir ? [] : [ "-v", host + ":" + host ]),
+            "-w", host, "-e", "COMPOSE_PROJECT_NAME=" + project, "--entrypoint", "node",
+            info.Image, "/app/backend/suite-restart.mjs", this.file ]);
+    }
+
     async update(target: unknown) {
-        if (target !== "scout" && target !== "dockge" && target !== "pansou") {
+        if (target !== "auto" && target !== "scout" && target !== "dockge" && target !== "pansou") {
             throw new SuiteError(400, "无效的更新目标");
         }
-        if (this.state().busy) {
+        const state = this.state();
+        if (state.busy) {
             throw new SuiteError(409, "已有更新正在执行");
         }
         const dir = this.directory();
@@ -118,55 +144,92 @@ export class SuiteUpdate {
             throw new SuiteError(503, "未配置合仓目录");
         }
         this.running = target;
+        this.phase = "checking";
+        const auto = target === "auto";
+        const targets: Component[] = [];
+        // HEAD advances before the builds. Remember outstanding builds even after a failure or restart.
+        const pending = new Set(state.lastResult?.pending);
+        const save = (message: string, ok = false) =>
+            this.record({ target, targets, pending: [...pending], ok, message, time: Date.now() });
+        const git = (...args: string[]) => this.command(dir, "git", args);
+        const docker = (...args: string[]) => this.command(dir, "docker", args);
+        const service = (...args: string[]) => docker(...compose, ...args);
         let stage = "检查合仓目录";
         try {
-            await this.revision(dir);
-            const docker = (...args: string[]) => this.command(dir, "docker", [ ...compose, ...args ]);
-            if (target === "pansou") {
-                stage = "拉取 PanSou 镜像";
-                await docker("pull", "pansou");
-                stage = "启动 PanSou";
-                await docker("up", "-d", "--no-deps", "pansou");
-            } else {
+            let { currentSha } = await this.revision(dir);
+            if (target !== "pansou") {
                 stage = "校验 main 分支与 Git 来源";
-                const branch = await this.command(dir, "git", [ "branch", "--show-current" ]);
-                const origin = await this.command(dir, "git", [ "remote", "get-url", "origin" ]);
+                const branch = await git("branch", "--show-current");
+                const origin = await git("remote", "get-url", "origin");
                 if (branch !== "main" || !/^(https:\/\/github\.com\/|git@github\.com:)QFgood\/dead(\.git)?$/i.test(origin)) {
                     throw new Error();
                 }
-                stage = "快进拉取 main";
-                await this.command(dir, "git", [ "pull", "--ff-only", "origin", "main" ]);
-                const { currentSha } = await this.revision(dir);
-                if (target === "scout") {
-                    stage = "构建并启动巡影";
-                    await this.command(dir, "docker", [ ...compose, "up", "-d", "--no-deps", "--build", "scout-web" ], currentSha);
-                } else {
-                    stage = "构建 Dockge";
-                    await docker("build", "dockge");
-                    stage = "启动 Dockge 替换任务";
-                    // Reuse the running image and daemon mounts, independent of the container being replaced.
-                    const self = hostname();
-                    const [ info ] = JSON.parse(await this.command(dir, "docker", [ "inspect", self ]));
-                    const host = info.Mounts.find((m: { Destination: string }) => m.Destination === dir)?.Source;
-                    const project = info.Config.Labels["com.docker.compose.project"];
-                    if (!host || !project) {
-                        throw new Error();
-                    }
-                    this.record({ target, ok: false, message: "restarting", time: Date.now() });
-                    await this.command(dir, "docker", [ "run", "--rm", "-d", "--volumes-from", self,
-                        ...(host === dir ? [] : [ "-v", host + ":" + host ]),
-                        "-w", host, "-e", "COMPOSE_PROJECT_NAME=" + project, "--entrypoint", "node",
-                        info.Image, "/app/backend/suite-restart.mjs", this.file ]);
-                    return { accepted: true, restarting: true };
+                stage = "获取远端版本";
+                await git("fetch", "origin", "main");
+                const latest = await git("rev-parse", "origin/main");
+                if (latest !== currentSha) {
+                    const changes = async (range: string) => {
+                        const files = (await git("diff", "--name-only", range, "--no-renames", "-z")).split("\0");
+                        if (files.some(file => file.startsWith("apps/scout/"))) pending.add("scout");
+                        if (files.some(file => /^(apps\/dockge|deploy)\//.test(file))) pending.add("dockge");
+                    };
+                    await changes("HEAD..origin/main");
+                    stage = "快进拉取 main";
+                    const before = currentSha;
+                    await git("pull", "--ff-only", "origin", "main");
+                    ({ currentSha } = await this.revision(dir));
+                    // A second push can arrive between fetch and pull.
+                    if (latest !== currentSha) await changes(before + "..HEAD");
+                    save("已同步代码，等待构建");
+                }
+                this.latest = { sha: currentSha, message: await git("log", "-1", "--format=%s") };
+            }
+            let pansou = target === "pansou";
+            if (auto || pansou) {
+                stage = "拉取 PanSou 镜像";
+                await service("pull", "pansou");
+                if (auto) {
+                    stage = "比对 PanSou 镜像";
+                    const image = await service("config", "--images", "pansou");
+                    const next = await docker("image", "inspect", "--format", "{{.Id}}", image);
+                    const id = await service("ps", "-q", "pansou");
+                    const current = id && await docker("inspect", "--format", "{{.Image}}", id);
+                    pansou = !current || current !== next;
                 }
             }
-            this.record({ target, ok: true, message: "更新完成", time: Date.now() });
+            if (target === "scout" || (auto && pending.has("scout"))) {
+                this.phase = "scout";
+                stage = "构建并启动巡影";
+                await this.command(dir, "docker", [ ...compose, "up", "-d", "--no-deps", "--build", "scout-web" ], currentSha);
+                targets.push("scout");
+                pending.delete("scout");
+                save("巡影更新完成", true);
+            }
+            if (pansou) {
+                this.phase = "pansou";
+                stage = "启动 PanSou";
+                await service("up", "-d", "--no-deps", "pansou");
+                targets.push("pansou");
+            }
+            if (target === "dockge" || (auto && pending.has("dockge"))) {
+                this.phase = "dockge";
+                stage = "构建 Dockge";
+                await service("build", "dockge");
+                stage = "启动 Dockge 替换任务";
+                save("restarting");
+                await this.restart(dir);
+                return { accepted: true, restarting: true, ...(auto ? { targets: [ ...targets, "dockge" ] } : {}) };
+            }
+            const updated = targets.length > 0;
+            const message = updated ? "更新完成" : "服务端已是最新版本，无需更新";
+            save(message, true);
+            return { ...await this.status(true), busy: false, runningTarget: null, phase: null, updated, targets, message };
         } catch {
-            this.record({ target, ok: false, message: stage + "失败", time: Date.now() });
+            save(stage + "失败");
             throw new SuiteError(502, stage + "失败");
         } finally {
             this.running = null;
+            this.phase = null;
         }
-        return this.status(true);
     }
 }
