@@ -2,7 +2,7 @@ import type { AssrtProviderPort } from "../subtitle-provider.js";
 import type { AgentMemoryStore } from "../agent-memory.js";
 import type { LanguageModel } from "ai";
 import type { ResourceProvider, StorageExecutor } from "../ports.js";
-import type { AuditEvent } from "../domain.js";
+import type { AiringWindow, AuditEvent } from "../domain.js";
 import {
   bindRecoveryDirectories,
   ensureSeasonAcquisitionDirectories,
@@ -32,13 +32,14 @@ import type { SearchProfile } from "./search-profile.js";
  * reconcile by re-reading storage. Returns facts; persistence/notification is the
  * caller's (runner's) job. No live side effects beyond the injected executor.
  */
-export interface V2WorkflowSeason {
+export interface V2WorkflowSeason extends AiringWindow {
   seasonNumber: number;
   /** Aired up to this episode (should-exist = E01..latestAiredEpisode). */
   latestAiredEpisode: number;
 }
 
 export interface RunAcquisitionV2WorkflowRequest {
+  now?: () => string;
   provider: ResourceProvider;
   executor: StorageExecutor;
   model: LanguageModel;
@@ -165,14 +166,12 @@ export async function runAcquisitionV2Workflow(
       onKept: (event) => kept.push(event),
     },
     async () => {
-  const seasonsForSync = request.seasons.map((season) => ({
-    seasonNumber: season.seasonNumber,
-    latestAiredEpisode: season.latestAiredEpisode,
-  }));
+  const now = request.now ?? (() => new Date().toISOString());
+  const seasonsForSync = request.seasons;
   const priorObtained = request.priorObtained ?? [];
 
   // 7b — sync the need from the DB marks (应有 − 实有). No 115 scan, no parser.
-  const before = syncSeasonNeed({ seasons: seasonsForSync, obtained: priorObtained });
+  const before = syncSeasonNeed({ seasons: seasonsForSync, now: now(), obtained: priorObtained });
   // A user request runs the agent even on a complete library: the episodes to
   // replace are obtained (the old file is there), so they are never "missing".
   // A leftover may be the only copy of an episode the DB already calls obtained.
@@ -192,6 +191,7 @@ export async function runAcquisitionV2Workflow(
 
   // Run the strong TV/anime agent over the sandbox.
   const v2 = await runAcquisitionV2({
+    airingWindow: { seasons: request.seasons, now },
     provider: request.provider,
     executor: request.executor,
     model: request.model,
@@ -244,7 +244,7 @@ export async function runAcquisitionV2Workflow(
   // only once it was reported replaced (sandbox finish): one declared file-less and
   // reported not_found never becomes obtained on a bare mark.
   const after = syncSeasonNeed({
-    seasons: seasonsForSync,
+    seasons: seasonsForSync, now: now(),
     obtained: [...priorObtained, ...v2.coverage.obtained],
   });
 

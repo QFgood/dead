@@ -331,3 +331,19 @@ describe("bridgeV2WorkflowToResult — V2 facts → per-season WorkflowResult sh
     expect(result.seasons[0]!.season.status).toBe("active");
   });
 });
+
+it("filters both obtained and provider-ahead inputs, including out-of-range episodes", () => {
+  const codes = Array.from({ length: 26 }, (_, i) => "S01E" + String(i + 1).padStart(2, "0"));
+  for (const [airDate, allowed] of [["2027-02-01", false], ["2027-01-08", true], [null, true]] as const) {
+    const result = bridgeV2WorkflowToResult({
+      title, mode: "type3", workflowRunId: "ahead", now: () => "2027-01-01T12:00:00Z",
+      seasons: [{ seasonNumber: 1, totalEpisodes: 25, latestAiredEpisode: 20, qualityPreference: "4K",
+        broadcastSchedule: airDate ? [{ episodeNumber: 21, airDate }] : [] }],
+      v2: v2Result({ obtained: codes, providerAhead: codes.slice(20) }),
+    }).seasons[0]!;
+    expect(result.season.status).toBe("active");
+    expect(result.episodes).toHaveLength(25);
+    expect(result.episodes[20]).toMatchObject({ obtained: allowed, metadataStatus: allowed ? "provider_ahead" : "confirmed" });
+    expect(result.episodes.slice(21).every(item => !item.obtained)).toBe(true);
+  }
+});

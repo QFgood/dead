@@ -1,3 +1,4 @@
+import { loadAiringSchedule } from "./broadcast-schedule.js";
 import type { AssrtProviderPort } from "./subtitle-provider.js";
 import { DEFAULT_ACCOUNT_ID } from "./domain.js";
 import type { AgentMemoryStore } from "./agent-memory.js";
@@ -72,6 +73,11 @@ interface TvV2Common {
    * `finishedAt` as a call argument used to freeze it at run-start.)
    */
   now?: () => string;
+}
+
+async function airingDates(input: TvV2Common, season: AcquisitionSeasonScope, episodes?: EpisodeState[]) {
+  const broadcastSchedule = await loadAiringSchedule(input.repository, input.accountId, input.title, season, episodes);
+  return broadcastSchedule.length ? { broadcastSchedule } : {};
 }
 
 function resolveNow(input: { now?: () => string }): () => string {
@@ -276,6 +282,7 @@ export async function runType2InitializationV2AndPersist(
     ...(input.priorObtained === undefined ? {} : { priorObtained: input.priorObtained }),
     seasons: [
       {
+        ...await airingDates(input, input.season),
         seasonNumber: input.season.seasonNumber,
         totalEpisodes: input.season.totalEpisodes,
         latestAiredEpisode: input.season.latestAiredEpisode,
@@ -328,6 +335,7 @@ export async function runType3MonitoringV2AndPersist(
     mode: "type3",
     seasons: [
       {
+        ...await airingDates(input, input.season, input.episodes),
         seasonNumber: input.season.seasonNumber,
         totalEpisodes: input.season.totalEpisodes,
         latestAiredEpisode: input.season.latestAiredEpisode,
@@ -383,14 +391,15 @@ export async function runSeriesInitializationV2AndPersist(
   const bridged = await runTvAcquisitionV2({
     title: input.title,
     mode: "series",
-    seasons: input.seasons.map((season) => ({
+    seasons: await Promise.all(input.seasons.map(async (season) => ({
+      ...await airingDates(input, season),
       seasonNumber: season.seasonNumber,
       totalEpisodes: season.totalEpisodes,
       latestAiredEpisode: season.latestAiredEpisode,
       qualityPreference: quality,
       ...(season.metadataOrigin ? { metadataOrigin: season.metadataOrigin } : {}),
       ...(season.latestAiredSource === "unknown" ? { latestAiredSource: "unknown" as const } : {}),
-    })),
+    }))),
     categoryParentId: input.categoryParentId,
     resourceProvider: input.resourceProvider,
     storage: input.storage,
@@ -492,7 +501,8 @@ export async function runReplaceRequestV2AndPersist(
   const bridged = await runTvAcquisitionV2({
     title: input.title,
     mode: "replace",
-    seasons: input.seasons.map(({ season }) => ({
+    seasons: await Promise.all(input.seasons.map(async ({ season, episodes }) => ({
+      ...await airingDates(input, season, episodes),
       seasonNumber: season.seasonNumber,
       totalEpisodes: season.totalEpisodes,
       latestAiredEpisode: season.latestAiredEpisode,
@@ -501,7 +511,7 @@ export async function runReplaceRequestV2AndPersist(
       ...(season.firstAirDate ? { firstAirDate: season.firstAirDate } : {}),
       ...(season.latestAiredSource === "unknown" ? { latestAiredSource: "unknown" as const } : {}),
       status: season.status,
-    })),
+    }))),
     categoryParentId: input.categoryParentId,
     resourceProvider: input.resourceProvider,
     storage: input.storage,
@@ -604,7 +614,8 @@ export async function runStagingRecoveryV2AndPersist(
   const bridged = await runTvAcquisitionV2({
     title: input.title,
     mode: "type3",
-    seasons: input.seasons.map(({ season }) => ({
+    seasons: await Promise.all(input.seasons.map(async ({ season, episodes }) => ({
+      ...await airingDates(input, season, episodes),
       seasonNumber: season.seasonNumber,
       totalEpisodes: season.totalEpisodes,
       latestAiredEpisode: season.latestAiredEpisode,
@@ -613,7 +624,7 @@ export async function runStagingRecoveryV2AndPersist(
       ...(season.firstAirDate ? { firstAirDate: season.firstAirDate } : {}),
       ...(season.latestAiredSource === "unknown" ? { latestAiredSource: "unknown" as const } : {}),
       status: season.status,
-    })),
+    }))),
     categoryParentId: input.categoryParentId,
     resourceProvider: input.resourceProvider,
     storage: input.storage,

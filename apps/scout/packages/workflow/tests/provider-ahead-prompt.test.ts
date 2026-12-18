@@ -11,6 +11,7 @@ describe("coverage honesty — trust a full pack's beyond-aired episodes (#4 pro
   it("tv/anime: marks verified-landed beyond-aired episodes as provider-ahead", () => {
     const p = buildTvAnimeSystemPrompt({});
     // NEW #4 clause — distinctive phrases absent from the prior prompt:
+    expect(p).toContain("at most 7 days");
     expect(p).toContain("ahead of TMDB"); // a full pack can be ahead of TMDB's aired count
     expect(p).toMatch(/markObtained them too as provider-ahead/i); // mark them → recorded provider-ahead
     // must MOVE the extra episodes into the season dir, or discardStaging wipes them (Copilot #23):
@@ -33,6 +34,7 @@ describe("coverage honesty — trust a full pack's beyond-aired episodes (#4 pro
   // manual and only took the aired E01 despite a full 12-集 中字 pack being present.
   it("skill.ts TV manual's coverage-honesty carries the provider-ahead carve-out (not just 'leave unaired')", () => {
     const tv = readSkillSection("tv");
+    expect(tv).toContain("at most 7 days");
     expect(tv).toMatch(/provider-ahead|超前/i); // the manual must name provider-ahead
     expect(tv).toMatch(/ahead of TMDB|beyond the aired|BEYOND the aired/i); // the full-pack-ahead case
     expect(tv).toContain("markObtained"); // … and that you mark the verified-landed extras

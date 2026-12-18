@@ -1,5 +1,7 @@
 import {
   createEpisodeStates,
+  episodeAirDate,
+  withinProviderWindow,
   episodeNumberFromCode,
   episodePartsFromCode,
   type AgentDecision,
@@ -55,8 +57,9 @@ export interface V2BridgeSeasonIntent {
    *  completed iff fully acquired), so a stale "completed" never sticks a season
    *  that still has a real gap. Kept only so callers can pass their row through. */
   status?: SeasonStatus;
-  metadataOrigin?: TrackedSeason["metadataOrigin"];
+  metadataOrigin?: NonNullable<TrackedSeason["metadataOrigin"]>;
   firstAirDate?: string;
+  broadcastSchedule?: NonNullable<TrackedSeason["broadcastSchedule"]>;
   latestAiredSource?: TrackedSeason["latestAiredSource"];
 }
 
@@ -91,8 +94,9 @@ export function bridgeV2WorkflowToResult(input: {
   const providerAheadSet = new Set(v2.providerAhead);
   const stillMissingSet = new Set(v2.stillMissing);
 
+  const now = input.now();
   const seasons: BridgedSeasonResult[] = input.seasons.map((intent) =>
-    bridgeSeason({ title, intent, v2, obtainedSet, providerAheadSet }),
+    bridgeSeason({ title, intent, v2, obtainedSet, providerAheadSet, now }),
   );
 
   const status = resolveStatus({ missingBefore: v2.missingBefore, stillMissing: v2.stillMissing });
@@ -150,6 +154,7 @@ function bridgeSeason(input: {
   v2: RunAcquisitionV2WorkflowResult;
   obtainedSet: Set<string>;
   providerAheadSet: Set<string>;
+  now: string;
 }): BridgedSeasonResult {
   const { title, intent, v2, obtainedSet, providerAheadSet } = input;
   const trackedSeasonId = `${title.id}_s${intent.seasonNumber}`;
@@ -161,8 +166,11 @@ function bridgeSeason(input: {
     latestAiredEpisode: intent.latestAiredEpisode,
   });
   const episodes: EpisodeState[] = base.map((episode) => {
-    const ahead = providerAheadSet.has(episode.episodeCode);
-    const obtained = obtainedSet.has(episode.episodeCode) || ahead;
+    const number = episodeNumberFromCode(episode.episodeCode);
+    episode.airDate = episodeAirDate(intent, number);
+    const ahead = episode.airStatus === "unaired";
+    const obtained = (obtainedSet.has(episode.episodeCode) || providerAheadSet.has(episode.episodeCode)) &&
+      withinProviderWindow(intent, number, input.now);
     if (!obtained) {
       return episode;
     }
@@ -178,13 +186,14 @@ function bridgeSeason(input: {
   // provider-ahead entries (parity with reconcileVerifiedFiles).
   const present = new Set(episodes.map((episode) => episode.episodeCode));
   const extraAhead = [...providerAheadSet]
-    .filter((code) => episodePartsFromCode(code).seasonNumber === intent.seasonNumber && !present.has(code))
+    .filter((code) => episodePartsFromCode(code).seasonNumber === intent.seasonNumber && !present.has(code) &&
+      withinProviderWindow(intent, episodeNumberFromCode(code), input.now))
     .sort((a, b) => episodeNumberFromCode(a) - episodeNumberFromCode(b));
   for (const code of extraAhead) {
     episodes.push({
       trackedSeasonId,
       episodeCode: code,
-      airDate: null,
+      airDate: episodeAirDate(intent, episodeNumberFromCode(code)),
       title: code,
       airStatus: "unknown",
       obtained: true,
@@ -225,6 +234,7 @@ function bridgeSeason(input: {
     totalEpisodes: intent.totalEpisodes,
     latestAiredEpisode: intent.latestAiredEpisode,
     latestAiredSource: intent.latestAiredSource ?? "metadata",
+    ...(intent.broadcastSchedule ? { broadcastSchedule: intent.broadcastSchedule } : {}),
     ...(intent.metadataOrigin ? { metadataOrigin: intent.metadataOrigin } : {}),
     ...(intent.firstAirDate ? { firstAirDate: intent.firstAirDate } : {}),
   };

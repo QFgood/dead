@@ -102,10 +102,8 @@ export async function runTvAcquisitionV2(request: RunTvAcquisitionV2Request): Pr
     ...(entries.length ? { searchTitle: { name: entry?.title ?? request.title.title,
       aliases: entry?.aliases ?? request.title.aliases, year: entry?.year ?? null } } : {}),
     categoryParentId: request.categoryParentId,
-    seasons: request.seasons.map((season) => ({
-      seasonNumber: season.seasonNumber,
-      latestAiredEpisode: season.latestAiredEpisode,
-    })),
+    seasons: request.seasons,
+    now: request.now ?? defaultNowIso,
     qualityPreference: request.seasons[0]!.qualityPreference,
     searchHints: getSearchRecipe(profile) + nativeHints,
     searchProfile: profile,

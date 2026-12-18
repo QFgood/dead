@@ -43,21 +43,30 @@ describe("TaskSandbox — markObtained (agent's final declaration; NO mechanical
     expect((await sandbox.finish()).subtitleFallback).toBe(false);
   });
 
-  it("surfaces provider-ahead marks BEYOND the need — a full pack delivered past the aired cursor (#4)", async () => {
-    // The live #4 bug: need = just the aired episode (S01E01, TMDB aired=1); the
-    // agent transferred a coherent full-season pack and (correctly, post skill fix)
-    // markObtained all 12. finish() must surface ALL the agent's marks — not just
-    // need∩marked — or E02–E12 are silently dropped here, before syncSeasonNeed can
-    // record them as provider-ahead (frontend "超前"). This is exactly where the
-    // quark 超市 run lost E02–E12 despite marking them.
-    const sandbox = await sandboxWithNeed(["S01E01"]);
-    const all = Array.from({ length: 12 }, (_, i) => `S01E${String(i + 1).padStart(2, "0")}`);
+  it.each(["2027-01-02", "2027-01-08", undefined])("permits one early episode (%s)", async (airDate) => {
+    const sandbox = new TaskSandbox({
+      provider: new FakeResourceProviderV2({ results: {} }),
+      airingWindow: { now: () => "2027-01-01T10:00:00Z", seasons: [{
+        seasonNumber: 1, latestAiredEpisode: 20,
+        broadcastSchedule: airDate ? [{ episodeNumber: 21, airDate }] : [],
+      }] },
+    });
+    await sandbox.markObtained({ codes: ["S01E21"] });
+    expect((await sandbox.finish()).obtained).toEqual(["S01E21"]);
+  });
 
-    await sandbox.markObtained({ codes: all });
-
-    const summary = await sandbox.finish();
-    expect(summary.obtained).toEqual(all); // ALL 12, not just the aired need
-    expect(summary.coverageMet).toBe(true);
+  it("rejects far-future packs atomically, even when the first episode is E+1", async () => {
+    const sandbox = new TaskSandbox({
+      provider: new FakeResourceProviderV2({ results: {} }),
+      airingWindow: { now: () => "2027-01-01T23:00:00Z", seasons: [{
+        seasonNumber: 1, latestAiredEpisode: 20,
+        broadcastSchedule: [{ episodeNumber: 21, airDate: "2027-01-09" }],
+      }] },
+    });
+    await expect(sandbox.markObtained({ codes: ["S01E21"] })).rejects.toThrow(/预告片/);
+    await expect(sandbox.markObtained({ codes: ["S01E22"] })).rejects.toThrow(/抢先窗口/);
+    await expect(sandbox.markObtained({ codes: ["S01E20", "S01E21", "S01E26"], finish: true })).rejects.toThrow(/S01E26/);
+    expect((await sandbox.finish()).obtained).toEqual([]);
   });
 
   it("drops a malformed mark so it never reaches syncSeasonNeed's strict parser (Copilot #29)", async () => {
