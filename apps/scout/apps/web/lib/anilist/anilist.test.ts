@@ -38,10 +38,11 @@ describe("AniList deterministic metadata translation", () => {
       .toMatchObject({ episodeCount: null, year: null, mediaType: "movie" });
   });
 
-  it("rejects invalid/adult/non-Japanese entries and unsafe poster schemes", () => {
-    for (const update of [{ id: -1 }, { isAdult: true }, { countryOfOrigin: "CN" }, { title: { native: null, romaji: null, english: null }, synonyms: [] }]) {
+  it("rejects invalid/adult entries, allows donghua (CN), and rejects unsafe poster schemes", () => {
+    for (const update of [{ id: -1 }, { isAdult: true }, { title: { native: null, romaji: null, english: null }, synonyms: [] }]) {
       expect(mapAniListMedia({ ...rawMedia, ...update })).toBeNull();
     }
+    expect(mapAniListMedia({ ...rawMedia, countryOfOrigin: "CN" })?.anilistId).toBe(123);
     expect(mapAniListMedia({ ...rawMedia, coverImage: { large: "javascript:alert(1)" } })?.posterUrl).toBeNull();
     expect(plainDescription('<img src=x onerror="bad()">&lt;script&gt;')).toBe("<script>");
   });
@@ -94,7 +95,7 @@ describe("AniList API", () => {
     expect(url).toBe("https://graphql.anilist.co");
     const body = JSON.parse(init!.body as string);
     expect(body.variables).toEqual({ search: "药屋少女的呢喃 第三季" });
-    expect(body.query).toContain('countryOfOrigin: "JP"');
+    expect(body.query).not.toContain('countryOfOrigin: "JP"');
     expect(body.query).toContain("isAdult: false");
     expect(body.query).not.toContain("药屋少女");
     expect(init!.signal).toBeInstanceOf(AbortSignal);

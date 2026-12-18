@@ -74,13 +74,13 @@ export class AniListClient {
       `query ($page: Int!, $from: FuzzyDateInt!, $season: MediaSeason!, $seasonYear: Int!) {
         Page(page: $page, perPage: 20) {
           pageInfo { hasNextPage }
-          media(type: ANIME, isAdult: false, countryOfOrigin: "JP", status: NOT_YET_RELEASED,
+          media(type: ANIME, isAdult: false, status: NOT_YET_RELEASED,
                 startDate_greater: $from, sort: [START_DATE, POPULARITY_DESC]) {
             ${FIELDS} averageScore genres
           }
         }
         announcements: Page(page: 1, perPage: 20) {
-          media(type: ANIME, isAdult: false, countryOfOrigin: "JP", status: NOT_YET_RELEASED,
+          media(type: ANIME, isAdult: false, status: NOT_YET_RELEASED,
                 seasonYear: $seasonYear, season: $season, sort: [START_DATE]) {
             ${FIELDS} averageScore genres
           }
@@ -123,7 +123,7 @@ export class AniListClient {
     const search = query.trim().replace(/\s+/g, " ").slice(0, 200);
     if (!search) return [];
     return this.cache.load(`search:${search}`, 15 * MINUTE, () => this.list(
-      `query ($search: String!) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, countryOfOrigin: "JP", sort: SEARCH_MATCH) { ${FIELDS} relations { edges { relationType node { id format startDate { year } seasonYear title { native romaji english } } } } } } }`,
+      `query ($search: String!) { Page(page: 1, perPage: 30) { media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) { ${FIELDS} relations { edges { relationType node { id format startDate { year } seasonYear title { native romaji english } } } } } } }`,
       { search },
     ));
   }
@@ -199,7 +199,7 @@ export class AniListClient {
     const filter = feed === "season" ? "season: $season, seasonYear: $seasonYear," : feed === "upcoming" ? "status: NOT_YET_RELEASED," : "";
     return this.cache.load(`feed:${feed}:${current.seasonYear}:${current.season}`, 12 * 60 * MINUTE,
       async () => {
-        const media = await this.list(`query ${declaration} { Page(page: 1, perPage: 12) { media(type: ANIME, isAdult: false, countryOfOrigin: "JP", ${filter} sort: TRENDING_DESC) { ${FIELDS} } } }`, variables);
+        const media = await this.list(`query ${declaration} { Page(page: 1, perPage: 12) { media(type: ANIME, isAdult: false, ${filter} sort: TRENDING_DESC) { ${FIELDS} } } }`, variables);
         if (!media.length) throw new Error("AniList 榜单暂时为空。");
         return media;
       }, 7 * 24 * 60 * MINUTE);

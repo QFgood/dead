@@ -50,7 +50,7 @@ export function mapAniListMedia(raw: unknown): AniListMetadata | null {
   const result = anilistMediaSchema.safeParse(raw);
   if (!result.success) return null;
   const media = result.data;
-  if (media.isAdult || media.countryOfOrigin !== "JP") return null;
+  if (media.isAdult) return null;
   const titles = [media.title.native, media.title.romaji, media.title.english, ...media.synonyms]
     .filter((value): value is string => Boolean(value?.trim())).map((value) => value.trim());
   const title = titles[0];
