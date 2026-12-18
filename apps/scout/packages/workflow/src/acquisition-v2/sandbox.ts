@@ -1,4 +1,4 @@
-import type { SavedMediaFile } from "../domain.js";
+import { episodePartsFromCode, withinProviderWindow, type AiringWindow, type SavedMediaFile } from "../domain.js";
 import {
   MAX_DISTINCT_PLANNING_SEARCHES,
   MOVIE_SEARCH_BUDGET,
@@ -193,6 +193,7 @@ function stripQualitySubtitleTokens(keyword: string): { keyword: string; strippe
  * This file grows one tool at a time (TDD). First tool: searchResources.
  */
 export interface TaskSandboxOptions {
+  airingWindow?: { seasons: AiringWindow[]; now: () => string };
   provider: ResourceProviderV2;
   /** Max distinct PanSou searches per task (the system's search budget). */
   searchBudget?: number;
@@ -465,7 +466,10 @@ export class TaskSandbox {
    *  to delete the leftover; the harness coverage read of finish() is not either. */
   private leftoverDiscarded = false;
 
+  private readonly airingWindow: TaskSandboxOptions["airingWindow"];
+
   constructor(options: TaskSandboxOptions) {
+    this.airingWindow = options.airingWindow;
     this.provider = options.provider;
     this.subtitleFallback = options.subtitleFallback ?? false;
     // Movie 8+2: default to MOVIE_SEARCH_BUDGET (10) with a reserve at 8 when the
@@ -1323,6 +1327,19 @@ export class TaskSandbox {
     discardStaging?: boolean;
     finish?: boolean;
   }): Promise<{ confirmed: string[]; finished?: Awaited<ReturnType<TaskSandbox["finish"]>> }> {
+    // Reject the whole call before committing any marks or discarding staging.
+    const window = this.airingWindow;
+    if (window) {
+      const now = window.now();
+      const blocked = input.codes.filter(code => {
+        const { seasonNumber, episodeNumber } = episodePartsFromCode(code);
+        const season = window.seasons.find(item => item.seasonNumber === seasonNumber);
+        return !season || !withinProviderWindow(season, episodeNumber, now);
+      });
+      if (blocked.length) {
+        throw new Error(`SANDBOX_PROVIDER_AHEAD: ${blocked.join(", ")} 超出抢先窗口（距播出最多 7 天，日期未知最多提前 1 集）。请核实往季同名集号、合集旧集或预告片，仅重新提交核实过的本季集数。`);
+      }
+    }
     // Validate replacement reporting BEFORE a combined call can discard anything.
     if (input.finish) this.assertReplacementReported();
     if (this.replace && this.succeededCandidates.size === 0) {

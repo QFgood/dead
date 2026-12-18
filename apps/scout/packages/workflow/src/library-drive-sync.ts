@@ -1,5 +1,6 @@
+import { loadAiringSchedule } from "./broadcast-schedule.js";
 import { randomUUID } from "node:crypto";
-import { createEpisodeStates, type MediaTitle, type MediaType, type TrackedSeason } from "./domain.js";
+import { createEpisodeStates, episodeNumberFromCode, episodeAirDate, withinProviderWindow, type MediaTitle, type MediaType, type TrackedSeason } from "./domain.js";
 import { syncSeasonAgainstMetadata } from "./season-sync.js";
 import { episodeCodeFromFileName } from "./episode-code.js";
 import type { StorageExecutor } from "./ports.js";
@@ -114,10 +115,31 @@ export async function syncLibraryFromDrive(input: {
                 latestAiredEpisode: target.season.latestAiredEpisode, totalEpisodes: target.season.totalEpisodes }) : null;
               const season = { ...(synced?.season ?? latest.season), storageDirectoryId: dir.id };
               const episodes = synced?.episodes ?? createEpisodeStates({ trackedSeasonId: season.id, seasonNumber: season.seasonNumber, totalEpisodes: season.totalEpisodes, latestAiredEpisode: season.latestAiredEpisode });
+              if (category.type !== "movie") {
+                const schedule = await loadAiringSchedule(input.repository, input.scope.accountId, target.title, season, episodes);
+                const dates = new Map(schedule.map(entry => [entry.episodeNumber, entry]));
+                for (const row of target.season.broadcastSchedule ?? []) dates.set(row.episodeNumber, row);
+                season.broadcastSchedule = [...dates.values()];
+                for (const episode of episodes) {
+                  const number = episodeNumberFromCode(episode.episodeCode);
+                  episode.airDate = episodeAirDate(season, number) ?? episode.airDate;
+                  if (!withinProviderWindow(season, number, at, episode.airDate)) {
+                    episode.obtained = false;
+                    episode.verifiedFileIds = [];
+                    if (episode.metadataStatus === "provider_ahead") episode.metadataStatus = "confirmed";
+                  }
+                }
+              }
               let recovered = 0;
               for (const [code, ids] of byEpisode) {
                 let episode = episodes.find((e) => e.episodeCode === code);
+                const number = episodeNumberFromCode(code);
+                if (category.type !== "movie" && !withinProviderWindow(season, number, at, episode?.airDate)) {
+                  issue(label, code + " 超出抢先窗口，已跳过未播集。");
+                  continue;
+                }
                 if (!episode) { episode = { trackedSeasonId: season.id, episodeCode: code, airDate: null, title: code, airStatus: "unknown", metadataStatus: "storage_only", obtained: false, verifiedFileIds: [] }; episodes.push(episode); }
+                if (category.type !== "movie" && number > season.latestAiredEpisode) episode.metadataStatus = "provider_ahead";
                 if (!episode.obtained) recovered++;
                 episode.obtained = true; episode.verifiedFileIds = [...new Set(ids)];
               }

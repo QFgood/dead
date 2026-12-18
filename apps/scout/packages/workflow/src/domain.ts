@@ -493,6 +493,29 @@ export function createEpisodeStates(input: {
   });
 }
 
+export type AiringWindow = Pick<TrackedSeason, "seasonNumber" | "latestAiredEpisode" | "firstAirDate" | "broadcastSchedule" | "metadataOrigin">;
+
+export function episodeAirDate(season: AiringWindow, number: number): string | null {
+  const entry = season.broadcastSchedule?.find(item => item.episodeNumber === number);
+  return entry?.airDate || entry?.airingAt?.slice(0, 10) ||
+    (number === 1 ? season.firstAirDate || season.metadataOrigin?.releaseDate : null) || null;
+}
+
+/** Compare calendar days, not elapsed hours. A known distant date always vetoes E+1. */
+export function withinProviderWindow(season: AiringWindow, number: number, now: string, airDate?: string | null): boolean {
+  if (number <= season.latestAiredEpisode) return true;
+  const today = Date.parse(now.slice(0, 10));
+  const date = airDate || episodeAirDate(season, number);
+  const premiere = season.firstAirDate || season.metadataOrigin?.releaseDate;
+  const limit = today + 7 * 86400000;
+  if (premiere && Date.parse(premiere) > limit) return false;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const day = Date.parse(date);
+    if (Number.isFinite(day) && new Date(day).toISOString().startsWith(date)) return day <= limit;
+  }
+  return number === season.latestAiredEpisode + 1;
+}
+
 export function reconcileVerifiedFiles(input: {
   season: TrackedSeason;
   episodes: EpisodeState[];
@@ -512,6 +535,7 @@ export function reconcileVerifiedFiles(input: {
 
     const existing = byCode.get(file.episodeCode);
     const episodeNumber = episodeNumberFromCode(file.episodeCode);
+    if (!withinProviderWindow(input.season, episodeNumber, new Date().toISOString(), existing?.airDate)) continue;
     const metadataStatus: MetadataStatus =
       existing?.metadataStatus ?? (episodeNumber > input.season.latestAiredEpisode ? "provider_ahead" : "storage_only");
     const next: EpisodeState = existing ?? {

@@ -1,4 +1,4 @@
-import { episodeCode, episodeNumberFromCode, episodePartsFromCode } from "../domain.js";
+import { type AiringWindow, withinProviderWindow, episodeCode, episodeNumberFromCode, episodePartsFromCode } from "../domain.js";
 
 /**
  * Phase 7b — sync the need. The whole product is a resource-sync problem:
@@ -14,7 +14,7 @@ import { episodeCode, episodeNumberFromCode, episodePartsFromCode } from "../dom
  * with zero missing don't appear). Unaired episodes are NOT missing; DB marks
  * beyond the aired cursor are provider-ahead. (see type-and-multiseason-model)
  */
-export interface SeasonSyncInput {
+export interface SeasonSyncInput extends AiringWindow {
   seasonNumber: number;
   /** Aired up to this episode (the should-exist range is E01..latestAiredEpisode). */
   latestAiredEpisode: number;
@@ -31,6 +31,7 @@ export interface SeasonNeedResult {
 
 export function syncSeasonNeed(input: {
   seasons: SeasonSyncInput[];
+  now?: string;
   /** 实有 = the DB obtained marks (agent's markObtained). NOT a 115 scan. */
   obtained: string[];
 }): SeasonNeedResult {
@@ -47,11 +48,13 @@ export function syncSeasonNeed(input: {
   }
 
   // Provider-ahead = a DB mark beyond the aired cursor of an in-scope season.
-  const airedMax = new Map(input.seasons.map((season) => [season.seasonNumber, season.latestAiredEpisode]));
+  const bySeason = new Map(input.seasons.map((season) => [season.seasonNumber, season]));
+  const now = input.now ?? new Date().toISOString();
   const providerAhead: string[] = [];
   for (const code of have) {
-    const max = airedMax.get(episodePartsFromCode(code).seasonNumber);
-    if (max !== undefined && episodeNumberFromCode(code) > max) {
+    const season = bySeason.get(episodePartsFromCode(code).seasonNumber);
+    const number = episodeNumberFromCode(code);
+    if (season && number > season.latestAiredEpisode && withinProviderWindow(season, number, now)) {
       providerAhead.push(code);
     }
   }

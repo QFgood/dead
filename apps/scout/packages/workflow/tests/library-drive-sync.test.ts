@@ -191,3 +191,23 @@ describe("SQLite durable recovery", () => {
     } finally { repo.close(); }
   });
 });
+
+it("drive scans skip distant and unknown bulk releases, but recover E+1 inside seven days", async () => {
+  const f = fixture();
+  f.trees.s2 = Array.from({ length: 26 }, (_, i) => file("Show.S02E" + String(i + 1).padStart(2, "0") + ".mkv"));
+  for (const [airDate, allowed] of [["2027-01-08", true], ["2027-02-15", false]] as const) {
+    await syncLibraryFromDrive({
+      ...f.input, categories: [{ id: "tv", type: "tv" }], now: () => "2027-01-01T00:00:00Z",
+      resolveTarget: async (identity, number) => {
+        const target = await f.resolveTarget(identity, number);
+        return { ...target, season: { ...target.season, totalEpisodes: 26, latestAiredEpisode: 20,
+          broadcastSchedule: [{ episodeNumber: 21, airDate }] } };
+      },
+    });
+    const state = (await f.repository.listTrackedSeasonStates(scope))[0]!;
+    expect(state.season.status).toBe("active");
+    expect(state.episodes[20]).toMatchObject({ obtained: allowed, metadataStatus: allowed ? "provider_ahead" : "confirmed" });
+    expect(state.episodes.slice(21).every(e => !e.obtained)).toBe(true);
+    expect(f.storage.deleteFiles).not.toHaveBeenCalled();
+  }
+});

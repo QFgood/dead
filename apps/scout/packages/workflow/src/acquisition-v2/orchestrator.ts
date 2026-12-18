@@ -15,7 +15,7 @@ import type { UserRequestPromptInput } from "./user-request-block.js";
 import { RealResourceProviderV2 } from "./real-provider-adapter.js";
 import { RealStorageV2 } from "./real-storage-adapter.js";
 import { budgetSoftThreshold } from "./agent-loop-guards.js";
-import { TaskSandbox } from "./sandbox.js";
+import { TaskSandbox, type TaskSandboxOptions } from "./sandbox.js";
 import { JANITOR_LIST_DEPTH } from "../staging-depth.js";
 import { AssrtSubtitleProvider, type AssrtProviderPort } from "../subtitle-provider.js";
 import { JevPrefilterProvider } from "../jev-prefilter-provider.js";
@@ -55,6 +55,7 @@ export function selectPresearchKeyword(target: Pick<AcquisitionV2Target, "title"
 }
 
 export interface RunAcquisitionV2Request {
+  airingWindow?: TaskSandboxOptions["airingWindow"];
   provider: ResourceProvider;
   executor: StorageExecutor;
   model: LanguageModel;
@@ -354,6 +355,7 @@ export async function runAcquisitionV2(request: RunAcquisitionV2Request): Promis
         }
       : undefined;
   const sandbox = new TaskSandbox({
+    ...(request.airingWindow ? { airingWindow: request.airingWindow } : {}),
     provider,
     storage,
     // The agent names aliases, never urls. Two PanSou titles of one share only
