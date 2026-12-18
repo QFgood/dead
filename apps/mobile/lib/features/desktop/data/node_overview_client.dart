@@ -83,7 +83,7 @@ class RestNodeOverviewClient extends NodeOverviewClient {
             queryParameters: {if (local) 'local': '1'}, options: _auth)
         : await _dio.post<dynamic>(path,
             data: {'target': target},
-            options: _auth.copyWith(receiveTimeout: const Duration(minutes: 40)));
+            options: _auth.copyWith(receiveTimeout: const Duration(hours: 3)));
     if (_unsupported(response)) {
       throw const NetworkException('当前节点暂不支持服务端更新，请先升级 Dockge。');
     }

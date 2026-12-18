@@ -950,3 +950,74 @@ test("suite updates serialize targets, isolate database and persist restart stat
     assert.equal((await replacement.status(true)).runningTarget, "dockge");
     await assert.rejects(replacement.update("pansou"), { status: 409 });
 });
+
+test("automatic suite updates use git refs, running image IDs and restart Dockge last", async (t) => {
+    for (const [name, files, image, expected] of [
+        ["unchanged", "", "old", []],
+        ["mobile only", "apps/mobile/pubspec.yaml", "old", []],
+        ["scout only", "apps/scout/app.ts", "old", ["scout"]],
+        ["dockge only", "apps/dockge/package.json", "old", ["dockge"]],
+        ["image only", "", "new", ["pansou"]],
+        ["all", "deploy/docker-compose.yml\0apps/scout/Dockerfile", "new", ["scout", "pansou", "dockge"]],
+        ["retry", "apps/scout/Dockerfile", "old", ["scout"]],
+    ]) {
+        await t.test(name, async (t) => {
+            const dir = await mkdtemp(path.join(tmpdir(), "suite-auto-"));
+            t.after(() => rm(dir, { recursive: true, force: true }));
+            let head = "a".repeat(40);
+            const latest = files ? "b".repeat(40) : head;
+            const calls = [];
+            let failOnce = name === "retry";
+            const run = async (_, bin, args) => {
+                const cmd = args.join(" ");
+                calls.push(cmd);
+                if (bin === "git") {
+                    if (args[0] === "log") return head + " now";
+                    if (cmd === "ls-remote origin refs/heads/main") return latest + "\trefs/heads/main";
+                    if (cmd === "branch --show-current") return "main";
+                    if (cmd === "remote get-url origin") return "https://github.com/QFgood/dead.git";
+                    if (cmd === "rev-parse origin/main") return latest;
+                    if (cmd.startsWith("diff --name-only HEAD..origin/main")) return files;
+                    if (cmd.startsWith("pull --ff-only")) head = latest;
+                }
+                if (cmd.endsWith("config --images pansou")) return "pansou:latest";
+                if (cmd.endsWith("ps -q pansou")) return "running";
+                if (cmd === "inspect --format {{.Image}} running") return "old";
+                if (cmd === "image inspect --format {{.Id}} pansou:latest") return image;
+                if (cmd.endsWith("--build scout-web") && failOnce) {
+                    failOnce = false;
+                    throw new Error("build error");
+                }
+                if (args[0] === "inspect") return JSON.stringify([{ Image: "old-dockge",
+                    Mounts: [{ Destination: dir, Source: dir }], Config: { Labels: { "com.docker.compose.project": "suite" } } }]);
+                return "";
+            };
+            const create = () => new SuiteUpdate(dir, () => dir, run, async () => { throw new Error("403"); });
+            const service = create();
+            const status = await service.status();
+            assert.equal(status.latestSha, latest);
+            assert.equal(status.latestMessage, null);
+            assert.equal(status.hasUpdate, !!files);
+            if (failOnce) {
+                await assert.rejects(service.update("auto"), { status: 502 });
+                assert.equal(head, latest);
+                calls.length = 0;
+            }
+            const result = await create().update("auto");
+            assert.deepEqual(result.targets, expected);
+            assert.ok(calls.includes("fetch origin main"));
+            assert.equal(calls.some(cmd => cmd.startsWith("pull --ff-only")), !!files && name !== "retry");
+            assert.ok(calls.some(cmd => cmd.endsWith("pull pansou")));
+            const actions = calls.filter(cmd => cmd.includes(" up ") || cmd.endsWith("build dockge"));
+            assert.deepEqual(actions.map(cmd => cmd.split(" ").at(-1)), expected.map(key => key === "scout" ? "scout-web" : key));
+            if (expected.includes("dockge")) {
+                assert.equal(result.restarting, true);
+                assert.ok(calls.at(-1).startsWith("run --rm -d"));
+            } else {
+                assert.equal(result.updated, expected.length !== 0);
+                assert.equal(result.busy, false);
+                if (!expected.length) assert.equal(result.message, "服务端已是最新版本，无需更新");
+            }
+        });
+    }
+});

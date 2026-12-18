@@ -121,6 +121,6 @@ cd deploy
 docker compose up -d --no-deps --build dockge
 ```
 
-使用主账号登录 DockDesk，在「设置 → 关于与更新 → 服务端更新」检查本地 HEAD 与 GitHub main。巡影与 Dockge 各自构建，更新一个服务后仍可单独更新另一个。官方 PanSou 独立拉取镜像。Dockge 替换期间连接会短暂中断，App 会自动重连。
+使用主账号登录 DockDesk，在「设置 → 关于与更新 → 服务端更新」检查本地 HEAD 与 GitHub main。点击「一键检查并自动更新」会直接执行更新，无需再次确认。系统按 Git 变更路径选择巡影和 Dockge，并比较官方 PanSou 镜像与运行容器的镜像 ID。执行顺序为巡影、PanSou、Dockge。旧版节点可先展开「手动单独更新」更新 Dockge。Dockge 替换期间连接会短暂中断，App 会自动重连。
 
-默认编排将仓库以可写方式挂载至容器的 `/dockdesk-suite`，由 `DOCKDESK_SUITE_DIR` 指定。请使用可信的干净工作区和 HTTPS 远端，确保 Docker Socket、仓库及数据目录可访问。自定义编排须保留相同挂载和 Compose 项目名。GitHub 检查可在 deploy/.env 设置 `DOCKGE_OUTBOUND_PROXY` 与 `DOCKDESK_GITHUB_TOKEN`。请仅在可信网络开放管理接口，非可信局域网应关闭免密登录。
+默认编排将仓库以可写方式挂载至容器的 `/dockdesk-suite`，由 `DOCKDESK_SUITE_DIR` 指定。请使用可信的干净工作区和 HTTPS 远端，确保 Docker Socket、仓库及数据目录可访问。自定义编排须保留相同挂载和 Compose 项目名。远端版本优先通过 Git 查询，GitHub API 用于补充提交摘要。可在 deploy/.env 设置 `DOCKGE_OUTBOUND_PROXY` 与 `DOCKDESK_GITHUB_TOKEN`。请仅在可信网络开放管理接口，非可信局域网应关闭免密登录。
