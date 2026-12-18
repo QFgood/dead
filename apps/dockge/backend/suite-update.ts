@@ -33,7 +33,7 @@ async function run(cwd: string, binary: string, args: string[], sha?: string) {
     const proxy = network ? outboundProxyURL()?.href : undefined;
     const result = await exec(binary, git ? [ "-c", "safe.directory=" + cwd, ...args ] : args, {
         cwd, timeout: args[0] === "ls-remote" ? 8500 : git ? 90000 : 1800000, maxBuffer: 32 * 1024 * 1024,
-        env: { ...process.env, ...(proxy ? { https_proxy: proxy, HTTPS_PROXY: proxy } : {}), ...(process.env.DOCKDESK_SUITE_PROJECT ? { COMPOSE_PROJECT_NAME: process.env.DOCKDESK_SUITE_PROJECT } : {}), GIT_TERMINAL_PROMPT: "0", ...(sha ? { GIT_SHA: sha } : {}) },
+        env: { ...process.env, ...(proxy ? { https_proxy: proxy, HTTPS_PROXY: proxy } : {}), ...(process.env.DOCKDESK_SUITE_PROJECT ? { COMPOSE_PROJECT_NAME: process.env.DOCKDESK_SUITE_PROJECT } : {}), ...(binary === "docker" ? { DOCKER_BUILDKIT: "1" } : {}), GIT_TERMINAL_PROMPT: "0", ...(sha ? { GIT_SHA: sha } : {}) },
     });
     return result.stdout.trim();
 }
@@ -224,7 +224,11 @@ export class SuiteUpdate {
             const message = updated ? "更新完成" : "服务端已是最新版本，无需更新";
             save(message, true);
             return { ...await this.status(true), busy: false, runningTarget: null, phase: null, updated, targets, message };
-        } catch {
+        } catch (error) {
+            const detail = error && typeof error === "object" && "stderr" in error && typeof error.stderr === "string" && error.stderr.trim()
+                ? error.stderr.trim().slice(-600)
+                : error instanceof Error ? error.message : String(error);
+            console.error("[suite-update]", stage, detail);
             save(stage + "失败");
             throw new SuiteError(502, stage + "失败");
         } finally {

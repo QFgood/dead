@@ -2,6 +2,7 @@
 # Healthcheck Binary
 ############################################
 FROM louislam/dockge:build-healthcheck AS build_healthcheck
+FROM docker/buildx-bin:latest AS buildx
 
 ############################################
 # Build
@@ -19,6 +20,7 @@ RUN npm run build:frontend && npm prune --omit=dev
 ############################################
 FROM louislam/dockge:base AS release
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+COPY --from=buildx /buildx /usr/libexec/docker/cli-plugins/docker-buildx
 WORKDIR /app
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck
 COPY --from=build /app/frontend-dist /app/frontend-dist
@@ -32,6 +34,7 @@ RUN mkdir ./data
 # - https://github.com/sagemathinc/cocalc/issues/6963
 # - https://github.com/microsoft/node-pty/issues/630#issuecomment-1987212447
 ENV UV_USE_IO_URING=0
+ENV DOCKER_BUILDKIT=1
 
 VOLUME /app/data
 EXPOSE 5001
