@@ -11,6 +11,25 @@ const MINUTE = 60_000;
 const FIELDS = `id type isAdult countryOfOrigin title { native romaji english } synonyms
   description coverImage { large } startDate { year month day } seasonYear season episodes format status popularity
   nextAiringEpisode { episode airingAt }`;
+const DETAIL_FIELDS = `${FIELDS} relations { edges { relationType node { id format status episodes title { native romaji english } startDate { year } seasonYear } } } airingSchedule(perPage: 50) { nodes { episode airingAt } } upcomingSchedule: airingSchedule(notYetAired: true, perPage: 12) { nodes { episode airingAt } }`;
+type RequestOptions = { signal?: AbortSignal; retryOnRateLimit?: boolean };
+type DetailOptions = RequestOptions & { refresh?: boolean };
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
+}
+
 const envelope = z.object({ data: z.unknown().optional(), errors: z.array(z.unknown()).optional() });
 export interface AniListSeriesChain {
   rootAnilistId: number;
@@ -28,6 +47,9 @@ export function currentAnimeSeason(now: Date): { season: string; seasonYear: num
 export class AniListClient {
   private readonly cache: AniListCache;
   private retryAfter = 0;
+  private nextRequest = 0;
+  private starts: number[] = [];
+  private queue = Promise.resolve();
   private readonly endpoint: string;
 
   constructor(private readonly options: { fetch?: typeof fetch; now?: () => number; timeoutMs?: number; endpoint?: string } = {}) {
@@ -35,18 +57,50 @@ export class AniListClient {
     this.endpoint = normalizeAniListApiUrl(options.endpoint ?? DEFAULT_ANILIST_API_URL);
   }
 
-  private async request(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  private async request(query: string, variables: Record<string, unknown>, options: RequestOptions = {}): Promise<unknown> {
     const now = this.options.now ?? Date.now;
-    if (now() < this.retryAfter) throw new Error("AniList 请求频率受限，请稍后重试。");
+    const { signal, retryOnRateLimit } = options;
+    for (let retries = 0; ; retries++) {
+      signal?.throwIfAborted();
+      if (!retryOnRateLimit && now() < this.retryAfter) throw new Error("AniList 请求频率受限，请稍后重试。");
+      // Only serialize network attempts. Never hold the queue during a 429 backoff.
+      const attempt = this.queue.then(async () => {
+        signal?.throwIfAborted();
+        if (now() < this.retryAfter) return null;
+        this.starts = this.starts.filter(start => start > now() - MINUTE);
+        if (this.starts.length >= 30) {
+          this.retryAfter = this.starts[0]! + MINUTE;
+          return null;
+        }
+        const pause = this.nextRequest - now();
+        if (pause > 0) await wait(pause, signal);
+        this.starts.push(now());
+        return this.send(query, variables, signal);
+      });
+      this.queue = attempt.then(() => {}, () => {});
+      const data = await attempt;
+      if (data !== null) return data;
+      const delay = this.retryAfter - now();
+      if (!retryOnRateLimit || retries >= 2 || delay > 90_000) throw new Error("AniList HTTP 429 请求频率受限，请稍后重试。");
+      if (delay > 0) await wait(delay, signal);
+    }
+  }
+
+  private async send(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    const now = this.options.now ?? Date.now;
     const timeout = AbortSignal.timeout(this.options.timeoutMs ?? 8_000);
     const response = await (this.options.fetch ?? fetch)(this.endpoint, {
       method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables }), signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       cache: "no-store",
     });
+    const remaining = response.headers.get("x-ratelimit-remaining");
+    const scarce = remaining !== null && Number(remaining) <= 5;
+    this.nextRequest = now() + (scarce || this.starts.length >= 12 ? 2500 : this.starts.length >= 5 ? 250 : 0);
     if (response.status === 429) {
       const seconds = Number(response.headers.get("retry-after"));
       this.retryAfter = now() + (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 300) : 60) * 1_000;
+      return null;
     }
     if (!response.ok) throw new Error(`AniList HTTP ${response.status}`);
     const parsed = envelope.parse(await response.json());
@@ -128,11 +182,39 @@ export class AniListClient {
     ));
   }
 
-  async details(id: number, options?: { refresh?: boolean; signal?: AbortSignal }): Promise<AniListMetadata | null> {
+  async ping(signal?: AbortSignal): Promise<void> {
+    const data = await this.request("query { Page(page: 1, perPage: 1) { media(id: 1, type: ANIME) { id } } }", {}, signal ? { signal } : {});
+    z.object({ Page: z.object({ media: z.array(z.object({ id: z.number() })).min(1) }) }).parse(data);
+  }
+
+  async prefetchDetails(ids: number[], options: DetailOptions = {}): Promise<void> {
+    const pending = [...new Set(ids)].filter(id => Number.isSafeInteger(id) && id > 0 &&
+      (options.refresh || !this.cache.hasFresh(`details:${id}`)));
+    for (let index = 0; index < pending.length; index += 25) {
+      const batch = pending.slice(index, index + 25);
+      const data = await this.request(
+        `query ($ids: [Int!]!) { Page(page: 1, perPage: 25) {
+          media(id_in: $ids, type: ANIME, isAdult: false) { ${DETAIL_FIELDS} }
+        } }`, { ids: batch }, { retryOnRateLimit: true, ...options },
+      );
+      const { Page } = z.object({ Page: z.object({ media: z.array(z.unknown()) }) }).parse(data);
+      for (const raw of Page.media) {
+        const media = mapAniListMedia(raw);
+        if (media && batch.includes(media.anilistId)) this.cache.put(`details:${media.anilistId}`, media, 60 * MINUTE);
+      }
+    }
+  }
+
+  async details(id: number, options?: DetailOptions): Promise<AniListMetadata | null> {
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error("AniList ID 无效。");
+    // Do not join a background retry that is sleeping through a cooldown.
+    if (!options?.retryOnRateLimit && (this.options.now ?? Date.now)() < this.retryAfter &&
+        (options?.refresh || !this.cache.hasFresh(`details:${id}`))) {
+      throw new Error("AniList 请求频率受限，请稍后重试。");
+    }
     return this.cache.load(`details:${id}`, 60 * MINUTE, async () => {
       const data = z.object({ Media: z.unknown().nullable() }).parse(await this.request(
-        `query ($id: Int!) { Media(id: $id, type: ANIME, isAdult: false) { ${FIELDS} relations { edges { relationType node { id format status episodes title { native romaji english } startDate { year } seasonYear } } } airingSchedule(perPage: 50) { nodes { episode airingAt } } upcomingSchedule: airingSchedule(notYetAired: true, perPage: 12) { nodes { episode airingAt } } } }`, { id }, options?.signal,
+        `query ($id: Int!) { Media(id: $id, type: ANIME, isAdult: false) { ${DETAIL_FIELDS} } }`, { id }, options,
       ));
       if (data.Media === null) return null;
       const media = mapAniListMedia(data.Media);

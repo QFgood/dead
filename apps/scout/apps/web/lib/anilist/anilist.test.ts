@@ -186,3 +186,83 @@ describe("source and workspace navigation", () => {
     expect(parseMediaSource("unknown")).toBe("tmdb");
   });
 });
+
+describe("AniList patrol traffic", () => {
+  it("batches unique ids in groups of 25 and primes regular details including schedules", async () => {
+    const transport = vi.fn<typeof fetch>(async (_, init) => {
+      const { query, variables } = JSON.parse(String(init?.body));
+      expect(query).toContain("media(id_in: $ids");
+      expect(query).toContain("relations");
+      expect(query).toContain("upcomingSchedule");
+      const media = variables.ids.map((id: number) => ({ ...rawMedia, id }));
+      return Response.json({ data: { Page: { media: media.reverse() } } });
+    });
+    const client = new AniListClient({ fetch: transport });
+    const ids = Array.from({ length: 51 }, (_, i) => i + 1);
+    await client.prefetchDetails([...ids, 1, 0], { refresh: true });
+    expect(transport.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).variables.ids.length)).toEqual([25, 25, 1]);
+    await client.prefetchDetails(ids);
+    for (const id of ids) expect((await client.details(id))?.anilistId).toBe(id);
+    expect(transport).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits through a 429 in patrol without blocking foreground callers", async () => {
+    vi.useFakeTimers();
+    try {
+      const transport = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "10" } }))
+        .mockResolvedValueOnce(Response.json({ data: { Media: rawMedia } }));
+      const client = new AniListClient({ fetch: transport });
+      const patrol = client.details(123, { retryOnRateLimit: true });
+      await vi.advanceTimersByTimeAsync(9999);
+      await expect(client.details(123)).rejects.toThrow("频率受限");
+      await expect(client.search("foreground")).rejects.toThrow("频率受限");
+      expect(transport).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await patrol)?.anilistId).toBe(123);
+      expect(transport).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("allows cancellation during an existing cooldown and rejects long delays", async () => {
+    for (const seconds of [60, 91]) {
+      const transport = vi.fn<typeof fetch>(async () => new Response(null, { status: 429, headers: { "retry-after": String(seconds) } }));
+      const client = new AniListClient({ fetch: transport });
+      await expect(client.details(123)).rejects.toThrow("429");
+      const controller = new AbortController();
+      const result = client.details(123, { signal: controller.signal, retryOnRateLimit: true });
+      if (seconds === 60) {
+        await new Promise(resolve => setTimeout(resolve, 1));
+        controller.abort();
+        await expect(result).rejects.toMatchObject({ name: "AbortError" });
+      } else await expect(result).rejects.toThrow("429");
+      expect(transport).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("paces queued network requests when the remaining quota is low", async () => {
+    vi.useFakeTimers();
+    try {
+      const transport = vi.fn<typeof fetch>(async () => {
+        const response = pageResponse();
+        response.headers.set("X-RateLimit-Remaining", "5");
+        return response;
+      });
+      const client = new AniListClient({ fetch: transport });
+      const pending = Promise.all([client.search("first"), client.search("second")]);
+      await vi.advanceTimersByTimeAsync(2499);
+      expect(transport).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(transport).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("probes one id without requesting the metadata payload", async () => {
+    const transport = vi.fn<typeof fetch>(async () => Response.json({ data: { Page: { media: [{ id: 1 }] } } }));
+    await new AniListClient({ fetch: transport }).ping();
+    const query = JSON.parse(String(transport.mock.calls[0]![1]!.body)).query;
+    expect(query).toContain("perPage: 1");
+    expect(query).not.toMatch(/title|description|relations/);
+  });
+});

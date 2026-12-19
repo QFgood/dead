@@ -4,7 +4,7 @@ vi.mock("@media-track/workflow", () => ({ fetchTmdbList: mocks.tmdb }));
 vi.mock("./workflow-runtime", () => ({ getAccountScopedSettings: mocks.settings, getTmdbAccesses: async () => [{ baseURL: "https://tmdb.test" }] }));
 vi.mock("./service-proxy", () => ({ getServiceProxyFetch: mocks.proxy }));
 vi.mock("./anilist/config", () => ({ resolveAniListApiUrl: async () => "https://anilist.test" }));
-vi.mock("./anilist/client", () => ({ AniListClient: class { search = mocks.anime; } }));
+vi.mock("./anilist/client", () => ({ AniListClient: class { ping = mocks.anime; } }));
 import { getMetadataHealth } from "./metadata-health";
 describe("metadata health", () => {
   it("deduplicates per-account probes for 60 seconds and isolates failures without leaking errors", async () => {
@@ -32,9 +32,9 @@ it("bounds the whole TMDB chain while preserving the concurrent AniList result",
     await vi.advanceTimersByTimeAsync(1);
     expect(mocks.tmdb).toHaveBeenCalledTimes(1);
     expect(mocks.anime).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(4999);
+    await vi.advanceTimersByTimeAsync(7999);
     expect(await result).toEqual([
-      { service: "TMDB", ok: false, latencyMs: 5000, error: "连接超时" },
+      { service: "TMDB", ok: false, latencyMs: 8000, error: "连接超时" },
       { service: "AniList", ok: true, latencyMs: 0, error: null },
     ]);
     mocks.tmdb.mockResolvedValue({});
@@ -45,4 +45,18 @@ it("bounds the whole TMDB chain while preserving the concurrent AniList result",
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("accepts a six-second proxy delay within the independent eight-second budgets", async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.tmdb.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve({}), 6000)));
+    mocks.anime.mockResolvedValueOnce(undefined);
+    const result = getMetadataHealth("proxy-jitter");
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await result).toMatchObject([
+      { service: "TMDB", ok: true, latencyMs: 6000 },
+      { service: "AniList", ok: true, latencyMs: 0 },
+    ]);
+  } finally { vi.useRealTimers(); }
 });

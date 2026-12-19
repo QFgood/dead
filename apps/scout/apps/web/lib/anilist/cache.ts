@@ -5,6 +5,18 @@ export class AniListCache {
 
   constructor(private readonly now: () => number = Date.now, private readonly limit = 256) {}
 
+  hasFresh(key: string): boolean {
+    return (this.values.get(key)?.freshUntil ?? 0) > this.now();
+  }
+
+  put(key: string, value: unknown, ttlMs: number, staleMs = 0): void {
+    // Evict expired entries as well as bounding keys nobody reads again.
+    for (const [oldKey, old] of this.values) if (old.staleUntil <= this.now()) this.values.delete(oldKey);
+    this.values.delete(key);
+    while (this.values.size >= this.limit) this.values.delete(this.values.keys().next().value!);
+    this.values.set(key, { value: structuredClone(value), freshUntil: this.now() + ttlMs, staleUntil: this.now() + ttlMs + staleMs });
+  }
+
   async load<T>(key: string, ttlMs: number, load: () => Promise<T>, staleMs = 0, refresh = false): Promise<T> {
     const entry = this.values.get(key);
     if (!refresh && entry && entry.freshUntil > this.now()) return structuredClone(entry.value) as T;
@@ -13,11 +25,7 @@ export class AniListCache {
     const request = (async () => {
       try {
         const value = await load();
-        // Evict expired entries as well as bounding keys nobody reads again.
-        for (const [oldKey, old] of this.values) if (old.staleUntil <= this.now()) this.values.delete(oldKey);
-        this.values.delete(key);
-        while (this.values.size >= this.limit) this.values.delete(this.values.keys().next().value!);
-        this.values.set(key, { value: structuredClone(value), freshUntil: this.now() + ttlMs, staleUntil: this.now() + ttlMs + staleMs });
+        this.put(key, value, ttlMs, staleMs);
         return value;
       } catch (error) {
         if (entry && entry.staleUntil > this.now() && staleMs > 0) return entry.value as T;
