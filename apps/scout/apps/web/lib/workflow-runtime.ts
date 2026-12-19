@@ -2156,7 +2156,7 @@ async function runScheduledType3Now(options?: { force?: boolean }): Promise<Sche
   let heldBack = false;
   try {
     await hydratePan115CookieFromDb();
-    const sync = seasonMetadataSync();
+    const sync = seasonMetadataSync(true);
     const accountId = await getCurrentAccountId();
     const { model, llmConfig, preferredLanguage, qualityPreference } = await getAgentModel(getAccountScopedSettings(accountId));
     const parents = await getWorkerStorageParents(accountId);
@@ -2173,6 +2173,7 @@ async function runScheduledType3Now(options?: { force?: boolean }): Promise<Sche
       moviesParentDirectoryId: parents.movies,
       staleActiveRunTimeoutMs: 30 * 60 * 1000,
       maxConcurrentRuns: await getPatrolConcurrency(repository),
+      prefetchAniList: prefetchPatrolAniList,
       resolveDriveId: defaultDriveIdOf,
       resolveAccountContext: buildAccountContextResolver(),
       onAuthErrorFreeze: (id, reason) => freezeConnectedStorage(id, reason),
@@ -2282,11 +2283,37 @@ function syncOption(): { syncSeasonMetadata?: SeasonMetadataSync } {
   return sync ? { syncSeasonMetadata: sync } : {};
 }
 
-function seasonMetadataSync(): SeasonMetadataSync | undefined {
+async function prefetchPatrolAniList(items: { accountId: string; id: number }[]): Promise<void> {
+  const accounts = new Map<string, Set<number>>();
+  for (const { accountId, id } of items) {
+    const ids = accounts.get(accountId) ?? new Set<number>();
+    ids.add(id);
+    accounts.set(accountId, ids);
+  }
+  // Accounts sharing a proxy and endpoint also share quota and the details cache.
+  const groups = new Map<Awaited<ReturnType<typeof getAniListClient>>, number[]>();
+  for (const [accountId, ids] of accounts) {
+    try {
+      const client = await getAniListClient(accountId);
+      groups.set(client, [...(groups.get(client) ?? []), ...ids]);
+    } catch {
+      console.warn("[patrol] AniList client unavailable; falling back to individual sync");
+    }
+  }
+  await Promise.all([...groups].map(async ([client, ids]) => {
+    try {
+      await client.prefetchDetails(ids, { refresh: true, retryOnRateLimit: true });
+    } catch {
+      console.warn("[patrol] AniList prefetch incomplete; falling back to individual sync");
+    }
+  }));
+}
+
+function seasonMetadataSync(retryOnRateLimit = false): SeasonMetadataSync | undefined {
   return async ({ tmdbId, seasonNumber, anilistId, accountId, metadataOrigin }) => {
     if (tmdbId === null) {
       if (!anilistId) throw new Error("Missing AniList metadata identity");
-      const media = await (await getAniListClient(accountId)).details(anilistId);
+      const media = await (await getAniListClient(accountId)).details(anilistId, { retryOnRateLimit });
       if (!media) throw new Error("AniList title no longer available");
       if (media.mediaType === "anime") {
         await cacheBroadcastSchedule(getWorkflowRepository(), accountId ?? await getCurrentAccountId(),

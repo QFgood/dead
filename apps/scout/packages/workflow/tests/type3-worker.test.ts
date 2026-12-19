@@ -1792,3 +1792,24 @@ describe("runScheduledType3Monitoring — frozen drives", () => {
     expect(outcomes).toEqual([expect.objectContaining({ trackedSeasonId: back.id, status: "ran" })]);
   });
 });
+
+it("prefetches the tracked AniList season id before parallel metadata sync, excluding TMDB", async () => {
+  const repository = new InMemoryWorkflowRepository();
+  for (const name of ["anilist", "tmdb"]) {
+    const { title, season } = trackedFixture(name);
+    if (name === "anilist") {
+      Object.assign(title, { source: "anilist", type: "anime", tmdbId: null, anilistId: 128712 });
+      season.metadataOrigin = { source: "anilist", anilistId: 152677, title: "S2", aliases: [], episodeCount: 2, evidenceUrl: "" };
+    }
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
+  }
+  const prefetchAniList = vi.fn(async () => {});
+  const syncSeasonMetadata = vi.fn(async () => null);
+  await runScheduledType3Monitoring({
+    repository, resourceProvider: emptyProvider(), storage: new FakeStorageExecutor(), model: throwingModel(),
+    storageParentDirectoryId: "library_root", now: fixedNow, maxConcurrentRuns: 3,
+    prefetchAniList, syncSeasonMetadata,
+  });
+  expect(prefetchAniList).toHaveBeenCalledWith([{ accountId: expect.any(String), id: 152677 }]);
+  expect(prefetchAniList).toHaveBeenCalledBefore(syncSeasonMetadata);
+});

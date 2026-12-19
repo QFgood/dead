@@ -604,6 +604,7 @@ export async function runScheduledType3Monitoring(input: {
   createWorkflowRunId?: () => string;
   staleActiveRunTimeoutMs?: number;
   syncSeasonMetadata?: SeasonMetadataSync;
+  prefetchAniList?: (items: { accountId: string; id: number }[]) => Promise<void>;
   /** §7: resolve each patrolled season's per-account 115 creds + landing CIDs.
    *  The sweep is cross-account; each show runs under its owner's credentials. */
   resolveAccountContext?: ResolveAccountWorkerContext;
@@ -694,6 +695,16 @@ export async function runScheduledType3Monitoring(input: {
   }
   for (const [drive, count] of skippedOnFrozen) {
     console.log(`[patrol] drive ${drive} is frozen (login expired): skipped ${count} item(s) until it is re-bound`);
+  }
+
+  if (input.prefetchAniList && input.syncSeasonMetadata) {
+    const items = patrolStates.flatMap(({ accountId, title, season, episodes }) => {
+      if (title.tmdbId !== null) return [];
+      if (title.type === "movie" && (title.source !== "anilist" || episodes.some(e => e.obtained))) return [];
+      const id = title.type === "movie" ? title.anilistId : season.metadataOrigin?.anilistId ?? title.anilistId;
+      return id ? [{ accountId, id }] : [];
+    });
+    if (items.length) await input.prefetchAniList(items);
   }
 
   // One drive at a time, several drives side by side (see runKeyedPool). The key

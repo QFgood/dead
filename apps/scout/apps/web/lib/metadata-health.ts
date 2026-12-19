@@ -14,7 +14,7 @@ export function getMetadataHealth(accountId: string, refresh = false): Promise<M
   cache.set(accountId, { at: Date.now(), result });
   return result;
 }
-const deadlineMs = 5000;
+const deadlineMs = 8000;
 
 // One budget per service, including settings, fallback endpoints and body reads.
 // Race the timer too: not every adapter observes an aborted signal immediately.
@@ -63,7 +63,7 @@ async function probe(accountId: string): Promise<MetadataHealth[]> {
     check("AniList", async signal => {
       const endpoint = await resolveAniListApiUrl(settings);
       const transport = await getServiceProxyFetch(settings, "anilist");
-      await new AniListClient({ endpoint, fetch: boundedFetch(transport ?? fetch, signal), timeoutMs: deadlineMs }).search("__metadata_health__");
+      await new AniListClient({ endpoint, fetch: boundedFetch(transport ?? fetch, signal), timeoutMs: deadlineMs }).ping(signal);
     }),
   ]);
 }
