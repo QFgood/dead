@@ -53,6 +53,108 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
+    testWidgets(
+      '40dp single rims, symmetric app bar and plain inline icons: $brightness',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        var taps = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.forAccent(brightness, Accent.blue),
+            home: DockGlassTheme(
+              accent: Accent.blue,
+              child: Builder(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(
+                    leading: dockBackAction(context, tooltip: '返回桌面'),
+                    actions: [
+                      DockIconSurface(
+                        filled: true,
+                        child: PopupMenuButton<String>(
+                          padding: EdgeInsets.zero,
+                          style: AppBarAction.styleOf(context),
+                          icon: const Icon(Icons.cloud_outlined),
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'one',
+                              child: Text('工作区'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      AppBarAction(
+                        tooltip: '地球',
+                        icon: const Icon(Icons.public),
+                        onPressed: () => taps++,
+                      ),
+                    ],
+                  ),
+                  body: Column(
+                    children: [
+                      TextField(
+                        decoration: InputDecoration(
+                          suffixIcon: DockIconButton(
+                            icon: const Icon(Icons.arrow_forward),
+                            onPressed: () {},
+                          ),
+                        ),
+                      ),
+                      DockChip(label: const Text('最近搜索'), onPressed: () {}),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final panes = find.byType(prism.LiquidGlass);
+        expect(panes, findsNWidgets(3));
+        Rect paneFor(IconData icon) => tester.getRect(
+          find.ancestor(of: find.byIcon(icon), matching: panes),
+        );
+        final back = tester.getRect(
+          find.ancestor(of: find.byType(BackButtonIcon), matching: panes),
+        );
+        final globe = paneFor(Icons.public);
+        final menu = paneFor(Icons.cloud_outlined);
+        for (final rect in [back, menu, globe]) {
+          expect(rect.size, const Size.square(40));
+          expect(rect.center.dy, globe.center.dy);
+        }
+        expect(back.left, 12);
+        expect(320 - globe.right, 12);
+        final buttons = find.byType(IconButton);
+        expect(buttons, findsNWidgets(4));
+        for (final element in buttons.evaluate()) {
+          final style = (element.widget as IconButton).style!;
+          expect(element.size, const Size.square(40));
+          expect(style.tapTargetSize, MaterialTapTargetSize.shrinkWrap);
+          expect(style.visualDensity, VisualDensity.compact);
+          expect(style.side!.resolve({}), BorderSide.none);
+          expect(style.backgroundColor!.resolve({}), Colors.transparent);
+          final surface = element
+              .findAncestorWidgetOfExactType<SpringPressWrapper>()!;
+          expect(surface.rim, isFalse);
+        }
+        expect(
+          find.descendant(of: find.byType(TextField), matching: panes),
+          findsNothing,
+        );
+        final chip = tester.widget<ActionChip>(find.byType(ActionChip));
+        expect(chip.side!.color.a, lessThanOrEqualTo(.06));
+        // The transparent 2dp margin belongs to the button, too.
+        await tester.tapAt(globe.centerRight + const Offset(1, 0));
+        await tester.pumpAndSettle();
+        expect(taps, 1);
+        await tester.tapAt(menu.center);
+        await tester.pumpAndSettle();
+        expect(find.text('工作区'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('Dock controls: $brightness, narrow screen and glass budget', (
       tester,
     ) async {
@@ -109,7 +211,11 @@ void main() {
         expect(find.byType(prism.LiquidGlassHost), findsOneWidget);
         expect(find.byType(prism.LiquidGlass), findsNWidgets(2));
         for (final wrapper in find.byType(SpringPressWrapper).evaluate()) {
-          final size = wrapper.size!;
+          final target = wrapper
+              .findAncestorWidgetOfExactType<DockIconSurface>();
+          final size = target == null
+              ? wrapper.size!
+              : tester.getSize(find.byWidget(target));
           expect(size.height, greaterThanOrEqualTo(44));
           expect(size.width, greaterThanOrEqualTo(44));
         }

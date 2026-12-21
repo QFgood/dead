@@ -102,7 +102,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     final instance = _instance;
     if (instance == null) {
       return Scaffold(
-        appBar: AppBar(leading: dockBackAction(context), title: const Text('巡影 Scout')),
+        appBar: AppBar(leading: dockBackAction(context, tooltip: '返回桌面'), title: const Text('巡影 Scout')),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: ScoutFeedback(
@@ -147,14 +147,11 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 ),
             ],
           ),
-          leading: DockIconButton(glass: true,
-            tooltip: '返回桌面',
-            onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back),
-          ),
+          leading: dockBackAction(context, tooltip: '返回桌面'),
           actions: [
             if (storages.length >= 2)
-              SpringPressWrapper(glass: true, child: PopupMenuButton<String>(
+              DockIconSurface(filled: true, child: PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
                 tooltip: '切换网盘工作区',
                 enableFeedback: false,
                 onOpened: HapticFeedback.lightImpact,

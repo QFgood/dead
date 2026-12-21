@@ -143,7 +143,7 @@ class _ScoutLibraryTabState extends ConsumerState<ScoutLibraryTab> {
                   options: const {false: '媒体库', true: '追剧表'},
                   onChanged: (_) => _switchSection())),
           if (!_showSchedule)
-            DockIconButton(glass: true,
+            DockIconButton(filled: true,
               tooltip: grid ? '切换列表' : '切换网格',
               icon: Icon(grid ? Icons.view_list_outlined : Icons.grid_view),
               onPressed: view.isLoading

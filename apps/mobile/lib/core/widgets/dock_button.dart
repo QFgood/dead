@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
@@ -366,45 +367,120 @@ class DockTextButton extends _DockButton {
   }) : super(_Kind.text);
 }
 
+/// A transparent hit margin shared by icon buttons and popup menu triggers.
+/// Forward edge taps to the same recognizer, without a second tap handler.
+class _IconHitPad extends SingleChildRenderObjectWidget {
+  const _IconHitPad({required super.child});
+
+  @override
+  RenderPadding createRenderObject(BuildContext context) => _RenderIconHitPad();
+}
+
+class _RenderIconHitPad extends RenderPadding {
+  _RenderIconHitPad() : super(padding: const EdgeInsets.all(2));
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTestChildren(result, position: position)) return true;
+    final target = child;
+    if (target == null || target.size.isEmpty) return false;
+    final center = target.size.center(Offset.zero);
+    return result.addWithPaintOffset(
+      offset: position - center,
+      position: position,
+      hitTest: (result, point) => target.hitTest(result, position: point),
+    );
+  }
+}
+
+/// Constrain the visible pane independently of AppBar and InputDecorator slots.
+class DockIconSurface extends StatelessWidget {
+  const DockIconSurface({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.filled = false,
+  });
+  final Widget child;
+  final bool enabled, filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = filled && prism.LiquidGlassScope.of(context);
+    final fallback = filled && !glass;
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: _IconHitPad(
+        child: SizedBox.square(
+          dimension: 40,
+          child: SpringPressWrapper(
+            enabled: enabled,
+            glass: glass,
+            // Prism already draws its own rim.
+            rim: fallback,
+            child: fallback
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: .06),
+                    ),
+                    child: child,
+                  )
+                : child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class DockIconButton extends StatelessWidget {
   const DockIconButton({
     super.key,
     required this.onPressed,
     required this.icon,
     this.tooltip,
-    this.style,
-    this.glass = false,
+    this.filled = false,
     this.destructive = false,
   });
   final Widget icon;
   final String? tooltip;
-  final ButtonStyle? style;
   final VoidCallback? onPressed;
-  final bool glass, destructive;
+  final bool filled, destructive;
 
-  @override
-  Widget build(BuildContext context) {
+  static ButtonStyle styleOf(BuildContext context, {bool filled = false}) {
     final scheme = Theme.of(context).colorScheme;
-    final defaults = IconButton.styleFrom(
-      minimumSize: const Size.square(44),
+    return IconButton.styleFrom(
+      fixedSize: const Size.square(40),
+      minimumSize: const Size.square(40),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      iconSize: filled ? 19 : 21,
       shape: const CircleBorder(),
-      backgroundColor: scheme.onSurface.withValues(alpha: .065),
-      foregroundColor: scheme.onSurface,
+      side: BorderSide.none,
+      backgroundColor: Colors.transparent,
+      disabledBackgroundColor: Colors.transparent,
+      foregroundColor: filled ? scheme.onSurface : scheme.onSurfaceVariant,
       disabledForegroundColor: scheme.onSurface.withValues(alpha: .38),
       padding: EdgeInsets.zero,
       enableFeedback: false,
     );
-    return SpringPressWrapper(
-      glass: glass,
-      enabled: onPressed != null,
-      child: IconButton(
-        tooltip: tooltip,
-        style: style?.merge(defaults) ?? defaults,
-        onPressed: dockAction(onPressed, destructive: destructive),
-        icon: icon,
-      ),
-    );
   }
+
+  @override
+  Widget build(BuildContext context) => DockIconSurface(
+    filled: filled,
+    enabled: onPressed != null,
+    child: IconButton(
+      tooltip: tooltip,
+      style: styleOf(context, filled: filled),
+      onPressed: dockAction(onPressed, destructive: destructive),
+      icon: icon,
+    ),
+  );
 }
 
 class DockChip extends StatelessWidget {
@@ -423,8 +499,11 @@ class DockChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final selectedFill = colors.primaryContainer;
-    final fill = colors.onSurface.withValues(alpha: .06);
-    final side = BorderSide(color: colors.onSurface.withValues(alpha: .13));
+    final dark = colors.brightness == Brightness.dark;
+    final fill = dark ? const Color(0x12FFFFFF) : const Color(0xFFFAFBFD);
+    final side = BorderSide(
+      color: colors.onSurface.withValues(alpha: dark ? .05 : .06),
+    );
     return SpringPressWrapper(
       enabled: onPressed != null || onSelected != null,
       rim: false,
@@ -488,15 +567,22 @@ class DockTapSurface extends StatelessWidget {
   );
 }
 
-/// AppBar gives its leading child a square slot. Keep the glass inside it.
-Widget? dockBackAction(BuildContext context) {
-  if (ModalRoute.of(context)?.impliesAppBarDismissal != true) return null;
-  return Center(
-    child: DockIconButton(
-      glass: true,
-      icon: const BackButtonIcon(),
-      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-      onPressed: () => Navigator.maybePop(context),
+/// The 2dp hit margin brings the visible leading edge to 12dp.
+Widget? dockBackAction(BuildContext context, {String? tooltip}) {
+  if (tooltip == null &&
+      ModalRoute.of(context)?.impliesAppBarDismissal != true) {
+    return null;
+  }
+  return Padding(
+    padding: const EdgeInsetsDirectional.only(start: 10),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: DockIconButton(
+        filled: true,
+        icon: const BackButtonIcon(),
+        tooltip: tooltip ?? MaterialLocalizations.of(context).backButtonTooltip,
+        onPressed: () => Navigator.maybePop(context),
+      ),
     ),
   );
 }

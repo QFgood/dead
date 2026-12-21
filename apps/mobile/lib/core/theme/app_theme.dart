@@ -49,7 +49,7 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        actionsPadding: const EdgeInsets.only(right: 12),
+        actionsPadding: const EdgeInsetsDirectional.only(end: 10),
         systemOverlayStyle: dockDeskOverlays(brightness),
       ),
       textTheme: base.textTheme
