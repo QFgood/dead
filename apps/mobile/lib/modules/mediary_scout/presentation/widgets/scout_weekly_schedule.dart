@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -88,14 +89,15 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
     final prefix =
         ref.watch(scoutPosterPrefixProvider(widget.instance)).valueOrNull ??
             'https://image.tmdb.org/t/p/w342';
+    final gutter = ((MediaQuery.sizeOf(context).width - 7 * 44) / 2).clamp(0.0, padding.left);
     final lastDay = scoutScheduleDay(_weekStart, 6);
 
     return Column(children: [
       Padding(
-        padding: EdgeInsets.symmetric(horizontal: padding.left),
+        padding: EdgeInsets.symmetric(horizontal: gutter),
         child: Column(children: [
           Row(children: [
-            IconButton(
+            DockIconButton(
               tooltip: '上周',
               onPressed: () => _goToPage(_pageIndex - 7),
               icon: const Icon(Icons.chevron_left),
@@ -107,9 +109,9 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
                   textAlign: TextAlign.center),
             ),
             if (selectedDate != today)
-              TextButton(
+              DockTextButton(
                   onPressed: () => _today(now), child: const Text('回今天')),
-            IconButton(
+            DockIconButton(
               tooltip: '下周',
               onPressed: () => _goToPage(_pageIndex + 7),
               icon: const Icon(Icons.chevron_right),
@@ -130,15 +132,15 @@ class _ScoutWeeklyScheduleState extends ConsumerState<ScoutWeeklySchedule> {
                 label: label,
                 onTap: () => _goToPage(_pageIndex - _dayIndex + index),
                 excludeSemantics: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Material(
+                child: DockTapSurface(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => _goToPage(_pageIndex - _dayIndex + index),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Material(
                     color:
                         selected ? colors.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => _goToPage(_pageIndex - _dayIndex + index),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Column(children: [

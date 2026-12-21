@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +55,7 @@ class HostSettingsTab extends ConsumerWidget {
                           for (final choice in Accent.values)
                             Semantics(
                                 selected: accent == choice,
-                                child: IconButton(
+                                child: DockIconButton(
                                   tooltip: choice.label,
                                   onPressed: () => ref
                                       .read(accentProvider.notifier)
@@ -142,7 +143,7 @@ class HostSettingsTab extends ConsumerWidget {
                 leading: Icon(Icons.logout), title: Text('退出登录')),
             onTap: () async {
               if (!await confirmAction(context, '退出登录', '结束当前节点的会话？',
-                      action: '退出登录') ||
+                      destructive: true, action: '退出登录') ||
                   !context.mounted) {
                 return;
               }

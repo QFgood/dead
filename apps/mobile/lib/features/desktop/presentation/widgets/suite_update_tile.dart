@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,7 @@ class SuiteUpdateTile extends StatelessWidget {
                 title: const Text('服务端更新'),
                 content: const Text('请先连接真实 Dockge 节点。'),
                 actions: [
-                  TextButton(
+                  DockTextButton(
                       onPressed: () => Navigator.pop(context),
                       child: const Text('关闭')),
                 ],
@@ -212,10 +213,10 @@ class _SuiteUpdateDialogState extends State<SuiteUpdateDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (data?['configured'] == true) ...[
-            FilledButton.icon(
+            DockPrimaryButton(
               onPressed: _loading ? null : () => _load('auto'),
               icon: const Icon(Icons.system_update_alt_rounded),
-              label: const Text('一键检查并自动更新'),
+              child: const Text('一键检查并自动更新'),
             ),
             const SizedBox(height: 12),
           ],
@@ -251,7 +252,7 @@ class _SuiteUpdateDialogState extends State<SuiteUpdateDialog> {
               expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final entry in labels.entries)
-                  FilledButton.tonal(
+                  DockSecondaryButton(
                     onPressed: _loading ? null : () => _confirm(entry.key),
                     child: Text('更新${entry.value}'),
                   ),
@@ -261,8 +262,8 @@ class _SuiteUpdateDialogState extends State<SuiteUpdateDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: _loading ? null : () => _load(), child: const Text('重新检查')),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+        DockTextButton(onPressed: _loading ? null : () => _load(), child: const Text('重新检查')),
+        DockTextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
       ],
     );
   }

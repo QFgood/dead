@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:dockdesk/core/theme/app_colors.dart';
@@ -644,8 +645,8 @@ void main() {
     final green = find.byKey(ValueKey('acquire:${_newFilm.key}'));
     final gray = find.byKey(ValueKey('acquire:${_acquired.key}'));
     Color? color(Finder button) =>
-        tester.widget<FilledButton>(button).style?.backgroundColor?.resolve({});
-    expect(color(green), const Color(0xFF16A34A));
+        tester.widget<DockPrimaryButton>(button).style?.backgroundColor?.resolve({});
+    expect(color(green), const Color(0xFF15803D));
     expect(color(gray), const Color(0xFF26262A));
     expect(find.text('上次保存 2026-12-05'), findsOneWidget);
     expect(tester.getTopRight(find.text('上次保存 2026-12-05')).dx,
@@ -658,7 +659,7 @@ void main() {
         findsOneWidget);
     expect(
         find.descendant(of: gray, matching: find.text('已获取')), findsOneWidget);
-    expect(tester.widget<FilledButton>(gray).onPressed, isNotNull);
+    expect(tester.widget<DockPrimaryButton>(gray).onPressed, isNotNull);
     client.acquireResult.complete(
         (status: 'requested', candidates: <ScoutSearchItem>[], message: ''));
     await tester.pumpAndSettle();

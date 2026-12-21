@@ -22,18 +22,15 @@ void main() {
                 theme: ThemeData(brightness: brightness),
                 home: DockGlassTheme(
                   accent: accent,
-                  child: prism.LiquidGlassHost(
-                    enabled: true,
-                    child: StatefulBuilder(
-                      builder: (context, setState) => Scaffold(
-                        extendBody: true,
-                        bottomNavigationBar: OledNavigationBar(
-                          selectedIndex: selected,
-                          onDestinationSelected: (i) =>
-                              setState(() => selected = i),
-                          destinations: destinations,
-                          unread: true,
-                        ),
+                  child: StatefulBuilder(
+                    builder: (context, setState) => Scaffold(
+                      extendBody: true,
+                      bottomNavigationBar: OledNavigationBar(
+                        selectedIndex: selected,
+                        onDestinationSelected: (i) =>
+                            setState(() => selected = i),
+                        destinations: destinations,
+                        unread: true,
                       ),
                     ),
                   ),

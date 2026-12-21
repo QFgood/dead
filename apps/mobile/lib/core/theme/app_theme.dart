@@ -36,7 +36,14 @@ abstract final class AppTheme {
       borderSide: BorderSide(
           color: dark ? const Color(0x1AFFFFFF) : colors.borderSubtle),
     );
+    const capsule = ButtonStyle(
+      splashFactory: NoSplash.splashFactory,
+      minimumSize: WidgetStatePropertyAll(Size(44, 44)),
+      shape: WidgetStatePropertyAll(StadiumBorder()),
+      textStyle: WidgetStatePropertyAll(TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+    );
     return base.copyWith(
+      splashFactory: NoSplash.splashFactory,
       appBarTheme: AppBarTheme(
         backgroundColor: colors.bgCanvas,
         surfaceTintColor: Colors.transparent,
@@ -104,14 +111,10 @@ abstract final class AppTheme {
         border: inputBorder,
         enabledBorder: inputBorder,
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          minimumSize: const Size(0, 46),
-        ),
-      ),
+      filledButtonTheme: const FilledButtonThemeData(style: capsule),
+      outlinedButtonTheme: const OutlinedButtonThemeData(style: capsule),
+      textButtonTheme: const TextButtonThemeData(style: capsule),
+      iconButtonTheme: const IconButtonThemeData(style: capsule),
       chipTheme: base.chipTheme.copyWith(shape: const StadiumBorder()),
     );
   }

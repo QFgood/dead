@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -116,11 +117,11 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
               Expanded(
                   child: Text('通知',
                       style: Theme.of(context).textTheme.headlineSmall)),
-              TextButton.icon(
+              DockTextButton(
                 onPressed:
                     unread.isEmpty ? null : () => _markRead(node.id, unread),
                 icon: const Icon(Icons.done_all, size: 18),
-                label: const Text('全部已读'),
+                child: const Text('全部已读'),
               ),
             ]),
             const SizedBox(height: 7),
@@ -130,7 +131,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                 ('系统', 'system'),
                 ('巡影', 'mediary_scout'),
               ])
-                ChoiceChip(
+                DockChip(
                   label: Text(label),
                   selected: _source == source,
                   onSelected: (_) => setState(() => _source = source),
@@ -145,7 +146,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.info_outline),
                 title: Text(error != null ? '暂时无法加载通知' : '部分应用通知暂不可用'),
-                trailing: TextButton(
+                trailing: DockTextButton(
                     onPressed: () {
                       ref.invalidate(hostNoticeFeedProvider);
                       ref.invalidate(noticeDispositionProvider(node.id));

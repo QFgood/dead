@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,13 +120,13 @@ class _ModuleRoute extends ConsumerWidget {
         .firstOrNull;
     if (app == null) {
       return Scaffold(
-          appBar: AppBar(), body: const Center(child: Text('找不到该应用')));
+          appBar: AppBar(leading: dockBackAction(context)), body: const Center(child: Text('找不到该应用')));
     }
     final module =
         ref.watch(appModuleRegistryProvider).byId(app.matchedModuleId);
     return module?.buildEntryPage(context, app) ??
         Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(leading: dockBackAction(context)),
             body: const Center(child: Text('此 Stack 未绑定原生应用')));
   }
 }

@@ -1,4 +1,4 @@
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -74,18 +74,16 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
     final tab = ref.watch(desktopTabProvider);
     final busy = ref.watch(syncBusyProvider) || _switching;
     if (node == null) return const SizedBox.shrink();
-    return prism.LiquidGlassHost(
-      enabled: true,
-      child: Scaffold(
+    return Scaffold(
         extendBody: true,
         appBar: AppBar(
-          title: TextButton.icon(
+          title: DockTextButton(
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.onSurface,
             ),
             onPressed: busy ? null : () => _chooseNode(node),
             icon: const Icon(Icons.dns_outlined),
-            label: Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
@@ -142,7 +140,6 @@ class _DesktopShellPageState extends ConsumerState<DesktopShellPage> {
             );
           },
         ),
-      ),
-    );
+      );
   }
 }

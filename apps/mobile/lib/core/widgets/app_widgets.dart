@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../module/bound_docker_app.dart';
@@ -12,15 +13,15 @@ void showFailure(BuildContext context, Object failure) =>
     showMessage(context, NetworkException.describe(failure));
 
 Future<bool> confirmAction(BuildContext context, String title, String body,
-        {String action = '确认'}) async =>
+        {String action = '确认', bool destructive = false}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) =>
           AlertDialog(title: Text(title), content: Text(body), actions: [
-        TextButton(
+        DockTextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('取消')),
-        FilledButton(
+        DockPrimaryButton(destructive: destructive,
             onPressed: () => Navigator.pop(context, true), child: Text(action)),
       ]),
     ) ??
@@ -102,12 +103,12 @@ class AppBarAction extends StatelessWidget {
     final colors = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     return IconButton.styleFrom(
-      fixedSize: const Size.square(40),
+      fixedSize: const Size.square(44),
       iconSize: 19,
       padding: EdgeInsets.zero,
       foregroundColor: colors.textPrimary,
-      backgroundColor: colors.bgSurface,
-      disabledBackgroundColor: colors.bgSurface,
+      backgroundColor: colors.bgSurface.withValues(alpha: .15),
+      disabledBackgroundColor: colors.bgSurface.withValues(alpha: .25),
       disabledForegroundColor: colors.textSecondary,
       side: BorderSide(
         color: dark ? const Color(0x1AFFFFFF) : colors.borderSubtle,
@@ -117,7 +118,7 @@ class AppBarAction extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => DockIconButton(glass: true,
         style: styleOf(context),
         tooltip: tooltip,
         onPressed: onPressed,

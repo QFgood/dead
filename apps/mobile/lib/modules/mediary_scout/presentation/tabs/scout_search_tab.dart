@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -310,7 +311,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                     labelText: '搜索影视或动漫',
                     counterText: '',
                     prefixIcon: const Icon(Icons.search),
-                    suffixIcon: IconButton(
+                    suffixIcon: DockIconButton(
                         tooltip: '提交搜索',
                         onPressed: _search,
                         icon: const Icon(Icons.arrow_forward))),
@@ -368,7 +369,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                 const SectionTitle('最近搜索'),
                 Wrap(spacing: 8, children: [
                   for (final query in _history)
-                    ActionChip(
+                    DockChip(
                         label: Text(query),
                         onPressed: () {
                           _query.text = query;
@@ -384,7 +385,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
               if (_source == ScoutSource.tmdb)
                 Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton(
+                    child: DockTextButton(
                         onPressed:
                             _submittingQuery || _query.text.trim().isEmpty
                                 ? null
@@ -492,9 +493,9 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
     final missing = item.libraryStatus == ScoutLibraryStatus.missing;
     final seasons = item.type != 'movie' && item.seasonNumbers.isNotEmpty;
     final background =
-        acquired ? const Color(0xFF26262A) : const Color(0xFF16A34A);
+        acquired ? const Color(0xFF26262A) : const Color(0xFF15803D);
     final foreground = acquired ? const Color(0xFFD1D5DB) : Colors.white;
-    return FilledButton.icon(
+    return DockPrimaryButton(glass: false,
       key: ValueKey('acquire:${item.key}'),
       style: FilledButton.styleFrom(
         backgroundColor: background,
@@ -515,7 +516,7 @@ class _ScoutSearchTabState extends ConsumerState<ScoutSearchTab> {
                   color: foreground,
                   value: MediaQuery.disableAnimationsOf(context) ? .65 : null))
           : Icon(acquired ? Icons.check : Icons.download_rounded, size: 16),
-      label: Text(busy
+      child: Text(busy
           ? '正在获取...'
           : acquired
               ? '已获取'
@@ -659,7 +660,7 @@ class _ServiceHealthCard extends ConsumerWidget {
       excludeSemantics: true,
       button: failed,
       onTap: failed ? () => _showError(context, service) : null,
-      child: GestureDetector(
+      child: DockTapSurface(
         onTap: failed ? () => _showError(context, service) : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
