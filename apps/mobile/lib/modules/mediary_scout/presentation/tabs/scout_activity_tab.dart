@@ -199,7 +199,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
               Expanded(
                   child: Text('活动队列',
                       style: Theme.of(context).textTheme.headlineSmall)),
-              DockIconButton(glass: true,
+              DockIconButton(filled: true,
                   tooltip: '刷新活动',
                   onPressed: _load,
                   icon: const Icon(Icons.refresh)),

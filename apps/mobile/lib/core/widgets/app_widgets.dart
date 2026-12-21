@@ -99,27 +99,12 @@ class AppBarAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget icon;
 
-  static ButtonStyle styleOf(BuildContext context) {
-    final colors = AppColors.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return IconButton.styleFrom(
-      fixedSize: const Size.square(44),
-      iconSize: 19,
-      padding: EdgeInsets.zero,
-      foregroundColor: colors.textPrimary,
-      backgroundColor: colors.bgSurface.withValues(alpha: .15),
-      disabledBackgroundColor: colors.bgSurface.withValues(alpha: .25),
-      disabledForegroundColor: colors.textSecondary,
-      side: BorderSide(
-        color: dark ? const Color(0x1AFFFFFF) : colors.borderSubtle,
-      ),
-      shape: const CircleBorder(),
-    );
-  }
+  static ButtonStyle styleOf(BuildContext context) =>
+      DockIconButton.styleOf(context, filled: true);
 
   @override
-  Widget build(BuildContext context) => DockIconButton(glass: true,
-        style: styleOf(context),
+  Widget build(BuildContext context) => DockIconButton(
+        filled: true,
         tooltip: tooltip,
         onPressed: onPressed,
         icon: icon,

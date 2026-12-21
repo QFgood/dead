@@ -279,7 +279,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                       ),
                     ),
                     const Spacer(),
-                    DockIconButton(glass: true,
+                    DockIconButton(filled: true,
                       tooltip: '退出推荐',
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
