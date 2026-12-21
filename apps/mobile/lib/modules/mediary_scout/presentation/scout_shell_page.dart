@@ -1,4 +1,5 @@
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:dockdesk/core/widgets/dock_button.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/app_widgets.dart';
@@ -101,7 +102,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
     final instance = _instance;
     if (instance == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('巡影 Scout')),
+        appBar: AppBar(leading: dockBackAction(context), title: const Text('巡影 Scout')),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: ScoutFeedback(
@@ -126,9 +127,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
         }
       });
     }
-    return prism.LiquidGlassHost(
-      enabled: true,
-      child: Scaffold(
+    return Scaffold(
         extendBody: true,
         appBar: AppBar(
           title: Column(
@@ -148,15 +147,17 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 ),
             ],
           ),
-          leading: IconButton(
+          leading: DockIconButton(glass: true,
             tooltip: '返回桌面',
             onPressed: () => Navigator.maybePop(context),
             icon: const Icon(Icons.arrow_back),
           ),
           actions: [
             if (storages.length >= 2)
-              PopupMenuButton<String>(
+              SpringPressWrapper(glass: true, child: PopupMenuButton<String>(
                 tooltip: '切换网盘工作区',
+                enableFeedback: false,
+                onOpened: HapticFeedback.lightImpact,
                 initialValue: storage,
                 onSelected: (value) =>
                     ref.read(scoutStorageProvider(instance).notifier).state =
@@ -167,7 +168,7 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
                 ],
                 style: AppBarAction.styleOf(context),
                 icon: const Icon(Icons.cloud_outlined, size: 19),
-              ),
+              )),
             if (storages.length >= 2) const SizedBox(width: 8),
             AppBarAction(
               tooltip: '打开巡影 Web 设置',
@@ -247,7 +248,6 @@ class _ScoutShellPageState extends ConsumerState<ScoutShellPage> {
             );
           },
         ),
-      ),
-    );
+      );
   }
 }

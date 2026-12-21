@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -69,7 +70,7 @@ class ScoutNotificationsTab extends ConsumerWidget {
               Expanded(
                   child: Text('动态与通知',
                       style: Theme.of(context).textTheme.headlineSmall)),
-              TextButton(
+              DockTextButton(
                   onPressed: notes.valueOrNull?.isNotEmpty == true
                       ? () async {
                           try {

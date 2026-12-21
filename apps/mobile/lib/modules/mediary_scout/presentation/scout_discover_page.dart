@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
@@ -214,7 +215,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
           ],
           heroTag: pick,
           preview: true,
-          previewAction: FilledButton(
+          previewAction: DockPrimaryButton(
             onPressed: pick.status != null
                 ? null
                 : () {
@@ -239,9 +240,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final feed = _feed;
-    return prism.LiquidGlassHost(
-      enabled: true,
-      child: Scaffold(
+    return Scaffold(
         bottomNavigationBar: prism.NavigationDock(
           destinations: _tabs,
           selectedIndex: _tab,
@@ -280,7 +279,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                       ),
                     ),
                     const Spacer(),
-                    IconButton.filledTonal(
+                    DockIconButton(glass: true,
                       tooltip: '退出推荐',
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
@@ -295,7 +294,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                               ? const CircularProgressIndicator()
                               : !feed.more
                               ? const Text('本分类暂时没有更多推荐')
-                              : TextButton(
+                              : DockTextButton(
                                   onPressed: () {
                                     unawaited(_load(_tab));
                                     setState(() {});
@@ -389,8 +388,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _card(_Pick pick, {required bool active}) {
@@ -496,7 +494,7 @@ class _DiscoverState extends ConsumerState<ScoutDiscoverPage>
                       ),
                     ],
                     const SizedBox(height: 12),
-                    FilledButton(
+                    DockPrimaryButton(glass: active,
                       onPressed: active && pick.status == null
                           ? () => _submit(pick)
                           : null,

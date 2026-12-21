@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 
@@ -201,7 +202,7 @@ class _NoticeAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: color,
-        child: InkWell(
+        child: DockTapSurface(destructive: icon == Icons.delete_outline,
           onTap: onTap,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 20, color: Colors.white),

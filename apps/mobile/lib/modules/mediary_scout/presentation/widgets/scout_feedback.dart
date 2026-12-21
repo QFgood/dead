@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,13 +43,13 @@ class ScoutFeedback extends ConsumerWidget {
                 Text(message, style: TextStyle(color: colors.statusError)),
                 Wrap(spacing: 8, children: [
                   if (retry != null)
-                    TextButton(onPressed: retry, child: const Text('重试')),
+                    DockTextButton(onPressed: retry, child: const Text('重试')),
                   if (settings != null)
-                    TextButton(onPressed: settings, child: const Text('去修改端口')),
+                    DockTextButton(onPressed: settings, child: const Text('去修改端口')),
                   if (error is NetworkException &&
                       error.status == 401 &&
                       instance != null)
-                    TextButton(
+                    DockTextButton(
                         onPressed: () => _signIn(context, ref, instance),
                         child: const Text('登录巡影')),
                 ]),
@@ -145,10 +146,10 @@ class _ScoutLoginDialogState extends State<_ScoutLoginDialog> {
               }),
         ])),
         actions: [
-          TextButton(
+          DockTextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
               child: const Text('取消')),
-          FilledButton(
+          DockPrimaryButton(
               onPressed: _busy ? null : _login,
               child: Text(_busy ? '登录中…' : '登录')),
         ],

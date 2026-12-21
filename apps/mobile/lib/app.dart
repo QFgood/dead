@@ -79,7 +79,7 @@ class DockGlassTheme extends StatelessWidget {
             brightness: brightness,
           ),
         ),
-        child: child,
+        child: prism.LiquidGlassHost(enabled: true, child: child),
       ),
     );
   }

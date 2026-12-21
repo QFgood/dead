@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -65,12 +66,10 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                 : '清理巡影记录的夸克网盘文件，并将该作品移出媒体库。此操作无法撤销。',
             style: Theme.of(context).textTheme.bodyMedium),
         actions: [
-          TextButton(
+          DockTextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('取消')),
-          TextButton(
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error),
+          DockTextButton(destructive: true,
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('确认清理')),
         ],
@@ -196,7 +195,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
             : null;
     final padding = shellListPadding(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('作品详情')),
+      appBar: AppBar(leading: dockBackAction(context), title: const Text('作品详情')),
       body: CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(400), slivers: [
         SliverPadding(
             padding: padding.copyWith(bottom: 0),
@@ -275,14 +274,14 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                     Chip(label: Text(episode)),
                                 ]),
                               if (item.needsRetry && item.libraryId != null)
-                                FilledButton.icon(
+                                DockPrimaryButton(glass: false,
                                   onPressed: _retrying.contains(item.libraryId)
                                       ? null
                                       : () => _retry(item),
                                   icon: _retrying.contains(item.libraryId)
                                       ? _spinner(context)
                                       : const Icon(Icons.refresh_rounded),
-                                  label: Text(_retrying.contains(item.libraryId)
+                                  child: Text(_retrying.contains(item.libraryId)
                                       ? '重试中...'
                                       : '一键重试'),
                                 ),
@@ -290,11 +289,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                 const SizedBox(height: 8),
                                 _CleanupInfo(item: item),
                                 if (item.libraryId != null)
-                                  OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                        foregroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .error),
+                                  DockSecondaryButton(destructive: true,
                                     onPressed:
                                         _cleaning ? null : () => _cleanup(item),
                                     child: Text('清理第 ${item.seasonNumber} 季'),
@@ -332,7 +327,7 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                         ),
                         Wrap(spacing: 8, runSpacing: 4, children: [
                           for (final label in ['画质不佳', '无中字', '资源不对', '缺集/损坏'])
-                            ActionChip(
+                            DockChip(
                                 label: Text(label),
                                 onPressed: _sending
                                     ? null
@@ -350,14 +345,14 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
                                       }),
                         ]),
                         const SizedBox(height: 12),
-                        FilledButton.icon(
+                        DockPrimaryButton(
                           onPressed: _sending || _feedback.text.trim().isEmpty
                               ? null
                               : () => _send(feedbackTarget),
                           icon: _sending
                               ? _spinner(context)
                               : const Icon(Icons.send_outlined),
-                          label: Text(_sending ? '发送中...' : '发送给 Agent 重新获取'),
+                          child: Text(_sending ? '发送中...' : '发送给 Agent 重新获取'),
                         ),
                         if (_agentResult case final message?)
                           Padding(
@@ -371,23 +366,21 @@ class _ScoutMediaDetailPageState extends ConsumerState<ScoutMediaDetailPage> {
             if (!seasonCleanup && cleanupTarget != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error),
+                child: DockSecondaryButton(destructive: true,
                   onPressed: _cleaning ? null : () => _cleanup(cleanupTarget),
                   icon: _cleaning
                       ? _spinner(context)
                       : const Icon(Icons.delete_outline_rounded),
-                  label: Text(_cleaning ? '正在清理…' : '手动清理'),
+                  child: Text(_cleaning ? '正在清理…' : '手动清理'),
                 ),
               ),
             if (path != null)
-              OutlinedButton.icon(
+              DockSecondaryButton(
                   onPressed: () => openWebPanel(
                       context, media.title, '${instance.url}$path',
                       mock: mock),
                   icon: const Icon(Icons.open_in_browser),
-                  label: const Text('在原版 Web 页查看详情')),
+                  child: const Text('在原版 Web 页查看详情')),
           ]),
         ),
       ]),

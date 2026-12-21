@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,7 +23,7 @@ class PushSettingsPage extends ConsumerWidget {
     final settings =
         node == null ? null : ref.watch(pushSettingsProvider(node.id));
     return Scaffold(
-      appBar: AppBar(title: const Text('通知与推送')),
+      appBar: AppBar(leading: dockBackAction(context), title: const Text('通知与推送')),
       body: settings?.when(
           data: (value) => _PushForm(
               key: ValueKey(node!.id), nodeId: node.id, settings: value),
@@ -192,7 +193,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
                     ? pushErrorDetails(registration.error!)
                     : '登录支持内置推送的 Dockge 后自动连接')),
             trailing: channel == null && !registration.isLoading && !mock
-                ? IconButton(
+                ? DockIconButton(
                     tooltip: '重新连接',
                     icon: const Icon(Icons.refresh),
                     onPressed: () =>
@@ -218,20 +219,20 @@ class _PushFormState extends ConsumerState<_PushForm> {
         ]),
       ),
       const SizedBox(height: 16),
-      FilledButton.icon(
+      DockPrimaryButton(
         onPressed: channel != null &&
                 !_remoteTesting &&
                 (builtIn || widget.settings.url.isEmpty)
             ? _testChannel
             : null,
         icon: const Icon(Icons.send_outlined),
-        label: Text(_remoteTesting ? '正在测试…' : '全链路测试推送'),
+        child: Text(_remoteTesting ? '正在测试…' : '全链路测试推送'),
       ),
       const SizedBox(height: 8),
-      OutlinedButton.icon(
+      DockSecondaryButton(
         onPressed: supportsSystemPush && !_testing ? _test : null,
         icon: const Icon(Icons.notifications_active_outlined),
-        label: const Text('本地测试弹窗'),
+        child: const Text('本地测试弹窗'),
       ),
       const SizedBox(height: 12),
       SurfaceCard(
@@ -281,7 +282,7 @@ class _PushFormState extends ConsumerState<_PushForm> {
                           const InputDecoration(labelText: 'ntfy Token（可选）'),
                     ),
                     const SizedBox(height: 10),
-                    OutlinedButton(
+                    DockSecondaryButton(
                       onPressed: _saving ? null : () => _save(),
                       child: const Text('保存调试设置'),
                     ),

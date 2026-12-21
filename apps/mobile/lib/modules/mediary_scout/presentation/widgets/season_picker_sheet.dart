@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SeasonPickerBottomSheet extends StatefulWidget {
@@ -37,7 +38,7 @@ class _SeasonPickerBottomSheetState extends State<SeasonPickerBottomSheet> {
               Flexible(
                   child: SingleChildScrollView(
                       child: Wrap(spacing: 8, runSpacing: 4, children: [
-                FilterChip(
+                DockChip(
                     label: const Text('全季'),
                     selected: _all,
                     onSelected: (value) => setState(() {
@@ -45,7 +46,7 @@ class _SeasonPickerBottomSheetState extends State<SeasonPickerBottomSheet> {
                           if (value) _selected.clear();
                         })),
                 for (final season in widget.seasons)
-                  FilterChip(
+                  DockChip(
                       label: Text([
                         season == 0 ? '特别篇' : '第 $season 季',
                         if (widget.statusLabels[season] case final label?)
@@ -62,7 +63,7 @@ class _SeasonPickerBottomSheetState extends State<SeasonPickerBottomSheet> {
                           })),
               ]))),
               const SizedBox(height: 14),
-              FilledButton(
+              DockPrimaryButton(
                   onPressed: _all || _selected.isNotEmpty
                       ? () => Navigator.pop(context,
                           _all ? <int?>[null] : (_selected.toList()..sort()))

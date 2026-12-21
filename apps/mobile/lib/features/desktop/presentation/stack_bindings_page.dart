@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,7 +27,7 @@ class _StackBindingsPageState extends ConsumerState<StackBindingsPage> {
         .where((app) => app.stackName.toLowerCase().contains(_query))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('应用端口管理')),
+      appBar: AppBar(leading: dockBackAction(context), title: const Text('应用端口管理')),
       body: CustomScrollView(scrollCacheExtent: const ScrollCacheExtent.pixels(400), slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,7 +82,7 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                 title: const Text('外部浏览器'),
                 content: SelectableText(widget.url),
                 actions: [
-                  TextButton(
+                  DockTextButton(
                       onPressed: () => Navigator.pop(context),
                       child: const Text('关闭'))
                 ],
@@ -99,6 +100,7 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+            leading: dockBackAction(context),
             title: Text(widget.title, overflow: TextOverflow.ellipsis),
             actions: [
               AppBarAction(
@@ -150,7 +152,7 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                                               .titleLarge),
                                       SelectableText(widget.url),
                                       if (_page == 0)
-                                        TextButton(
+                                        DockTextButton(
                                             onPressed: () =>
                                                 setState(() => _page = 1),
                                             child: const Text('查看服务详情')),
@@ -160,7 +162,7 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
                       : _controller != null
                           ? WebViewWidget(controller: _controller!)
                           : Center(
-                              child: TextButton(
+                              child: DockTextButton(
                                   onPressed: _external,
                                   child: const Text('在浏览器中打开')))),
         ]),

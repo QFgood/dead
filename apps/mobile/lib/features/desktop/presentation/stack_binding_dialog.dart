@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -170,7 +171,7 @@ class _BindingDialogState extends State<_BindingDialog> {
                   },
                 ),
                 if (widget.app.hasManualEndpoint)
-                  TextButton(
+                  DockTextButton(
                       onPressed: () =>
                           Navigator.pop(context, (_module, null, null)),
                       child: Text(
@@ -180,9 +181,9 @@ class _BindingDialogState extends State<_BindingDialog> {
           ),
         ),
         actions: [
-          TextButton(
+          DockTextButton(
               onPressed: () => Navigator.pop(context), child: const Text('取消')),
-          FilledButton(
+          DockPrimaryButton(
               onPressed: () {
                 if (!_form.currentState!.validate()) return;
                 final input = _endpoint.text.trim();

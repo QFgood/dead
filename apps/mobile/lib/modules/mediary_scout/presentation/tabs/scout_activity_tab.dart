@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -149,7 +150,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
   Future<void> _manage(ScoutActivity item, {required bool cancel}) async {
     if (cancel &&
         !await confirmAction(context, '取消排队任务', '取消「${item.title}」的获取请求？',
-            action: '取消任务')) {
+            destructive: true, action: '取消任务')) {
       return;
     }
     if (!mounted) return;
@@ -198,7 +199,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
               Expanded(
                   child: Text('活动队列',
                       style: Theme.of(context).textTheme.headlineSmall)),
-              IconButton(
+              DockIconButton(glass: true,
                   tooltip: '刷新活动',
                   onPressed: _load,
                   icon: const Icon(Icons.refresh)),
@@ -261,9 +262,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
                             Text('第 $position 位'),
                           ListEndBadge(child: Text('缺 ${item.missing} 集')),
                           if (feed.canManage && item.id.isNotEmpty)
-                            TextButton(
-                                style: TextButton.styleFrom(
-                                    foregroundColor: colors.statusError),
+                            DockTextButton(destructive: true,
                                 onPressed: () => _manage(item, cancel: true),
                                 child: const Text('取消')),
                         ]));
@@ -296,7 +295,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
                           if (item.failed &&
                               feed.canManage &&
                               item.id.isNotEmpty)
-                            TextButton(
+                            DockTextButton(
                                 onPressed: () => _manage(item, cancel: false),
                                 child: const Text('重试')),
                         ]));

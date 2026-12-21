@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -244,25 +245,25 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               ]),
         ),
         actions: [
-          TextButton(
+          DockTextButton(
               style: TextButton.styleFrom(
                   foregroundColor:
                       Theme.of(context).colorScheme.onSurfaceVariant),
               onPressed: _busy ? null : _skip,
               child: const Text('跳过此版本')),
-          TextButton(
+          DockTextButton(
               style: TextButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => Navigator.pop(context),
               child: const Text('稍后再说')),
           if (widget.url != null)
-            TextButton(
+            DockTextButton(
                 style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: _busy ? null : _browser,
                 child: const Text('浏览器下载')),
           if (widget.android && widget.url != null)
-            FilledButton(
+            DockPrimaryButton(
                 onPressed: _busy ? null : _install,
                 child: Text(_apk == null ? '立即更新' : '打开安装器')),
         ],

@@ -1,3 +1,4 @@
+import 'package:dockdesk/core/widgets/dock_button.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -225,7 +226,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final recent = ref.watch(recentNodesProvider).valueOrNull ?? const [];
     final hasSession = ref.watch(authProvider) != null;
     return Scaffold(
-      appBar: hasSession ? AppBar(title: const Text('添加节点')) : null,
+      appBar: hasSession ? AppBar(leading: dockBackAction(context), title: const Text('添加节点')) : null,
       body: SafeArea(
           child: Align(
               alignment: Alignment.topCenter,
@@ -346,7 +347,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           onFieldSubmitted: (_) => _submit(),
                                           decoration: InputDecoration(
                                               labelText: '密码',
-                                              suffixIcon: IconButton(
+                                              suffixIcon: DockIconButton(
                                                   tooltip:
                                                       _hidden ? '显示密码' : '隐藏密码',
                                                   onPressed: () => setState(
@@ -356,13 +357,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                                           .visibility_outlined
                                                       : Icons
                                                           .visibility_off_outlined)))),
-                                      TextButton.icon(
+                                      DockTextButton(
                                           onPressed: () => setState(
                                               () => _advanced = !_advanced),
                                           icon: Icon(_advanced
                                               ? Icons.expand_less
                                               : Icons.expand_more),
-                                          label: const Text('高级选项')),
+                                          child: const Text('高级选项')),
                                       if (_advanced) ...[
                                         TextFormField(
                                             controller: _totp,
@@ -396,15 +397,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                                 style: TextStyle(
                                                     color:
                                                         colors.statusError))),
-                                      FilledButton(
-                                          onPressed: _busy ? null : _submit,
-                                          child: _busy
-                                              ? const SizedBox.square(
-                                                  dimension: 20,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                          strokeWidth: 2))
-                                              : const Text('登录并同步 Docker 项目')),
+                                      DockPrimaryButton(loading: _busy, onPressed: _submit, child: const Text('登录并同步 Docker 项目')),
                                     ]),
                               ))),
                       if (recent.isNotEmpty) const SectionTitle('最近连接的节点'),
@@ -418,13 +411,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           onTap: _busy ? null : () => _connect(node),
                         )),
                       const SizedBox(height: 14),
-                      TextButton.icon(
+                      DockTextButton(
                           onPressed:
                               _busy ? null : () => _connect(ServerNode.demo),
                           icon: const Icon(Icons.play_circle_outline),
-                          label: const Text('进入 Mock 演示模式')),
+                          child: const Text('进入 Mock 演示模式')),
                       if (_advanced)
-                        TextButton(
+                        DockTextButton(
                             onPressed: _busy
                                 ? null
                                 : () =>
@@ -436,7 +429,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           leading: const Icon(Icons.wifi_find),
                           title: const Text('局域网自动发现'),
                           subtitle: Text(_scanStatus ?? '查找当前 Wi-Fi 上的 Dockge'),
-                          trailing: TextButton(
+                          trailing: DockTextButton(
                             onPressed:
                                 _scan == null && !_busy ? _scanLan : null,
                             child: const Text('扫描'),
@@ -491,9 +484,9 @@ class _TotpDialogState extends State<TotpDialog> {
               if (value.length == 6) Navigator.pop(context, value);
             }),
         actions: [
-          TextButton(
+          DockTextButton(
               onPressed: () => Navigator.pop(context), child: const Text('取消')),
-          FilledButton(
+          DockPrimaryButton(
               onPressed: _code.length == 6
                   ? () => Navigator.pop(context, _code)
                   : null,
