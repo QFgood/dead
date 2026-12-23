@@ -1,0 +1,2516 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DockDesk — Apple Liquid Glass</title>
+<style>
+  /* ================= DESIGN TOKENS: AUTHENTIC APPLE.COM LIQUID GLASS ================= */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: dark;
+    /* Apple Space Black Studio Canvas — deep & high-contrast everywhere */
+    --bg: #050608;
+    --bg-subtle: #0c0d12;
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface-hover: rgba(255, 255, 255, 0.11);
+    --surface-solid: #121318;
+
+    /* Apple Dark Liquid Glass (crisp readability over studio glow) */
+    --glass-bg: linear-gradient(145deg, rgba(30, 32, 42, 0.66) 0%, rgba(16, 17, 23, 0.74) 100%);
+    --glass-bg-strong: linear-gradient(145deg, rgba(28, 30, 39, 0.84) 0%, rgba(14, 15, 20, 0.92) 100%);
+    --glass-border: rgba(255, 255, 255, 0.13);
+    --glass-rim-top: rgba(255, 255, 255, 0.26);
+    --glass-rim-bottom: rgba(255, 255, 255, 0.05);
+    --glass-shadow: 0 18px 44px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.34);
+
+    /* Apple Official High-Contrast Dark Typography */
+    --ink: #f5f5f7;
+    --ink-secondary: rgba(245, 245, 247, 0.78);
+    --ink-muted: rgba(245, 245, 247, 0.56);
+    --btn-primary-bg: #f5f5f7;
+    --btn-primary-ink: #0a0a0d;
+
+    /* Refined Champagne Gold Accent */
+    --accent: #e0b462;
+    --accent-bright: #f2cf88;
+    --accent-soft: rgba(224, 180, 98, 0.16);
+    --accent-line: rgba(224, 180, 98, 0.38);
+
+    /* Semantic */
+    --ok: #3cd08f;
+    --ok-bg: rgba(60, 208, 143, 0.15);
+    --info: #69acff;
+    --info-bg: rgba(105, 172, 255, 0.15);
+    --warn: #f5a051;
+    --warn-bg: rgba(245, 160, 81, 0.16);
+    --danger: #ff7377;
+
+    --line: rgba(255, 255, 255, 0.10);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --poster-shadow: 0 18px 40px rgba(0, 0, 0, 0.56);
+
+    --hero-scrim:
+      linear-gradient(90deg, rgba(6, 7, 10, 0.92) 0%, rgba(6, 7, 10, 0.68) 44%, rgba(6, 7, 10, 0.14) 80%, rgba(6, 7, 10, 0.32) 100%),
+      linear-gradient(180deg, rgba(6, 7, 10, 0.14) 0%, rgba(6, 7, 10, 0.04) 48%, rgba(6, 7, 10, 0.84) 92%, #07080b 100%);
+    --hero-ink: #ffffff;
+    --hero-sub: rgba(245, 245, 247, 0.84);
+    --input-bg: rgba(12, 13, 18, 0.72);
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+    /* Authentic Apple.com Cool Porcelain White (#F5F5F7) — zero muddy tan! */
+    --bg: #f5f5f7;
+    --bg-subtle: #ebebf0;
+    --surface: rgba(255, 255, 255, 0.72);
+    --surface-hover: rgba(255, 255, 255, 0.94);
+    --surface-solid: #ffffff;
+
+    /* Crystal Clear Apple macOS Liquid Glass */
+    --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.64) 55%, rgba(255, 255, 255, 0.82) 100%);
+    --glass-bg-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 249, 252, 0.88) 100%);
+    --glass-border: rgba(15, 23, 42, 0.08);
+    --glass-rim-top: rgba(255, 255, 255, 1);
+    --glass-rim-bottom: rgba(15, 23, 42, 0.045);
+    --glass-shadow: 0 12px 34px rgba(15, 23, 42, 0.065), 0 2px 8px rgba(15, 23, 42, 0.035);
+
+    /* Authentic Apple.com Official Typography Hex Codes */
+    --ink: #1d1d1f;
+    --ink-secondary: #424245;
+    --ink-muted: #6e6e73;
+    --btn-primary-bg: #1d1d1f;
+    --btn-primary-ink: #ffffff;
+
+    /* Crisp Apple Blue-Gold Studio Accent */
+    --accent: #0071e3;
+    --accent-bright: #0066cc;
+    --accent-soft: rgba(0, 113, 227, 0.10);
+    --accent-line: rgba(0, 113, 227, 0.30);
+
+    /* Semantic */
+    --ok: #13854e;
+    --ok-bg: rgba(19, 133, 78, 0.10);
+    --info: #0066cc;
+    --info-bg: rgba(0, 102, 204, 0.10);
+    --warn: #b85c00;
+    --warn-bg: rgba(184, 92, 0, 0.11);
+    --danger: #d70015;
+
+    --line: rgba(29, 29, 31, 0.085);
+    --line-strong: rgba(29, 29, 31, 0.15);
+    --poster-shadow: 0 14px 32px rgba(15, 23, 42, 0.13), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+    --hero-scrim:
+      linear-gradient(90deg, rgba(12, 14, 18, 0.86) 0%, rgba(12, 14, 18, 0.58) 44%, rgba(12, 14, 18, 0.10) 82%, rgba(12, 14, 18, 0.20) 100%),
+      linear-gradient(180deg, rgba(12, 14, 18, 0.12) 0%, rgba(12, 14, 18, 0.04) 55%, rgba(12, 14, 18, 0.60) 100%);
+    --hero-ink: #ffffff;
+    --hero-sub: rgba(255, 255, 255, 0.86);
+    --input-bg: rgba(255, 255, 255, 0.85);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    transition: background-color 0.65s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s ease;
+  }
+
+  /* ================= SCULPTED APPLE TITANIUM SILK BACKDROP =================
+     Dual-layer architectural silk ribbons (Obsidian Bronze Dark / Pearl Champagne Light)
+     Crossfades cleanly during the Solar Eclipse toggle so Liquid Glass truly refracts! */
+  .silk-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .silk-layer {
+    position: absolute;
+    inset: -3%;
+    width: 106%;
+    height: 106%;
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+  }
+  .silk-layer svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .silk-dark { opacity: 1; }
+  .silk-light { opacity: 0; }
+  [data-theme="light"] .silk-dark { opacity: 0; }
+  [data-theme="light"] .silk-light { opacity: 1; }
+
+  /* Subtle atmospheric scrim keeping text zones ultra-crisp */
+  .silk-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 90% 80% at 50% 45%, rgba(5, 6, 8, 0.18) 0%, rgba(5, 6, 8, 0.58) 100%);
+    transition: background 0.65s ease;
+  }
+  [data-theme="light"] .silk-vignette {
+    background: radial-gradient(ellipse 90% 80% at 50% 42%, rgba(255, 255, 255, 0.26) 0%, rgba(236, 240, 248, 0.18) 100%);
+  }
+
+  /* Inside mobile simulator frame, clip the backdrop neatly inside the phone */
+  body.preview-mobile .silk-stage {
+    position: absolute;
+    border-radius: inherit;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button { font-family: inherit; cursor: pointer; }
+  input, select { font-family: inherit; }
+
+  /* ================= DREAMY FLOWING 35MM CINEMA FILM STRIP BACKDROP ================= */
+  .film-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background: var(--bg);
+    transition: background 0.65s ease;
+  }
+  body.preview-mobile .film-stage {
+    position: absolute;
+    border-radius: inherit;
+  }
+
+  /* Soft atmospheric base glow so glass has depth even between film bands */
+  .film-ambient {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 68% 52% at 20% 12%, rgba(74, 114, 198, 0.14) 0%, transparent 65%),
+      radial-gradient(ellipse 60% 48% at 84% 78%, rgba(224, 174, 96, 0.12) 0%, transparent 65%);
+    transition: background 0.65s ease;
+  }
+  [data-theme="light"] .film-ambient {
+    background:
+      radial-gradient(ellipse 68% 52% at 18% 10%, rgba(164, 204, 255, 0.34) 0%, transparent 65%),
+      radial-gradient(ellipse 60% 48% at 84% 82%, rgba(214, 198, 255, 0.28) 0%, transparent 65%);
+  }
+
+  /* Diagonal ribbon containers — softly blurred like cinema shallow depth-of-field */
+  .film-ribbon-wrap {
+    position: absolute;
+    left: -25%;
+    width: 150%;
+    display: flex;
+    will-change: transform;
+  }
+  .film-ribbon-1 {
+    top: 8%;
+    transform: rotate(-11deg);
+    filter: blur(9px);
+    opacity: 0.44;
+  }
+  .film-ribbon-2 {
+    top: 46%;
+    transform: rotate(-11deg) scale(1.08);
+    filter: blur(14px);
+    opacity: 0.34;
+  }
+  .film-ribbon-3 {
+    top: 78%;
+    transform: rotate(-11deg) scale(0.92);
+    filter: blur(11px);
+    opacity: 0.36;
+  }
+  [data-theme="light"] .film-ribbon-1 { opacity: 0.36; filter: blur(10px) saturate(1.1); }
+  [data-theme="light"] .film-ribbon-2 { opacity: 0.28; filter: blur(15px) saturate(1.08); }
+  [data-theme="light"] .film-ribbon-3 { opacity: 0.30; filter: blur(12px) saturate(1.08); }
+
+  /* Seamless infinite scrolling track (2 identical halves -> translateX(-50%)) */
+  .film-track {
+    display: flex;
+    width: max-content;
+    animation: filmGlide 64s linear infinite;
+  }
+  .film-track.is-reverse {
+    animation: filmGlideRev 82s linear infinite;
+  }
+  .film-track.is-slow {
+    animation: filmGlide 96s linear infinite;
+  }
+  @keyframes filmGlide {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+  @keyframes filmGlideRev {
+    from { transform: translate3d(-50%, 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+
+  /* Authentic 35mm Film Strip Segment */
+  .film-strip {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 8px;
+    background: linear-gradient(180deg, rgba(16, 17, 22, 0.92) 0%, rgba(10, 11, 15, 0.96) 100%);
+    border-top: 2px solid rgba(255, 255, 255, 0.09);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.09);
+    position: relative;
+  }
+  [data-theme="light"] .film-strip {
+    background: linear-gradient(180deg, rgba(226, 231, 240, 0.85) 0%, rgba(214, 220, 232, 0.88) 100%);
+    border-top: 2px solid rgba(255, 255, 255, 0.9);
+    border-bottom: 2px solid rgba(15, 23, 42, 0.08);
+  }
+
+  /* Top & bottom 35mm sprocket perforations via crisp repeating mask/gradient */
+  .film-strip::before,
+  .film-strip::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 10px,
+      rgba(255, 255, 255, 0.24) 10px,
+      rgba(255, 255, 255, 0.24) 24px,
+      transparent 24px,
+      transparent 34px
+    );
+  }
+  [data-theme="light"] .film-strip::before,
+  [data-theme="light"] .film-strip::after {
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 10px,
+      rgba(255, 255, 255, 0.95) 10px,
+      rgba(255, 255, 255, 0.95) 24px,
+      transparent 24px,
+      transparent 34px
+    );
+  }
+  .film-strip::before { top: 6px; }
+  .film-strip::after { bottom: 6px; }
+
+  /* Individual glowing cinema frames inside the 35mm strip */
+  .film-frame {
+    width: 210px;
+    height: 122px;
+    border-radius: 7px;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+  .film-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 65% 32%, rgba(255, 255, 255, 0.34) 0%, transparent 62%);
+  }
+
+  /* Cinematic Color-Graded Still Palettes */
+  .ff-dune   { background: linear-gradient(135deg, #3a200e 0%, #c87f35 55%, #f5c97a 100%); }
+  .ff-ocean  { background: linear-gradient(135deg, #0c2238 0%, #246894 55%, #8fd6e8 100%); }
+  .ff-violet { background: linear-gradient(135deg, #24143c 0%, #6d3b9e 55%, #d68fe6 100%); }
+  .ff-blade  { background: linear-gradient(135deg, #1b1829 0%, #c95d28 58%, #f7b060 100%); }
+  .ff-forest { background: linear-gradient(135deg, #0d2924 0%, #247864 55%, #8ce0c4 100%); }
+  .ff-crimson{ background: linear-gradient(135deg, #2e0f1c 0%, #9c2b4d 55%, #f0899e 100%); }
+  .ff-sky    { background: linear-gradient(135deg, #162447 0%, #3d6cb9 55%, #9fd3ff 100%); }
+
+  /* Soft readability veil over the dark film stage */
+  .film-veil {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 92% 86% at 50% 45%, rgba(5, 6, 9, 0.38) 0%, rgba(5, 6, 9, 0.72) 100%);
+    transition: opacity 0.65s ease;
+  }
+
+  /* Dark mode shows flowing 35mm cinema film strips; Light mode crossfades to Apple Morning Prism */
+  .film-dark-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 1;
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-theme="light"] .film-dark-layer {
+    opacity: 0;
+  }
+
+  /* ================= LIGHT MODE: APPLE PARK MORNING PRISM & SUNLIT GLASS CAUSTICS ================= */
+  .light-prism-layer {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    background: linear-gradient(180deg, #f0f4fb 0%, #f5f5f7 45%, #f3f4f8 100%);
+    overflow: hidden;
+  }
+  [data-theme="light"] .light-prism-layer {
+    opacity: 1;
+  }
+
+  /* Slow breathing Apple Intelligence / macOS Tahoe pastel watercolor mesh orbs */
+  .prism-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(88px);
+    will-change: transform;
+  }
+  .prism-orb-1 {
+    width: 680px; height: 520px;
+    top: -12%; left: -6%;
+    background: radial-gradient(circle, rgba(138, 198, 255, 0.56) 0%, rgba(176, 218, 255, 0.16) 60%, transparent 78%);
+    animation: prismFloat1 26s ease-in-out infinite alternate;
+  }
+  .prism-orb-2 {
+    width: 640px; height: 520px;
+    top: -8%; right: -8%;
+    background: radial-gradient(circle, rgba(198, 178, 255, 0.48) 0%, rgba(220, 208, 255, 0.15) 60%, transparent 78%);
+    animation: prismFloat2 31s ease-in-out infinite alternate;
+  }
+  .prism-orb-3 {
+    width: 620px; height: 480px;
+    bottom: -14%; left: 22%;
+    background: radial-gradient(circle, rgba(255, 208, 190, 0.42) 0%, rgba(255, 228, 214, 0.14) 60%, transparent 78%);
+    animation: prismFloat3 29s ease-in-out infinite alternate;
+  }
+  .prism-orb-4 {
+    width: 560px; height: 460px;
+    bottom: -10%; right: 4%;
+    background: radial-gradient(circle, rgba(154, 232, 226, 0.36) 0%, rgba(196, 242, 240, 0.12) 60%, transparent 78%);
+    animation: prismFloat1 34s ease-in-out infinite alternate-reverse;
+  }
+
+  @keyframes prismFloat1 {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(70px, 46px, 0) scale(1.1); }
+  }
+  @keyframes prismFloat2 {
+    0%   { transform: translate3d(0, 0, 0) scale(1.04); }
+    100% { transform: translate3d(-65px, 54px, 0) scale(0.95); }
+  }
+  @keyframes prismFloat3 {
+    0%   { transform: translate3d(0, 0, 0) scale(0.96); }
+    100% { transform: translate3d(55px, -48px, 0) scale(1.08); }
+  }
+
+  /* Sunlit Apple Park architectural glass refraction ribbons drifting gently across the alabaster canvas */
+  .sunlit-sheen {
+    position: absolute;
+    inset: -20%;
+    background:
+      linear-gradient(
+        118deg,
+        transparent 18%,
+        rgba(255, 255, 255, 0.72) 26%,
+        rgba(255, 255, 255, 0.12) 33%,
+        transparent 40%,
+        rgba(255, 255, 255, 0.62) 52%,
+        rgba(218, 236, 255, 0.22) 58%,
+        transparent 66%,
+        rgba(255, 255, 255, 0.54) 78%,
+        transparent 86%
+      );
+    filter: blur(22px);
+    opacity: 0.78;
+    animation: sheenDrift 38s ease-in-out infinite alternate;
+  }
+  @keyframes sheenDrift {
+    0%   { transform: translate3d(-3%, -1%, 0); }
+    100% { transform: translate3d(3%, 2%, 0); }
+  }
+
+  /* Reusable True Apple Liquid Glass Surface (Static optical specular rim — zero mouse flash!) */
+  .liquid-glass {
+    position: relative;
+    background: var(--glass-bg);
+    backdrop-filter: blur(36px) saturate(210%);
+    -webkit-backdrop-filter: blur(36px) saturate(210%);
+    box-shadow:
+      var(--glass-shadow),
+      inset 0 1px 0 var(--glass-rim-top),
+      inset 0 -1px 0 var(--glass-rim-bottom),
+      inset 0 0 0 1px var(--glass-border);
+    transition: background 0.45s ease, box-shadow 0.45s ease, border-color 0.45s ease, transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  /* Refined permanent diagonal Apple Liquid Glass specular rim */
+  .liquid-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.2px;
+    pointer-events: none;
+    z-index: 4;
+    background: linear-gradient(
+      142deg,
+      rgba(255, 255, 255, 0.38) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      rgba(255, 255, 255, 0.02) 66%,
+      rgba(255, 255, 255, 0.16) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  [data-theme="light"] .liquid-glass::before {
+    padding: 1.35px;
+    background: linear-gradient(
+      142deg,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(255, 255, 255, 0.45) 38%,
+      rgba(15, 23, 42, 0.05) 72%,
+      rgba(255, 255, 255, 0.85) 100%
+    );
+  }
+  .liquid-glass > :not(.nav-slider) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Mobile preview frame */
+  body.preview-mobile {
+    background: #060608;
+    display: flex;
+    justify-content: center;
+    padding: 20px 14px 86px;
+  }
+  [data-theme="light"] body.preview-mobile,
+  html[data-theme="light"] body.preview-mobile {
+    background: #dedad3;
+  }
+  body.preview-mobile .app-frame {
+    width: 393px;
+    height: 836px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-radius: 44px;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 0 0 9px #14151a, 0 36px 96px rgba(0, 0, 0, 0.55);
+    position: relative;
+  }
+  .app-frame {
+    width: 100%;
+    min-height: 100vh;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ================= FLOATING APPLE LIQUID GLASS NAVBAR ================= */
+  .topbar-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    padding: 14px 28px 10px;
+    pointer-events: none;
+  }
+
+  .topbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 14px;
+  }
+  .topbar-inner > * { pointer-events: auto; }
+
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 15px 5px 6px;
+    border-radius: 9999px;
+    width: fit-content;
+    cursor: pointer;
+  }
+  .brand-pill:active { transform: scale(0.975); }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  }
+  .brand-name {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  /* Floating Liquid Glass Segmented Center Navigation */
+  .nav-capsule {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px;
+    border-radius: 9999px;
+  }
+
+  .nav-slider {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: 9999px;
+    background: var(--surface-hover);
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim-top),
+      inset 0 0 0 1px var(--glass-border),
+      0 3px 12px rgba(0, 0, 0, 0.16);
+    transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  [data-theme="light"] .nav-slider {
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08), inset 0 1px 0 #ffffff;
+  }
+
+  .nav-item {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    border: none;
+    background: transparent;
+    border-radius: 9999px;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color 0.18s ease;
+  }
+  .nav-item:hover { color: var(--ink); }
+  .nav-item.is-active { color: var(--ink); font-weight: 600; }
+
+  .nav-count {
+    font-family: "SF Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 10.5px;
+    font-weight: 600;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    color: var(--accent-bright);
+  }
+
+  /* Right Controls */
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  /* =========================================================================
+     MATTEO (@matteodotsui) MAGICAL LIQUID GLASS SOLAR ECLIPSE THEME TOGGLE
+     Recreated faithfully from video frame-by-frame:
+     - Frosted titanium liquid-glass pill track with crisp optical rim
+     - Floating refractive liquid-glass lens knob with top-left & bottom-right caustics
+     - 3-stage eclipse morph: Crescent Moon <-> Golden Solar Eclipse Ring <-> Crisp Sun
+     ========================================================================= */
+  .eclipse-toggle {
+    --w: 76px;
+    --h: 38px;
+    --pad: 3px;
+    --knob: 32px;
+    --travel: 38px;
+
+    position: relative;
+    width: var(--w);
+    height: var(--h);
+    padding: 0;
+    border: none;
+    border-radius: 9999px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.08) 100%);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.34),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.09),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 8px 22px rgba(0, 0, 0, 0.38);
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: background 0.55s ease, box-shadow 0.55s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .eclipse-toggle:hover {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.45),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.14),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+      0 10px 26px rgba(0, 0, 0, 0.44);
+  }
+  .eclipse-toggle:active { transform: scale(0.96); }
+
+  /* Light mode track appearance — Apple crystal silver glass */
+  [data-theme="light"] .eclipse-toggle {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 241, 247, 0.72) 55%, rgba(255, 255, 255, 0.92) 100%);
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 1),
+      inset 0 -1px 2px rgba(15, 23, 42, 0.08),
+      inset 0 0 0 1px rgba(15, 23, 42, 0.11),
+      0 6px 18px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Inactive background glyphs inside track */
+  .et-slot {
+    position: relative;
+    z-index: 1;
+    width: 36px;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    transition: opacity 0.32s ease, transform 0.35s ease;
+  }
+  .et-slot-sun { color: rgba(255, 252, 244, 0.62); }
+  .et-slot-moon { color: rgba(54, 48, 42, 0.55); }
+
+  /* Hide the slot under the knob & during eclipse transition */
+  .eclipse-toggle[data-state="dark"] .et-slot-moon,
+  .eclipse-toggle[data-state="light"] .et-slot-sun,
+  .eclipse-toggle.is-eclipsing .et-slot {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+
+  /* The Floating Optical Liquid Glass Lens Knob */
+  .et-lens {
+    position: absolute;
+    top: var(--pad);
+    left: var(--pad);
+    width: var(--knob);
+    height: var(--knob);
+    border-radius: 50%;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 48%, rgba(255, 255, 255, 0.02) 72%, rgba(255, 244, 218, 0.16) 100%);
+    backdrop-filter: blur(8px) brightness(1.12);
+    -webkit-backdrop-filter: blur(8px) brightness(1.12);
+    /* Signature Matteo liquid-glass caustic highlights: top-left rim + bottom-right warm bounce */
+    box-shadow:
+      inset 1.5px 1.5px 2px rgba(255, 255, 255, 0.58),
+      inset -2px -2px 4px rgba(255, 236, 198, 0.32),
+      inset 0 0 0 0.8px rgba(255, 255, 255, 0.32),
+      0 4px 12px rgba(0, 0, 0, 0.42);
+    transform: translateX(var(--travel));
+    transition: transform 0.34s cubic-bezier(0.32, 0.72, 0, 1), background 0.45s ease, box-shadow 0.45s ease;
+    pointer-events: none;
+  }
+
+  /* Light mode crystal lens — cool sapphire/porcelain refraction */
+  [data-theme="light"] .et-lens {
+    background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.98) 0%, rgba(244, 247, 252, 0.78) 58%, rgba(220, 227, 240, 0.58) 100%);
+    box-shadow:
+      inset 1.5px 1.5px 2px rgba(255, 255, 255, 1),
+      inset -1.5px -2px 4px rgba(15, 23, 42, 0.14),
+      inset 0 0 0 0.8px rgba(255, 255, 255, 0.95),
+      0 3px 10px rgba(15, 23, 42, 0.14);
+  }
+
+  /* Lens positions: right (dark), center (total eclipse), left (light) */
+  .eclipse-toggle[data-state="dark"] .et-lens { transform: translateX(var(--travel)) scale(1); }
+  .eclipse-toggle[data-state="light"] .et-lens { transform: translateX(0px) scale(1); }
+  .eclipse-toggle.is-eclipsing .et-lens {
+    transform: translateX(calc(var(--travel) / 2)) scale(1.06, 0.96);
+    background: radial-gradient(circle at 50% 50%, rgba(12, 10, 8, 0.82) 0%, rgba(24, 20, 16, 0.62) 60%, rgba(245, 212, 146, 0.22) 100%);
+    box-shadow:
+      inset 1px 1px 2px rgba(255, 245, 224, 0.52),
+      inset -1.5px -1.5px 4px rgba(245, 204, 128, 0.48),
+      0 0 18px rgba(242, 207, 136, 0.34),
+      0 4px 14px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Celestial Icons inside the Liquid Glass Lens */
+  .et-glyph {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    transition: opacity 0.24s ease, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Moon in Dark Mode */
+  .et-glyph-moon {
+    color: #fffaf0;
+    filter: drop-shadow(0 0 6px rgba(255, 240, 206, 0.55));
+    opacity: 0;
+    transform: scale(0.55) rotate(-35deg);
+  }
+  .eclipse-toggle[data-state="dark"]:not(.is-eclipsing) .et-glyph-moon {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  /* Sun in Light Mode */
+  .et-glyph-sun {
+    color: #26221e;
+    opacity: 0;
+    transform: scale(0.55) rotate(35deg);
+  }
+  .eclipse-toggle[data-state="light"]:not(.is-eclipsing) .et-glyph-sun {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  /* THE TOTAL SOLAR ECLIPSE CORONA RING (Mid-transition Magic!) */
+  .et-glyph-eclipse {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #090807;
+    box-shadow:
+      0 0 0 1.3px #ffe8b6,
+      0 0 8px 1.5px rgba(245, 208, 130, 0.92),
+      0 0 16px 3px rgba(233, 179, 76, 0.42);
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  .eclipse-toggle.is-eclipsing .et-glyph-eclipse {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Larger Hero Showcase version of the Eclipse Toggle inside Settings */
+  .eclipse-toggle.is-large {
+    --w: 112px;
+    --h: 54px;
+    --pad: 4px;
+    --knob: 46px;
+    --travel: 58px;
+  }
+  .eclipse-toggle.is-large .et-slot { width: 54px; }
+  .eclipse-toggle.is-large .et-glyph-eclipse { width: 22px; height: 22px; }
+
+  /* Removed workspace switcher styles — single local NAS library model */
+
+  /* ================= PAGE CONTAINER & VIEWS ================= */
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 12px 28px 76px;
+    position: relative;
+    z-index: 2;
+  }
+  .view { display: none; animation: fadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .view.is-active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ================= APPLE.COM CINEMA HERO CARD ================= */
+  .apple-hero {
+    position: relative;
+    border-radius: 30px;
+    overflow: hidden;
+    min-height: 440px;
+    display: flex;
+    align-items: flex-end;
+    margin-bottom: 28px;
+    box-shadow:
+      0 28px 70px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    background: #101115;
+  }
+  .hero-art {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center 25%;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .apple-hero:hover .hero-art { transform: scale(1.018); }
+
+  .hero-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--hero-scrim);
+  }
+
+  .hero-body {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    padding: 44px 48px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .hero-copy {
+    max-width: 580px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hero-eyebrow {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f2cf88;
+  }
+  .hero-title {
+    margin: 0;
+    font-size: clamp(32px, 4.4vw, 48px);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    color: var(--hero-ink);
+  }
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.78);
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    font-size: 11.5px;
+    color: #ffffff;
+  }
+  .hero-overview {
+    margin: 2px 0 8px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--hero-sub);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Apple Buttons */
+  .btn-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .btn-apple-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 22px;
+    border-radius: 9999px;
+    border: none;
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  }
+  .btn-apple-primary:hover { opacity: 0.92; }
+  .btn-apple-primary:active { transform: scale(0.965); }
+
+  /* On hero image always keep luminous white primary + glass secondary */
+  .apple-hero .btn-apple-primary { background: #ffffff; color: #0a0a0d; }
+  .apple-hero .btn-apple-glass {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  }
+
+  .btn-apple-glass {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    border: none;
+    background: var(--glass-bg);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: inset 0 1px 0 var(--glass-rim-top), inset 0 0 0 1px var(--glass-border);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: transform 0.14s ease, background 0.18s ease;
+  }
+  .btn-apple-glass:hover { background: var(--surface-hover); }
+  .btn-apple-glass:active { transform: scale(0.965); }
+  .btn-sm { height: 34px; padding: 0 14px; font-size: 12.5px; }
+
+  .hero-dots { display: flex; gap: 6px; padding-bottom: 4px; }
+  .hero-dot {
+    width: 22px;
+    height: 3.5px;
+    border-radius: 99px;
+    border: none;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.3);
+    transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+  }
+  .hero-dot.is-active { width: 40px; background: #ffffff; }
+
+  /* ================= LIQUID GLASS SEARCH BAR ================= */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 8px 7px 18px;
+    border-radius: 9999px;
+    margin-bottom: 34px;
+  }
+  .search-input-box {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 180px;
+  }
+  .search-input-box svg { color: var(--ink-muted); flex-shrink: 0; }
+  .search-input-box input {
+    width: 100%;
+    height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14.5px;
+    outline: none;
+  }
+  .search-input-box input::placeholder { color: var(--ink-muted); }
+
+  .seg-pill {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9999px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .seg-btn {
+    border: none;
+    padding: 6px 14px;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+  }
+  .seg-btn:hover { color: var(--ink); }
+  .seg-btn.is-active {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-ink);
+    font-weight: 600;
+  }
+
+  /* ================= SECTION HEADERS & CHIPS ================= */
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .section-head p {
+    margin: 3px 0 0;
+    font-size: 13.5px;
+    color: var(--ink-muted);
+  }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 14px;
+    border-radius: 9999px;
+    border: none;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: all 0.18s ease;
+  }
+  .chip:hover { color: var(--ink); background: var(--surface-hover); }
+  .chip.is-active {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-ink);
+    box-shadow: none;
+    font-weight: 600;
+  }
+
+  /* ================= POSTER GALLERY (APPLE TV+ / INFUSE CRAFT) ================= */
+  .poster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(182px, 1fr));
+    gap: 30px 20px;
+    margin-bottom: 48px;
+  }
+  .poster-card {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .poster-frame {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--surface-solid);
+    box-shadow: var(--poster-shadow);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease;
+  }
+  .poster-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    pointer-events: none;
+  }
+  .poster-card:hover .poster-frame {
+    transform: translateY(-4px);
+  }
+  .poster-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .poster-card:hover .poster-frame img { transform: scale(1.045); }
+
+  .poster-corner { position: absolute; top: 10px; left: 10px; z-index: 2; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    font-variant-numeric: tabular-nums;
+  }
+  .pill-ok { background: var(--ok-bg); color: var(--ok); box-shadow: inset 0 0 0 1px rgba(71, 206, 145, 0.25); }
+  .pill-info { background: var(--info-bg); color: var(--info); box-shadow: inset 0 0 0 1px rgba(116, 176, 255, 0.25); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px rgba(240, 158, 82, 0.28); }
+  .pill-gold { background: var(--accent-soft); color: var(--accent-bright); box-shadow: inset 0 0 0 1px var(--accent-line); }
+  .pill-muted { background: var(--surface); color: var(--ink-secondary); box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* On poster images use darker frosted glass pills so they remain crisp in Light Mode too */
+  .poster-corner .pill-ok { background: rgba(12, 26, 20, 0.72); color: #6be5aa; }
+  .poster-corner .pill-info { background: rgba(14, 24, 40, 0.74); color: #8ec0ff; }
+  .poster-corner .pill-warn { background: rgba(38, 22, 10, 0.78); color: #f6b26b; }
+
+  .poster-hover-glass {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .poster-card:hover .poster-hover-glass { opacity: 1; transform: translateY(0); }
+
+  .poster-glass-btn {
+    width: 100%;
+    height: 34px;
+    border-radius: 9999px;
+    border: none;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(18px);
+    color: #0b0c0f;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+    transition: transform 0.12s ease;
+  }
+  .poster-glass-btn:active { transform: scale(0.96); }
+
+  .poster-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.18);
+    z-index: 3;
+  }
+  .poster-progress > span { display: block; height: 100%; background: #f2cf88; }
+
+  .poster-caption { padding: 0 4px; display: flex; flex-direction: column; gap: 2px; }
+  .poster-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .poster-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .poster-sub .star { color: var(--accent-bright); font-weight: 600; }
+
+  /* ================= GLASS PANELS (LIBRARY / DETAIL / ACTIVITY / SETTINGS) ================= */
+  .glass-panel {
+    padding: 20px 22px;
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .summary-strip {
+    padding: 15px 22px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 26px;
+  }
+  .metrics { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .metric strong { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-right: 6px; }
+  .metric span { font-size: 12.5px; color: var(--ink-muted); }
+
+  /* Detail Hero */
+  .detail-banner {
+    position: relative;
+    border-radius: 30px;
+    overflow: hidden;
+    margin-bottom: 28px;
+    box-shadow: 0 26px 64px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    background: #101116;
+  }
+  .detail-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.42;
+    filter: blur(10px) saturate(1.15);
+    transform: scale(1.06);
+  }
+  .detail-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(10, 10, 12, 0.42) 0%, rgba(10, 10, 12, 0.9) 100%);
+  }
+  .detail-content {
+    position: relative;
+    z-index: 2;
+    padding: 28px 36px 36px;
+    color: #ffffff;
+  }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 192px 1fr;
+    gap: 32px;
+    align-items: end;
+    margin-top: 20px;
+  }
+  .detail-poster {
+    aspect-ratio: 2 / 3;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+  .detail-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .ep-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(244px, 1fr));
+    gap: 12px;
+  }
+  .ep-card {
+    padding: 14px 16px;
+    border-radius: 16px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ep-card:hover { transform: translateY(-2px); }
+
+  .stack { display: flex; flex-direction: column; gap: 14px; }
+  .thumb-sm {
+    width: 44px;
+    height: 64px;
+    border-radius: 9px;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
+  }
+  .thumb-sm img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .bar-track { width: 100%; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: var(--accent-bright); }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+  .list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--ink-secondary); font-weight: 500; }
+  .input {
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--input-bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .input:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* Footer (keeps original links per A3) */
+  .site-footer {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 28px 42px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .site-footer a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-secondary); }
+  .site-footer a:hover { color: var(--ink); }
+
+  /* Mobile Liquid Glass Floating Bottom Dock */
+  .mobile-dock-wrap {
+    display: none;
+    position: sticky;
+    bottom: 0;
+    z-index: 45;
+    padding: 8px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    pointer-events: none;
+  }
+  .mobile-dock {
+    pointer-events: auto;
+    border-radius: 9999px;
+    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .m-tab {
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 500;
+    padding: 5px 0;
+    border-radius: 999px;
+  }
+  .m-tab.is-active {
+    color: var(--ink);
+    font-weight: 600;
+    background: var(--surface-hover);
+  }
+
+  /* Login Overlay */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(8, 8, 12, 0.58);
+    backdrop-filter: blur(26px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-bg.is-open { display: flex; }
+  .login-card {
+    width: 100%;
+    max-width: 380px;
+    padding: 34px 30px;
+    border-radius: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    text-align: center;
+    background: var(--glass-bg-strong);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), inset 0 1px 0 var(--glass-rim-top), inset 0 0 0 1px var(--glass-border);
+  }
+
+  /* Minimal Preview Dock */
+  .preview-dock {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 90;
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 9999px;
+    gap: 2px;
+  }
+  .sw-btn {
+    border: none;
+    padding: 5px 11px;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .sw-btn:hover { color: var(--ink); }
+  .sw-btn.is-active { background: var(--btn-primary-bg); color: var(--btn-primary-ink); font-weight: 600; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 78px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 95;
+    padding: 9px 18px;
+    border-radius: 9999px;
+    font-size: 12.5px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Responsive */
+  @media (max-width: 920px) {
+    .topbar-wrap { padding: 10px 14px 6px; }
+    .topbar-inner { grid-template-columns: 1fr auto; }
+    .nav-capsule { display: none; }
+    .mobile-dock-wrap { display: block; }
+    .container { padding: 10px 16px 30px; }
+    .apple-hero { min-height: 360px; border-radius: 24px; }
+    .hero-body { padding: 26px 22px; flex-direction: column; align-items: flex-start; }
+    .poster-grid { grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
+    .detail-grid { grid-template-columns: 1fr; gap: 18px; }
+    .detail-poster { width: 136px; }
+    .settings-grid { grid-template-columns: 1fr; }
+    .preview-dock { bottom: 78px; right: 12px; }
+  }
+
+  body.preview-mobile .topbar-wrap { padding: 10px 14px 6px; }
+  body.preview-mobile .topbar-inner { grid-template-columns: 1fr auto; }
+  body.preview-mobile .nav-capsule { display: none; }
+  body.preview-mobile .mobile-dock-wrap { display: block; }
+  body.preview-mobile .container { padding: 10px 14px 26px; }
+  body.preview-mobile .apple-hero { min-height: 330px; border-radius: 24px; }
+  body.preview-mobile .hero-body { padding: 22px 18px; flex-direction: column; align-items: flex-start; }
+  body.preview-mobile .hero-title { font-size: 26px; }
+  body.preview-mobile .search-bar { flex-direction: column; align-items: stretch; border-radius: 20px; padding: 10px 12px; }
+  body.preview-mobile .poster-grid { grid-template-columns: repeat(2, 1fr); gap: 16px 12px; }
+  body.preview-mobile .detail-grid { grid-template-columns: 1fr; gap: 16px; }
+  body.preview-mobile .detail-poster { width: 132px; }
+  body.preview-mobile .settings-grid { grid-template-columns: 1fr; }
+</style>
+</head>
+<body>
+
+<div class="app-frame" id="appFrame">
+  <!-- ================= DUAL-THEME CINEMA & MORNING PRISM BACKDROP ================= -->
+  <div class="film-stage" aria-hidden="true">
+    <!-- Dark Mode: Flowing Out-of-Focus 35mm Cinema Film Strips -->
+    <div class="film-dark-layer">
+      <div class="film-ambient"></div>
+      <div class="film-ribbon-wrap film-ribbon-1">
+        <div class="film-track" id="filmTrack1"></div>
+      </div>
+      <div class="film-ribbon-wrap film-ribbon-2">
+        <div class="film-track is-reverse" id="filmTrack2"></div>
+      </div>
+      <div class="film-ribbon-wrap film-ribbon-3">
+        <div class="film-track is-slow" id="filmTrack3"></div>
+      </div>
+      <div class="film-veil"></div>
+    </div>
+
+    <!-- Light Mode: Apple Park Morning Prism Watercolor Mesh + Sunlit Glass Sheen -->
+    <div class="light-prism-layer">
+      <div class="prism-orb prism-orb-1"></div>
+      <div class="prism-orb prism-orb-2"></div>
+      <div class="prism-orb prism-orb-3"></div>
+      <div class="prism-orb prism-orb-4"></div>
+      <div class="sunlit-sheen"></div>
+    </div>
+  </div>
+
+  <!-- ================= FLOATING LIQUID GLASS HEADER ================= -->
+  <header class="topbar-wrap">
+    <div class="topbar-inner">
+      <!-- Brand Liquid Glass Pill -->
+      <div class="brand-pill liquid-glass" onclick="navigate('discover')">
+        <svg class="brand-mark" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-label="DockDesk">
+          <defs>
+            <linearGradient id="xyG1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#272932"/>
+              <stop offset="100%" stop-color="#0b0c10"/>
+            </linearGradient>
+            <linearGradient id="xyG2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fae1a8"/>
+              <stop offset="100%" stop-color="#c98e2e"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="32" fill="url(#xyG1)"/>
+          <circle cx="32" cy="32" r="30.8" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.4"/>
+          <path d="M18 25V21a3 3 0 0 1 3-3h4M39 18h4a3 3 0 0 1 3 3v4M46 39v4a3 3 0 0 1-3 3h-4M25 46h-4a3 3 0 0 1-3-3v-4" fill="none" stroke="url(#xyG2)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M27.5 24L41 32L27.5 40V24Z" fill="url(#xyG2)"/>
+        </svg>
+        <span class="brand-name">DockDesk</span>
+      </div>
+
+      <!-- Center Liquid Glass Segmented Nav -->
+      <nav class="nav-capsule liquid-glass" id="navCapsule" aria-label="主导航">
+        <div class="nav-slider" id="navSlider"></div>
+        <button class="nav-item is-active" data-nav="discover" onclick="navigate('discover')">搜索</button>
+        <button class="nav-item" data-nav="library" onclick="navigate('library')">媒体库</button>
+        <button class="nav-item" data-nav="activity" onclick="navigate('activity')">活动 <span class="nav-count" id="actCount">2</span></button>
+        <button class="nav-item" data-nav="notifications" onclick="navigate('notifications')">通知 <span class="nav-count" id="notifCount">3</span></button>
+        <button class="nav-item" data-nav="settings" onclick="navigate('settings')">设置</button>
+      </nav>
+
+      <!-- Right: Matteo Solar Eclipse Liquid Glass Theme Toggle -->
+      <div class="topbar-right">
+        <!-- ★ MATTEO LIQUID GLASS ECLIPSE THEME TOGGLE ★ -->
+        <button
+          class="eclipse-toggle"
+          id="themeToggle"
+          data-state="dark"
+          onclick="toggleTheme()"
+          aria-label="切换浅色 / 深色模式"
+          title="切换浅色 / 深色模式"
+        >
+          <span class="et-slot et-slot-sun" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>
+            </svg>
+          </span>
+          <span class="et-slot et-slot-moon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7Z"/>
+            </svg>
+          </span>
+          <span class="et-lens" aria-hidden="true">
+            <span class="et-glyph et-glyph-moon">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20.6 14.4A8.6 8.6 0 1 1 9.6 3.4a6.9 6.9 0 0 0 11 11Z"/>
+              </svg>
+            </span>
+            <span class="et-glyph et-glyph-eclipse"></span>
+            <span class="et-glyph et-glyph-sun">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/>
+                <path d="M12 2.5v2.3M12 19.2v2.3M5 5l1.6 1.6M17.4 17.4L19 19M2.5 12h2.3M19.2 12h2.3M5 19l1.6-1.6M17.4 6.6L19 5"/>
+              </svg>
+            </span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== VIEW 1: DISCOVER & SEARCH ==================== -->
+    <section class="view is-active" id="view-discover">
+      <!-- Apple.com Gallery Hero -->
+      <div class="apple-hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-scrim"></div>
+        <div class="hero-body">
+          <div class="hero-copy">
+            <div class="hero-eyebrow" id="heroEyebrow">TMDB 热门焦点</div>
+            <h1 class="hero-title" id="heroTitle">沙丘 2</h1>
+            <div class="hero-meta" id="heroMeta"></div>
+            <p class="hero-overview" id="heroOverview"></p>
+            <div class="btn-row">
+              <button class="btn-apple-primary" id="heroCta" onclick="heroAction()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <span>立即获取</span>
+              </button>
+              <button class="btn-apple-glass" onclick="openDetail(heroList[heroIdx].id)">查看剧集详情</button>
+            </div>
+          </div>
+          <div class="hero-dots" id="heroDots"></div>
+        </div>
+      </div>
+
+      <!-- Liquid Glass Search Capsule -->
+      <div class="search-bar liquid-glass">
+        <div class="search-input-box">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="searchInput" type="text" placeholder="搜索片名、番剧、TMDB 或 AniList 作品…（按 ⌘K 快速聚焦）" oninput="renderDiscover()" />
+        </div>
+        <div class="seg-pill" role="tablist">
+          <button class="seg-btn is-active" onclick="setSource('tmdb', this)">TMDB 影视</button>
+          <button class="seg-btn" onclick="setSource('anilist', this)">AniList 番剧</button>
+        </div>
+      </div>
+
+      <!-- Discover Section -->
+      <div class="section-head">
+        <div>
+          <h2 id="discoverTitle">热门发现</h2>
+          <p>点击海报进入分季与单集详情，悬停可快速触发获取或追更</p>
+        </div>
+        <div class="chips">
+          <button class="chip is-active" onclick="setDiscoverFilter('all', this)">全部</button>
+          <button class="chip" onclick="setDiscoverFilter('movie', this)">电影</button>
+          <button class="chip" onclick="setDiscoverFilter('tv', this)">剧集</button>
+          <button class="chip" onclick="setDiscoverFilter('anime', this)">番剧</button>
+        </div>
+      </div>
+
+      <div class="poster-grid" id="discoverGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: LIBRARY ==================== -->
+    <section class="view" id="view-library">
+      <div class="section-head">
+        <div>
+          <h2>媒体库</h2>
+          <p id="libWsDesc">本地 NAS 媒体库（/data/media）· 自动巡检并保持影视完整无缺集，直供飞牛影视播放</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn-apple-primary btn-sm" onclick="showToast('已启动全库巡检任务')">立即巡检</button>
+        </div>
+      </div>
+
+      <div class="summary-strip liquid-glass">
+        <div class="metrics">
+          <div class="metric"><strong>18</strong><span>部在库</span></div>
+          <div class="metric"><strong style="color:var(--accent-bright);">5</strong><span>部追更中</span></div>
+          <div class="metric"><strong style="color:var(--warn);">1</strong><span>部有缺集</span></div>
+          <div class="metric"><strong>1.42 TB</strong><span>已入库</span></div>
+        </div>
+        <div class="chips">
+          <button class="chip is-active" onclick="setLibFilter('all', this)">全部</button>
+          <button class="chip" onclick="setLibFilter('tracking', this)">追更中</button>
+          <button class="chip" onclick="setLibFilter('missing', this)">有缺集</button>
+          <button class="chip" onclick="setLibFilter('complete', this)">已全部入库</button>
+        </div>
+      </div>
+
+      <div class="poster-grid" id="libraryGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: DETAIL ==================== -->
+    <section class="view" id="view-detail">
+      <div class="detail-banner">
+        <div class="detail-bg" id="detailBg"></div>
+        <div class="detail-scrim"></div>
+        <div class="detail-content">
+          <button class="btn-apple-glass btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;" onclick="goBack()">← 返回</button>
+          <div class="detail-grid">
+            <div class="detail-poster"><img id="detailPoster" src="" alt="" /></div>
+            <div>
+              <div class="chips" style="margin-bottom:10px;" id="detailPills"></div>
+              <h1 id="detailName" style="margin:0 0 6px; font-size:34px; font-weight:700; letter-spacing:-0.03em;"></h1>
+              <div id="detailSub" style="font-size:13.5px; color:rgba(255,255,255,0.75); margin-bottom:14px;"></div>
+              <p id="detailDesc" style="margin:0 0 22px; max-width:700px; font-size:14.5px; line-height:1.7; color:rgba(255,255,255,0.82);"></p>
+              <div class="btn-row">
+                <button class="btn-apple-primary" style="background:#fff;color:#0a0a0d;" onclick="showToast('已加入获取队列，正在优选高质量资源…'); navigate('activity')">
+                  <span id="detailCta">补齐缺失集 / 获取全季</span>
+                </button>
+                <button class="btn-apple-glass" style="background:rgba(255,255,255,0.14);color:#fff;" onclick="showToast('已开启换源模式，点击下方单集即可重新获取')">换源 / 洗版</button>
+                <button class="btn-apple-glass" style="background:rgba(240,115,119,0.18);color:#ffb4b6;" onclick="showToast('已取消追踪（保留已有文件）')">取消追踪</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <div>
+          <h2>分季与剧集</h2>
+          <p>按飞牛影视标准命名入库 · 单击任意集数可换源或重检</p>
+        </div>
+        <div class="seg-pill">
+          <button class="seg-btn is-active" onclick="showToast('当前第 1 季')">第 1 季</button>
+          <button class="seg-btn" onclick="showToast('切换至第 2 季')">第 2 季</button>
+        </div>
+      </div>
+
+      <div class="ep-grid" id="detailEpGrid"></div>
+
+      <div class="glass-panel liquid-glass" style="margin-top:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:15px;">给 Agent 留言 · 选源记忆</strong>
+            <div style="font-size:12.5px; color:var(--ink-muted);">指定字幕组、画质或封装偏好，下次巡检自动遵循</div>
+          </div>
+          <span class="pill pill-gold">记忆已生效</span>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <input class="input" style="flex:1; min-width:220px;" value="优先内封简繁特效中字，4K HDR 或 1080p 高码率 WebRip，排除机翻" />
+          <button class="btn-apple-primary btn-sm" onclick="showToast('选源偏好已保存')">保存</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ACTIVITY ==================== -->
+    <section class="view" id="view-activity">
+      <div class="section-head">
+        <div>
+          <h2>活动</h2>
+          <p>点了获取之后，资源在这里逐个被处理 —— 看得见 agent 正在干什么</p>
+        </div>
+        <div class="chips">
+          <button class="chip is-active">全部</button>
+          <button class="chip" onclick="showToast('筛选进行中任务')">进行中</button>
+          <button class="chip" onclick="showToast('筛选已完成任务')">已完成</button>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="glass-panel liquid-glass" id="taskCard1">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div class="thumb-sm"><img id="actImg1" src="" alt="" /></div>
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-size:15px;">人生切割术 · S02E09</strong>
+                  <span class="pill pill-info">下载中 · 74%</span>
+                  <span class="pill pill-muted">BT 主力 · qBittorrent · 42.6 MB/s</span>
+                </div>
+                <div style="font-size:12.5px; color:var(--ink-secondary); margin-top:3px;">
+                  Severance.S02E09.2160p.DV.HDR.WEB-DL.mkv · 4.82 GB · 下完自动同卷移入本地 NAS
+                </div>
+              </div>
+            </div>
+            <button class="btn-apple-glass btn-sm" style="color:var(--danger);" onclick="cancelTask('taskCard1','人生切割术 · S02E09')">取消获取</button>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:74%;"></div></div>
+          <div class="chips">
+            <span class="pill pill-ok">✓ 缺集锁定 E09</span>
+            <span class="pill pill-ok">✓ Prowlarr 命中健康种子（94 做种）</span>
+            <span class="pill pill-gold">● qBittorrent 下载中（0 Token 轮询）</span>
+            <span class="pill pill-muted">○ 移入本地 NAS 并清理任务</span>
+          </div>
+        </div>
+
+        <div class="glass-panel liquid-glass" id="taskCard2">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div class="thumb-sm"><img id="actImg2" src="" alt="" /></div>
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-size:15px;">葬送的芙莉莲 · E27-E28</strong>
+                  <span class="pill pill-info">兜底下载 · 48%</span>
+                  <span class="pill pill-gold">Agent 自动降级 · aria2 直链 · 18.4 MB/s</span>
+                </div>
+                <div style="font-size:12.5px; color:var(--ink-secondary); margin-top:3px;">
+                  BT 暂无健康做种 → Agent 自动通过天翼云盘直链走 aria2 兜底下载，入库后自动清理云盘临时文件
+                </div>
+              </div>
+            </div>
+            <button class="btn-apple-glass btn-sm" style="color:var(--danger);" onclick="cancelTask('taskCard2','葬送的芙莉莲 · E27-E28')">取消获取</button>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:48%;"></div></div>
+          <div class="chips">
+            <span class="pill pill-ok">✓ AniList 主线季对齐</span>
+            <span class="pill pill-ok">✓ BT 无健康源 → 自动切网盘兜底</span>
+            <span class="pill pill-gold">● OpenList 直链 + aria2 下载中</span>
+            <span class="pill pill-muted">○ 入库本地 NAS 并清理临时文件</span>
+          </div>
+        </div>
+
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:14px;">
+              <div class="thumb-sm"><img id="actImg3" src="" alt="" /></div>
+              <div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-size:15px;">沙丘 2 (2024)</strong>
+                  <span class="pill pill-ok">已入库</span>
+                  <span class="pill pill-muted">24.6 GB · 4K HDR10 · 本地 NAS</span>
+                </div>
+                <div style="font-size:12.5px; color:var(--ink-muted); margin-top:3px;">
+                  /data/media/Movies/沙丘2 (2024) {tmdb-693134}/沙丘2 (2024).mkv · 飞牛影视已可刮削
+                </div>
+              </div>
+            </div>
+            <span style="font-size:12px; color:var(--ink-muted);">今天 19:42</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: NOTIFICATIONS ==================== -->
+    <section class="view" id="view-notifications">
+      <div class="section-head">
+        <div>
+          <h2>通知</h2>
+          <p>每天的资源获取与追踪日报</p>
+        </div>
+        <button class="btn-apple-glass btn-sm" onclick="markReadAll()">全部标为已读</button>
+      </div>
+
+      <div class="stack">
+        <div class="glass-panel liquid-glass notif-row" style="flex-direction:row; align-items:center; cursor:pointer;" onclick="openDetail('dune2')">
+          <div class="thumb-sm"><img id="notImg1" src="" alt="" /></div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+              <strong>《沙丘 2》已成功入库</strong>
+              <span class="pill pill-ok">已入库</span>
+              <span class="pill pill-muted">24.6 GB</span>
+            </div>
+            <div style="font-size:13px; color:var(--ink-secondary);">4K HDR10 内封简繁中字，已同卷移入本地 NAS 媒体库，飞牛影视可直接刮削播放。</div>
+          </div>
+          <span style="font-size:12px; color:var(--ink-muted); white-space:nowrap;">25 分钟前</span>
+        </div>
+
+        <div class="glass-panel liquid-glass notif-row" style="flex-direction:row; align-items:center; cursor:pointer;" onclick="openDetail('frieren')">
+          <div class="thumb-sm"><img id="notImg2" src="" alt="" /></div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+              <strong>《葬送的芙莉莲》命中新播集数 E27 - E28</strong>
+              <span class="pill pill-info">追更中</span>
+            </div>
+            <div style="font-size:13px; color:var(--ink-secondary);">定时巡检检测到新播 2 集，已自动提交获取队列。</div>
+          </div>
+          <span style="font-size:12px; color:var(--ink-muted); white-space:nowrap;">2 小时前</span>
+        </div>
+
+        <div class="glass-panel liquid-glass notif-row" style="flex-direction:row; align-items:center; cursor:pointer;" onclick="openDetail('severance')">
+          <div class="thumb-sm"><img id="notImg3" src="" alt="" /></div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+              <strong>《人生切割术》第 2 季检测到 1 集缺集</strong>
+              <span class="pill pill-warn">有缺集</span>
+            </div>
+            <div style="font-size:13px; color:var(--ink-secondary);">S02E09 原链接失效，巡影已切换候选源自动重试（2/2）。</div>
+          </div>
+          <span style="font-size:12px; color:var(--ink-muted); white-space:nowrap;">4 小时前</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: SETTINGS ==================== -->
+    <section class="view" id="view-settings">
+      <div class="section-head">
+        <div>
+          <h2>设置</h2>
+          <p>本地存储、获取通道与系统配置</p>
+        </div>
+        <div class="seg-pill" id="settingsSeg">
+          <button class="seg-btn is-active" onclick="renderSettings('drives', this)">存储与获取通道</button>
+          <button class="seg-btn" onclick="renderSettings('services', this)">服务与接口</button>
+          <button class="seg-btn" onclick="renderSettings('preferences', this)">偏好设置</button>
+          <button class="seg-btn" onclick="renderSettings('patrol', this)">巡检</button>
+          <button class="seg-btn" onclick="renderSettings('update', this)">更新</button>
+        </div>
+      </div>
+      <div class="settings-grid" id="settingsGrid"></div>
+    </section>
+  </main>
+
+  <!-- Mobile Liquid Glass Floating Dock -->
+  <div class="mobile-dock-wrap">
+    <nav class="mobile-dock liquid-glass" aria-label="移动端导航">
+      <button class="m-tab is-active" data-nav="discover" onclick="navigate('discover')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>搜索
+      </button>
+      <button class="m-tab" data-nav="library" onclick="navigate('library')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>媒体库
+      </button>
+      <button class="m-tab" data-nav="activity" onclick="navigate('activity')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>活动
+      </button>
+      <button class="m-tab" data-nav="notifications" onclick="navigate('notifications')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>通知
+      </button>
+      <button class="m-tab" data-nav="settings" onclick="navigate('settings')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>设置
+      </button>
+    </nav>
+  </div>
+</div>
+
+<!-- Login Preview -->
+<div class="modal-bg" id="loginModal" onclick="if(event.target===this) toggleLogin(false)">
+  <div class="login-card">
+    <svg style="width:52px;height:52px;margin:0 auto;border-radius:50%;" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="xyL1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#272932"/><stop offset="100%" stop-color="#0b0c10"/></linearGradient>
+        <linearGradient id="xyL2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fae1a8"/><stop offset="100%" stop-color="#c98e2e"/></linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="32" fill="url(#xyL1)"/>
+      <path d="M18 25V21a3 3 0 0 1 3-3h4M39 18h4a3 3 0 0 1 3 3v4M46 39v4a3 3 0 0 1-3 3h-4M25 46h-4a3 3 0 0 1-3-3v-4" fill="none" stroke="url(#xyL2)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M27.5 24L41 32L27.5 40V24Z" fill="url(#xyL2)"/>
+    </svg>
+    <div>
+      <h2 style="margin:0; font-size:21px; font-weight:700; letter-spacing:-0.02em;">输入密码</h2>
+      <p style="margin:6px 0 0; font-size:13px; color:var(--ink-secondary);">这台实例已设置访问密码。局域网内无需登录，从外网访问需要输入密码。</p>
+    </div>
+    <div class="field" style="text-align:left;">
+      <label>访问密码</label>
+      <input class="input" type="password" value="••••••••••" />
+    </div>
+    <button class="btn-apple-primary" style="width:100%;" onclick="toggleLogin(false); showToast('登录成功')">进入 DockDesk</button>
+    <button class="sw-btn" onclick="toggleLogin(false)">关闭预览</button>
+  </div>
+</div>
+
+<!-- Preview Viewport Switcher -->
+<div class="preview-dock liquid-glass">
+  <button class="sw-btn is-active" id="swDesktop" onclick="setMode('desktop')">桌面</button>
+  <button class="sw-btn" id="swMobile" onclick="setMode('mobile')">移动</button>
+  <button class="sw-btn" onclick="toggleLogin(true)">登录页</button>
+</div>
+
+<div class="toast liquid-glass" id="toast"></div>
+
+<script>
+  /* ================= SOLAR ECLIPSE LIQUID GLASS THEME TRANSITION ================= */
+  let isTransitioningTheme = false;
+
+  function syncToggleElements(state, eclipsing) {
+    document.querySelectorAll(".eclipse-toggle").forEach(btn => {
+      btn.setAttribute("data-state", state);
+      btn.classList.toggle("is-eclipsing", eclipsing);
+    });
+  }
+
+  function toggleTheme() {
+    if (isTransitioningTheme) return;
+    isTransitioningTheme = true;
+    const html = document.documentElement;
+    const current = html.getAttribute("data-theme") || "dark";
+    const next = current === "dark" ? "light" : "dark";
+
+    // Phase 1: Slide liquid-glass lens to center & ignite Golden Solar Eclipse Corona
+    syncToggleElements(current, true);
+
+    // Phase 2: At total eclipse peak, flip entire page atmosphere smoothly
+    setTimeout(() => {
+      html.setAttribute("data-theme", next);
+      syncToggleElements(next, true);
+    }, 280);
+
+    // Phase 3: Resolve eclipse ring into crisp Sun (light) or Crescent Moon (dark)
+    setTimeout(() => {
+      syncToggleElements(next, false);
+      isTransitioningTheme = false;
+      requestAnimationFrame(syncSlider);
+    }, 640);
+  }
+
+  /* ================= EDITORIAL POSTERS (FILM GRAIN + ZERO BROKEN IMAGES) ================= */
+  function posterArt({ title, en, meta, bg1, bg2, bg3, keyColor, art }) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600">
+      <defs>
+        <linearGradient id="base" x1="0" y1="0" x2="0.6" y2="1">
+          <stop offset="0%" stop-color="${bg1}"/><stop offset="56%" stop-color="${bg2}"/><stop offset="100%" stop-color="${bg3}"/>
+        </linearGradient>
+        <radialGradient id="light" cx="68%" cy="28%" r="60%">
+          <stop offset="0%" stop-color="${keyColor}" stop-opacity="0.46"/><stop offset="55%" stop-color="${keyColor}" stop-opacity="0.08"/><stop offset="100%" stop-color="${keyColor}" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="scrim" x1="0" y1="0.42" x2="0" y2="1">
+          <stop offset="0%" stop-color="#08080a" stop-opacity="0"/><stop offset="100%" stop-color="#08080a" stop-opacity="0.95"/>
+        </linearGradient>
+        <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="0.05"/></feComponentTransfer></filter>
+      </defs>
+      <rect width="400" height="600" fill="url(#base)"/>
+      <rect width="400" height="600" fill="url(#light)"/>
+      ${art}
+      <rect width="400" height="600" fill="url(#scrim)"/>
+      <rect width="400" height="600" filter="url(#grain)"/>
+      <line x1="28" y1="454" x2="54" y2="454" stroke="${keyColor}" stroke-width="2" opacity="0.85"/>
+      <text x="28" y="482" fill="${keyColor}" font-family="-apple-system,PingFang SC,sans-serif" font-size="11.5" font-weight="600" letter-spacing="2.6">${meta}</text>
+      <text x="28" y="522" fill="#f8f6f2" font-family="-apple-system,PingFang SC,sans-serif" font-size="31" font-weight="700">${title}</text>
+      <text x="28" y="550" fill="#c7c4bc" font-family="-apple-system,sans-serif" font-size="11.5" letter-spacing="2" opacity="0.72">${en}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  function backdropArt({ bg1, bg2, bg3, keyColor, art }) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 600" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="52%" stop-color="${bg2}"/><stop offset="100%" stop-color="${bg3}"/></linearGradient>
+        <radialGradient id="s" cx="76%" cy="35%" r="54%"><stop offset="0%" stop-color="${keyColor}" stop-opacity="0.52"/><stop offset="55%" stop-color="${keyColor}" stop-opacity="0.1"/><stop offset="100%" stop-color="${keyColor}" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="1440" height="600" fill="url(#b)"/>
+      <rect width="1440" height="600" fill="url(#s)"/>
+      ${art}
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  const catalog = [
+    {
+      id: "dune2", title: "沙丘 2", en: "DUNE · PART TWO", year: "2024", type: "movie", source: "tmdb",
+      score: "8.6", rt: "92%", tags: ["科幻", "史诗", "4K HDR10"], status: "complete", statusText: "已入库",
+      progress: 100, sub: "24.6 GB · 4K HDR", eyebrow: "TMDB 热门焦点 · 电影",
+      overview: "保罗·厄崔迪与契妮及弗雷曼人携手，踏上向毁灭其家族的阴谋者复仇的传奇征途。面对挚爱与已知宇宙命运的抉择，他必须阻止只有自己能预见的可怕未来。",
+      poster: posterArt({
+        title: "沙丘 2", en: "DUNE · PART TWO", meta: "2024 · IMAX", bg1: "#21150c", bg2: "#4d2c14", bg3: "#0c0907", keyColor: "#e6ae4f",
+        art: `<circle cx="272" cy="182" r="96" fill="#e6ae4f" opacity="0.22"/><circle cx="272" cy="182" r="54" fill="#ffe0a3" opacity="0.28"/><path d="M0 360 Q140 296 270 345 T400 322 L400 600 L0 600 Z" fill="#170e07"/><path d="M0 416 Q190 368 400 412 L400 600 L0 600 Z" fill="#0d0906"/>`
+      }),
+      backdrop: backdropArt({
+        bg1: "#1a1009", bg2: "#472711", bg3: "#0b0907", keyColor: "#e6ae4f",
+        art: `<circle cx="1060" cy="215" r="185" fill="#e6ae4f" opacity="0.24"/><circle cx="1060" cy="215" r="98" fill="#ffe1a8" opacity="0.34"/><path d="M0 430 Q460 320 880 402 T1440 360 L1440 600 L0 600 Z" fill="#140c07" opacity="0.92"/><path d="M0 492 Q640 415 1440 478 L1440 600 L0 600 Z" fill="#0b0907"/>`
+      })
+    },
+    {
+      id: "frieren", title: "葬送的芙莉莲", en: "SOUSOU NO FRIEREN", year: "2023", type: "anime", source: "anilist",
+      score: "9.3", rt: "98%", tags: ["奇幻", "冒险", "AniList #1"], status: "tracking", statusText: "追更中",
+      progress: 86, sub: "26 / 28 集", eyebrow: "ANILIST 番剧口碑榜首",
+      overview: "打倒魔王后，长寿的精灵魔法使芙莉莲在昔日战友陆续离世之后，踏上了重新理解人类情感与生命意义的温柔旅途。",
+      poster: posterArt({
+        title: "葬送的芙莉莲", en: "SOUSOU NO FRIEREN", meta: "2023 · ANILIST", bg1: "#0d1a24", bg2: "#183040", bg3: "#080d12", keyColor: "#8ed8ca",
+        art: `<circle cx="268" cy="158" r="72" fill="#d9fff6" opacity="0.2"/><path d="M36 392 C136 226 266 218 364 366" fill="none" stroke="#8ed8ca" stroke-width="1.6" opacity="0.48"/><path d="M0 418 Q195 352 400 404 L400 600 L0 600 Z" fill="#091118"/>`
+      }),
+      backdrop: backdropArt({
+        bg1: "#0c1721", bg2: "#173140", bg3: "#080c12", keyColor: "#8ed8ca",
+        art: `<circle cx="1080" cy="195" r="150" fill="#c7fff2" opacity="0.18"/><path d="M560 440 C800 215 1060 205 1340 400" fill="none" stroke="#8ed8ca" stroke-width="2" opacity="0.34"/><path d="M0 468 Q700 375 1440 450 L1440 600 L0 600 Z" fill="#091017"/>`
+      })
+    },
+    {
+      id: "severance", title: "人生切割术", en: "SEVERANCE · SEASON 2", year: "2025", type: "tv", source: "tmdb",
+      score: "8.8", rt: "95%", tags: ["悬疑", "科幻", "4K DV"], status: "missing", statusText: "缺 1 集",
+      progress: 89, sub: "8 / 9 集 · E09 补缺中", eyebrow: "热门美剧追更 · 自动补缺",
+      overview: "卢蒙工业员工接受记忆切割手术，将工作与生活记忆彻底分离。随着地下楼层真相渐近，两个自我开始试图打破高墙。",
+      poster: posterArt({
+        title: "人生切割术", en: "SEVERANCE", meta: "2025 · SEASON 2", bg1: "#0b171d", bg2: "#132d37", bg3: "#070a0d", keyColor: "#6ec7d4",
+        art: `<rect x="130" y="96" width="140" height="240" rx="6" fill="none" stroke="#6ec7d4" stroke-width="1.5" opacity="0.45"/><line x1="200" y1="62" x2="200" y2="386" stroke="#d9a441" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.65"/>`
+      }),
+      backdrop: backdropArt({
+        bg1: "#091318", bg2: "#122a34", bg3: "#07090c", keyColor: "#6ec7d4",
+        art: `<rect x="860" y="96" width="330" height="330" rx="10" fill="none" stroke="#6ec7d4" stroke-opacity="0.28" stroke-width="1.8"/>`
+      })
+    },
+    {
+      id: "blade2049", title: "银翼杀手 2049", en: "BLADE RUNNER 2049", year: "2017", type: "movie", source: "tmdb",
+      score: "8.5", rt: "88%", tags: ["赛博朋克", "科幻", "REMUX"], status: "complete", statusText: "已入库",
+      progress: 100, sub: "58.2 GB · REMUX",
+      overview: "新一代银翼杀手 K 偶然发掘出一个深埋已久的秘密，足以令残存的社会陷入彻底混乱。",
+      poster: posterArt({
+        title: "银翼杀手 2049", en: "BLADE RUNNER 2049", meta: "2017 · 4K REMUX", bg1: "#2b140a", bg2: "#5c2910", bg3: "#0a0f17", keyColor: "#eb9347",
+        art: `<rect x="34" y="128" width="92" height="256" fill="#0b0f17" opacity="0.72"/><circle cx="200" cy="212" r="82" fill="#eb9347" opacity="0.24"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#241108", bg2: "#52240e", bg3: "#0a0e16", keyColor: "#eb9347", art: `<circle cx="1040" cy="240" r="185" fill="#eb9347" opacity="0.24"/>` })
+    },
+    {
+      id: "arcane", title: "双城之战", en: "ARCANE · SEASON 2", year: "2024", type: "anime", source: "tmdb",
+      score: "9.0", rt: "100%", tags: ["动画", "蒸汽朋克", "完结"], status: "complete", statusText: "已完结",
+      progress: 100, sub: "9 / 9 集 · 31.2 GB",
+      overview: "皮尔特沃夫与祖安之间的裂痕彻底爆发，海克斯科技的失控让姐妹与盟友站在命运的十字路口。",
+      poster: posterArt({
+        title: "双城之战", en: "ARCANE", meta: "2024 · SEASON 2", bg1: "#191129", bg2: "#311a47", bg3: "#0a0b13", keyColor: "#df7eb2",
+        art: `<polygon points="200,96 306,238 200,368 94,238" fill="none" stroke="#df7eb2" stroke-width="1.8" opacity="0.58"/><circle cx="200" cy="232" r="46" fill="#6ea8fe" opacity="0.28"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#160f24", bg2: "#2c1740", bg3: "#090a11", keyColor: "#df7eb2", art: `<polygon points="1050,80 1230,275 1050,470 870,275" fill="none" stroke="#df7eb2" stroke-width="2" opacity="0.38"/>` })
+    },
+    {
+      id: "kusuriya", title: "药屋少女的呢喃", en: "APOTHECARY DIARIES", year: "2025", type: "anime", source: "anilist",
+      score: "8.9", rt: "96%", tags: ["古风", "推理", "新番"], status: "tracking", statusText: "追更中",
+      progress: 63, sub: "15 / 24 集",
+      overview: "出身花街的药师少女猫猫误入后宫，凭着对毒与药的敏锐直觉，逐一揭开深宫之中暗流涌动的谜团。",
+      poster: posterArt({
+        title: "药屋少女的呢喃", en: "APOTHECARY DIARIES", meta: "2025 · SEASON 2", bg1: "#230f16", bg2: "#421a26", bg3: "#100a0d", keyColor: "#e6be60",
+        art: `<circle cx="200" cy="204" r="88" fill="none" stroke="#e6be60" stroke-width="1.6" opacity="0.46"/><circle cx="200" cy="204" r="56" fill="#b8294a" opacity="0.24"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#200d14", bg2: "#3d1823", bg3: "#0e090b", keyColor: "#e6be60", art: `<circle cx="1040" cy="240" r="145" fill="none" stroke="#e6be60" stroke-opacity="0.32" stroke-width="2"/>` })
+    },
+    {
+      id: "oppenheimer", title: "奥本海默", en: "OPPENHEIMER", year: "2023", type: "movie", source: "tmdb",
+      score: "8.7", rt: "93%", tags: ["传记", "历史", "IMAX"], status: "untracked", statusText: "",
+      progress: 0, sub: "TMDB 热门",
+      overview: "理论物理学家罗伯特·奥本海默领导曼哈顿计划，冒着点燃整个世界的风险改变人类历史进程。",
+      poster: posterArt({
+        title: "奥本海默", en: "OPPENHEIMER", meta: "2023 · 70MM", bg1: "#211109", bg2: "#5a240d", bg3: "#0c0a09", keyColor: "#e58f48",
+        art: `<circle cx="200" cy="212" r="98" fill="#e58f48" opacity="0.28"/><circle cx="200" cy="212" r="46" fill="#ffebc2" opacity="0.28"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#1f0f08", bg2: "#54210b", bg3: "#0b0908", keyColor: "#e58f48", art: `<circle cx="1040" cy="240" r="165" fill="#e58f48" opacity="0.26"/>` })
+    },
+    {
+      id: "shogun", title: "幕府将军", en: "SHOGUN", year: "2024", type: "tv", source: "tmdb",
+      score: "8.7", rt: "99%", tags: ["历史", "权谋", "艾美奖"], status: "tracking", statusText: "追更中",
+      progress: 70, sub: "7 / 10 集",
+      overview: "1600 年日本战国前夜，漂流而来的英国领航员卷入吉井虎永与五大老之间的惊涛权谋。",
+      poster: posterArt({
+        title: "幕府将军", en: "SHOGUN", meta: "2024 · FX", bg1: "#191210", bg2: "#332019", bg3: "#0a0a0c", keyColor: "#d9a441",
+        art: `<circle cx="200" cy="198" r="82" fill="#9c2222" opacity="0.34"/><line x1="92" y1="316" x2="308" y2="316" stroke="#d9a441" stroke-width="2" opacity="0.55"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#17100e", bg2: "#301d17", bg3: "#09090b", keyColor: "#d9a441", art: `<circle cx="1040" cy="230" r="145" fill="#9c2222" opacity="0.28"/>` })
+    },
+    {
+      id: "dandadan", title: "胆大党", en: "DANDADAN", year: "2024", type: "anime", source: "anilist",
+      score: "8.7", rt: "100%", tags: ["超自然", "热血", "高口碑"], status: "untracked", statusText: "",
+      progress: 0, sub: "AniList 热门",
+      overview: "相信幽灵却不信外星人的绫濑桃，与坚信外星人却否定幽灵的高仓健，一同卷入脑洞大开的超自然青春冒险。",
+      poster: posterArt({
+        title: "胆大党", en: "DANDADAN", meta: "2024 · ANILIST", bg1: "#230d18", bg2: "#43142c", bg3: "#0c0f1b", keyColor: "#e8637a",
+        art: `<circle cx="164" cy="186" r="72" fill="#e8637a" opacity="0.3"/><circle cx="250" cy="242" r="62" fill="#6ea8fe" opacity="0.24"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#200b16", bg2: "#3d1228", bg3: "#0a0d18", keyColor: "#e8637a", art: `<circle cx="990" cy="230" r="130" fill="#e8637a" opacity="0.26"/>` })
+    },
+    {
+      id: "fallout", title: "辐射", en: "FALLOUT", year: "2024", type: "tv", source: "tmdb",
+      score: "8.4", rt: "94%", tags: ["废土", "科幻", "4K"], status: "complete", statusText: "已入库",
+      progress: 100, sub: "8 / 8 集 · 36.8 GB",
+      overview: "末日核战两百年后，避难所居民露西重返危机四伏的地表废土，寻找失踪的父亲。",
+      poster: posterArt({
+        title: "辐射", en: "FALLOUT", meta: "2024 · 4K HDR", bg1: "#121c29", bg2: "#223447", bg3: "#100f0b", keyColor: "#e5c14b",
+        art: `<circle cx="200" cy="214" r="82" fill="none" stroke="#e5c14b" stroke-width="8" stroke-dasharray="34 22" opacity="0.42"/>`
+      }),
+      backdrop: backdropArt({ bg1: "#101924", bg2: "#1f3042", bg3: "#0e0d0a", keyColor: "#e5c14b", art: `<circle cx="1050" cy="240" r="140" fill="none" stroke="#e5c14b" stroke-width="10" stroke-dasharray="48 30" opacity="0.3"/>` })
+    }
+  ];
+
+  const heroList = [catalog[0], catalog[1], catalog[2]];
+  let heroIdx = 0, currentView = "discover", prevView = "discover", metaSource = "tmdb", discoverFilter = "all", libFilter = "all", activeTasks = 2;
+
+  function syncSlider() {
+    const cap = document.getElementById("navCapsule");
+    const slider = document.getElementById("navSlider");
+    const active = cap.querySelector(".nav-item.is-active");
+    if (!active || !slider) return;
+    slider.style.width = active.offsetWidth + "px";
+    slider.style.transform = `translateX(${active.offsetLeft}px)`;
+  }
+
+  function navigate(view) {
+    currentView = view;
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("is-active"));
+    document.getElementById("view-" + view).classList.add("is-active");
+    const navKey = view === "detail" ? prevView : view;
+    document.querySelectorAll("[data-nav]").forEach(el => {
+      el.classList.toggle("is-active", el.getAttribute("data-nav") === navKey);
+    });
+    requestAnimationFrame(syncSlider);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.getElementById("appFrame").scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderHero() {
+    const item = heroList[heroIdx];
+    document.getElementById("heroArt").style.backgroundImage = `url("${item.backdrop}")`;
+    document.getElementById("heroEyebrow").textContent = item.eyebrow;
+    document.getElementById("heroTitle").textContent = item.title;
+    document.getElementById("heroOverview").textContent = item.overview;
+    document.getElementById("heroMeta").innerHTML = `
+      <span style="color:#f2cf88;font-weight:700;">★ ${item.score}</span>
+      <span>·</span><span>烂番茄 ${item.rt}</span>
+      <span>·</span><span>${item.year}</span>
+      ${item.tags.map(t => `<span class="hero-tag">${t}</span>`).join("")}
+    `;
+    document.getElementById("heroCta").querySelector("span").textContent =
+      item.status === "complete" ? "已在库 · 查看详情" : item.status === "tracking" ? "检查最新集数" : "立即获取";
+    document.getElementById("heroDots").innerHTML = heroList.map((_, i) => `
+      <button class="hero-dot ${i === heroIdx ? "is-active" : ""}" onclick="heroIdx=${i};renderHero()"></button>
+    `).join("");
+  }
+
+  function heroAction() {
+    const item = heroList[heroIdx];
+    if (item.status === "complete") openDetail(item.id);
+    else { showToast(`已提交获取任务：《${item.title}》`); navigate("activity"); }
+  }
+
+  function cornerBadge(item) {
+    if (item.status === "complete") return `<span class="pill pill-ok">${item.statusText}</span>`;
+    if (item.status === "tracking") return `<span class="pill pill-info">${item.statusText}</span>`;
+    if (item.status === "missing") return `<span class="pill pill-warn">${item.statusText}</span>`;
+    return "";
+  }
+
+  function cardMarkup(item, isLib) {
+    const cta = item.status === "untracked" ? (item.type === "movie" ? "获取电影" : "追踪追更") : "查看详情";
+    return `
+      <article class="poster-card" onclick="openDetail('${item.id}')">
+        <div class="poster-frame">
+          <img src="${item.poster}" alt="${item.title}" loading="lazy" />
+          ${cornerBadge(item) ? `<div class="poster-corner">${cornerBadge(item)}</div>` : ""}
+          <div class="poster-hover-glass">
+            <button class="poster-glass-btn" onclick="event.stopPropagation(); quickAcquire('${item.id}')">${cta}</button>
+          </div>
+          ${item.progress > 0 ? `<div class="poster-progress"><span style="width:${item.progress}%"></span></div>` : ""}
+        </div>
+        <div class="poster-caption">
+          <div class="poster-title">${item.title}</div>
+          <div class="poster-sub">
+            <span>${isLib ? item.sub : item.year + " · " + item.tags[0]}</span>
+            <span class="star">★ ${item.score}</span>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function setSource(src, btn) {
+    metaSource = src;
+    btn.parentElement.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    document.getElementById("discoverTitle").textContent = src === "anilist" ? "AniList 番剧发现" : "热门发现";
+    renderDiscover();
+  }
+  function setDiscoverFilter(f, btn) {
+    discoverFilter = f;
+    btn.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    renderDiscover();
+  }
+  function renderDiscover() {
+    const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+    const items = catalog.filter(i => {
+      if (metaSource === "anilist" && i.type !== "anime") return false;
+      if (discoverFilter !== "all" && i.type !== discoverFilter) return false;
+      if (q && !(i.title.toLowerCase().includes(q) || i.en.toLowerCase().includes(q))) return false;
+      return true;
+    });
+    document.getElementById("discoverGrid").innerHTML = items.length
+      ? items.map(i => cardMarkup(i, false)).join("")
+      : `<div class="glass-panel liquid-glass" style="grid-column:1/-1;text-align:center;padding:42px;color:var(--ink-secondary);">暂无匹配作品，试试切换 TMDB / AniList 或更换关键词。</div>`;
+  }
+
+  function setLibFilter(f, btn) {
+    libFilter = f;
+    btn.parentElement.querySelectorAll(".chip").forEach(c => c.classList.remove("is-active"));
+    btn.classList.add("is-active");
+    renderLibrary();
+  }
+  function renderLibrary() {
+    const items = catalog.filter(i => i.status !== "untracked" && (libFilter === "all" || i.status === libFilter));
+    document.getElementById("libraryGrid").innerHTML = items.map(i => cardMarkup(i, true)).join("");
+  }
+
+  function quickAcquire(id) {
+    const item = catalog.find(i => i.id === id);
+    if (!item) return;
+    if (item.status === "untracked") {
+      item.status = "tracking"; item.statusText = "追更中"; item.progress = 12; item.sub = "已加入队列";
+      renderDiscover(); renderLibrary();
+      showToast(`已开始获取：《${item.title}》`);
+    } else openDetail(id);
+  }
+
+  function openDetail(id) {
+    const item = catalog.find(i => i.id === id) || catalog[0];
+    if (currentView !== "detail") prevView = currentView;
+    document.getElementById("detailBg").style.backgroundImage = `url("${item.backdrop}")`;
+    document.getElementById("detailPoster").src = item.poster;
+    document.getElementById("detailName").textContent = item.title;
+    document.getElementById("detailSub").innerHTML = `${item.en} · ${item.year} · ★ ${item.score} · 烂番茄 ${item.rt}`;
+    document.getElementById("detailDesc").textContent = item.overview;
+    document.getElementById("detailPills").innerHTML = `
+      ${cornerBadge(item)}
+      ${item.tags.map(t => `<span class="hero-tag">${t}</span>`).join("")}
+    `;
+    document.getElementById("detailCta").textContent =
+      item.type === "movie" ? (item.status === "complete" ? "重新洗版 / 换源" : "立即获取电影") : "补齐缺失集 / 立即巡检";
+
+    const epTitles = ["启程之光", "远方回响", "静谧之森", "失落星图", "黄金乡边界", "试炼前夜", "暗流涌动", "终章序曲"];
+    const count = item.type === "movie" ? 1 : 8;
+    let html = "";
+    for (let i = 1; i <= count; i++) {
+      let badge = `<span class="pill pill-ok">已入库</span>`, meta = "4K HDR · 3.8 GB";
+      if (item.status === "missing" && i === 7) { badge = `<span class="pill pill-warn">缺集</span>`; meta = "自动补缺中"; }
+      else if (item.status === "tracking" && i === 8) { badge = `<span class="pill pill-info">下载中 48%</span>`; meta = "BT · qBittorrent"; }
+      html += `
+        <div class="ep-card liquid-glass" onclick="showToast('已选中 ${item.type === "movie" ? item.title : "S01E0" + i}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-family:ui-monospace,monospace;font-size:11.5px;color:var(--ink-muted);font-weight:600;">${item.type === "movie" ? "FEATURE" : "S01 · E0" + i}</span>
+            ${badge}
+          </div>
+          <strong style="font-size:13.5px;">${item.type === "movie" ? item.title + "（正片）" : "第 " + i + " 集 · " + epTitles[i - 1]}</strong>
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-muted);"><span>${meta}</span><span>换源 →</span></div>
+        </div>
+      `;
+    }
+    document.getElementById("detailEpGrid").innerHTML = html;
+    navigate("detail");
+  }
+  function goBack() { navigate(prevView || "discover"); }
+
+  function cancelTask(id, name) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+    activeTasks = Math.max(0, activeTasks - 1);
+    document.getElementById("actCount").textContent = activeTasks;
+    showToast(`已取消任务：${name}`);
+  }
+  function markReadAll() {
+    document.getElementById("notifCount").style.display = "none";
+    showToast("已全部标为已读");
+  }
+
+  // Cloud fallback drives state: configured => enabled; unconfigured => disabled; supports logout
+  const fallbackDrives = [
+    { id: "tianyi", name: "天翼云盘", tier: "priority", badge: "免费不限速 · 优先", configured: true, account: "138****6621 · OpenList 已挂载" },
+    { id: "yidong", name: "移动云盘", tier: "priority", badge: "免费不限速 · 优先", configured: false, account: "" },
+    { id: "pan115", name: "115 网盘", tier: "optional", badge: "可选 · 会员扩展", configured: false, account: "" },
+    { id: "quark", name: "夸克网盘", tier: "optional", badge: "可选 · 会员扩展", configured: false, account: "" },
+    { id: "pan123", name: "123 网盘", tier: "optional", badge: "可选 · 会员扩展", configured: false, account: "" },
+    { id: "baidu", name: "百度网盘", tier: "optional", badge: "可选 · 会员扩展", configured: false, account: "" },
+    { id: "aliyun", name: "阿里云盘", tier: "optional", badge: "可选 · 会员扩展", configured: false, account: "" }
+  ];
+
+  function toggleDriveAuth(id, action) {
+    const d = fallbackDrives.find(x => x.id === id);
+    if (!d) return;
+    if (action === "login") {
+      d.configured = true;
+      d.account = d.tier === "priority" ? "扫码已登录 · OpenList 自动提直链" : "凭证已配置 · 会员高速通道";
+      showToast(`已配置并启用：${d.name}（Agent 将自动纳入兜底调度）`);
+    } else if (action === "logout") {
+      d.configured = false;
+      d.account = "";
+      showToast(`已退出登录：${d.name}（已自动关闭，不再参与兜底）`);
+    }
+    renderSettings("drives");
+  }
+
+  function renderDriveRow(d) {
+    return `
+      <div class="list-row">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+            <strong>${d.name}</strong>
+            <span class="pill ${d.tier === "priority" ? "pill-gold" : "pill-muted"}">${d.badge}</span>
+            <span class="pill ${d.configured ? "pill-ok" : "pill-muted"}">${d.configured ? "已启用" : "未配置 · 已关闭"}</span>
+          </div>
+          <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">
+            ${d.configured ? d.account : "配置后自动启用，仅在 BT 无健康源时由 Agent 自动调用"}
+          </div>
+        </div>
+        <div class="btn-row" style="flex-shrink:0;">
+          ${d.configured
+            ? `<button class="btn-apple-glass btn-sm" onclick="showToast('${d.name} 直链通道连通正常（26ms）')">测试</button>
+               <button class="btn-apple-glass btn-sm" style="color:var(--danger);" onclick="toggleDriveAuth('${d.id}','logout')">退出登录</button>`
+            : `<button class="btn-apple-primary btn-sm" onclick="toggleDriveAuth('${d.id}','login')">配置登录</button>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function settingsData(tab) {
+    const enabledCount = fallbackDrives.filter(d => d.configured).length;
+    const priorityHtml = fallbackDrives.filter(d => d.tier === "priority").map(renderDriveRow).join("");
+    const optionalHtml = fallbackDrives.filter(d => d.tier === "optional").map(renderDriveRow).join("");
+    const map = {
+      drives: `
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong>本地 NAS 统一媒体库</strong>
+              <div style="font-size:12px;color:var(--ink-muted);">所有通道获取的资源均统一整理落盘于此，直供飞牛影视播放</div>
+            </div>
+            <span class="pill pill-ok">同卷秒移已就绪</span>
+          </div>
+          <div class="field"><label>媒体库根目录（飞牛影视刮削目录）</label><input class="input" value="/data/media" /></div>
+          <div class="field"><label>下载临时目录（与媒体库同存储池）</label><input class="input" value="/data/downloads" /></div>
+          <div class="list-row">
+            <div><strong>存储池可用空间</strong><div style="font-size:12px;color:var(--ink-muted);">已用 4.8 TB / 总计 16.0 TB（剩余 11.2 TB）</div></div>
+            <span class="pill pill-info">健康</span>
+          </div>
+          <div class="list-row">
+            <div><strong>主力下载通道 · qBittorrent + Prowlarr</strong><div style="font-size:12px;color:var(--ink-muted);">BT / 磁力按集选下 · 上传限速防吸血 · 入库即删任务</div></div>
+            <button class="btn-apple-glass btn-sm" onclick="showToast('qBittorrent & Prowlarr 连通正常（18ms）')">测试</button>
+          </div>
+          <button class="btn-apple-primary btn-sm" style="width:fit-content;" onclick="showToast('本地 NAS 存储路径已校验并保存')">保存并校验</button>
+        </div>
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong>网盘兜底通道 · PanSou + OpenList + aria2</strong>
+              <div style="font-size:12px;color:var(--ink-muted);">BT 无健康源时由 Agent 自动调用；配置即启用，未配置即关闭，下完即清临时文件</div>
+            </div>
+            <span class="pill pill-gold">已启用 ${enabledCount} / ${fallbackDrives.length}</span>
+          </div>
+          <div style="font-size:11.5px; font-weight:600; color:var(--accent-bright); letter-spacing:0.02em;">优先兜底（免费不限速推荐）</div>
+          ${priorityHtml}
+          <div style="font-size:11.5px; font-weight:600; color:var(--ink-muted); margin-top:4px; letter-spacing:0.02em;">更多网盘扩展（有会员可按需配置，支持随时退出）</div>
+          ${optionalHtml}
+        </div>
+      `,
+      services: `
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>LLM 选源引擎</strong><div style="font-size:12px;color:var(--ink-muted);">甄别假资源、选定最佳画质与字幕，自动决定主力或兜底通道</div></div><span class="pill pill-ok">已配置</span></div>
+          <div class="field"><label>API Base URL</label><input class="input" value="https://api.openai.com/v1" /></div>
+          <div class="field"><label>模型 ID</label><input class="input" value="gpt-4.1-mini" /></div>
+          <div class="btn-row"><button class="btn-apple-primary btn-sm" onclick="showToast('LLM 配置已保存')">保存</button><button class="btn-apple-glass btn-sm" onclick="showToast('LLM 连通正常（580ms）')">测试连接</button></div>
+        </div>
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>元数据与搜索源</strong><div style="font-size:12px;color:var(--ink-muted);">支持按服务独立 SOCKS5 代理分流</div></div><span class="pill pill-ok">全部正常</span></div>
+          <div class="list-row"><div><strong>TMDB + OMDb</strong><div style="font-size:12px;color:var(--ink-muted);">SOCKS5 代理 · 烂番茄评分已启用</div></div><span class="pill pill-ok">34ms</span></div>
+          <div class="list-row"><div><strong>AniList GraphQL</strong><div style="font-size:12px;color:var(--ink-muted);">直连模式 · 防 429 限流</div></div><span class="pill pill-ok">48ms</span></div>
+          <div class="list-row"><div><strong>PanSou + Prowlarr</strong><div style="font-size:12px;color:var(--ink-muted);">官方镜像零侵入 · BT 与网盘双数据源并行搜索</div></div><span class="pill pill-ok">在线</span></div>
+        </div>
+      `,
+      preferences: `
+        <div class="glass-panel liquid-glass">
+          <div><strong>画质与字幕偏好</strong><div style="font-size:12px;color:var(--ink-muted);margin-top:2px;">全局选源默认优先级，可在单部影视详情页单独覆盖</div></div>
+          <div class="field"><label>首选画质</label><select class="input"><option>4K HDR / Dolby Vision 优先，其次 1080p 高码率</option><option>1080p 均衡体积优先</option><option>原盘 REMUX 优先</option></select></div>
+          <div class="field"><label>字幕偏好</label><select class="input"><option>简繁中字 / 双语特效字幕优先</option><option>纯简体中字优先</option></select></div>
+          <button class="btn-apple-primary btn-sm" style="width:fit-content;" onclick="showToast('偏好设置已保存')">保存偏好</button>
+        </div>
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>ntfy / Webhook 推送通知</strong><div style="font-size:12px;color:var(--ink-muted);">入库完成、追更新更与缺集提醒即时推送到手机</div></div><span class="pill pill-ok">已启用</span></div>
+          <div class="field"><label>ntfy 推送地址</label><input class="input" value="http://192.168.1.20:8090/dockdesk" /></div>
+          <button class="btn-apple-glass btn-sm" style="width:fit-content;" onclick="showToast('测试通知已发送')">发送测试通知</button>
+        </div>
+      `,
+      patrol: `
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>每日定时巡检</strong><div style="font-size:12px;color:var(--ink-muted);">0 缺集门禁 · 未上映门禁 · 2 次熔断保护</div></div><span class="pill pill-gold">每日 2 次</span></div>
+          <div class="field"><label>巡检时刻（北京时间）</label><input class="input" value="08:30, 21:30" /></div>
+          <div class="field"><label>并发巡检数量</label><input class="input" value="2" /></div>
+          <div class="btn-row"><button class="btn-apple-primary btn-sm" onclick="showToast('巡检计划已保存')">保存计划</button><button class="btn-apple-glass btn-sm" onclick="showToast('已开始一次全库巡检')">立即巡检</button></div>
+        </div>
+      `,
+      update: `
+        <div class="glass-panel liquid-glass">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>版本与更新</strong><div style="font-size:12px;color:var(--ink-muted);">o0521z/dead · DockDesk</div></div><span class="pill pill-ok">最新</span></div>
+          <div style="font-size:13px;color:var(--ink-secondary);">支持飞牛官方应用商店平滑升级，数据库与配置自动持久化保留。</div>
+          <button class="btn-apple-glass btn-sm" style="width:fit-content;" onclick="showToast('当前已是最新版本')">检查更新</button>
+        </div>
+      `
+    };
+    return map[tab];
+  }
+
+  function renderSettings(tab, btn) {
+    if (btn) {
+      btn.parentElement.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+    }
+    document.getElementById("settingsGrid").innerHTML = settingsData(tab);
+  }
+
+  function setMode(mode) {
+    document.body.classList.toggle("preview-mobile", mode === "mobile");
+    document.getElementById("swDesktop").classList.toggle("is-active", mode === "desktop");
+    document.getElementById("swMobile").classList.toggle("is-active", mode === "mobile");
+    requestAnimationFrame(syncSlider);
+  }
+  function toggleLogin(open) { document.getElementById("loginModal").classList.toggle("is-open", open); }
+
+  let tTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("is-show");
+    clearTimeout(tTimer);
+    tTimer = setTimeout(() => t.classList.remove("is-show"), 2400);
+  }
+
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      navigate("discover");
+      setTimeout(() => document.getElementById("searchInput").focus(), 100);
+    }
+  });
+
+  // Populate 3 seamless infinite 35mm film strip ribbons (Dark Mode)
+  function buildFilmStrip(targetId, paletteOrder) {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    const framesHtml = paletteOrder.map(cls => `<div class="film-frame ${cls}"></div>`).join("");
+    const half = `<div class="film-strip">${framesHtml}${framesHtml}</div>`;
+    el.innerHTML = half + half;
+  }
+  buildFilmStrip("filmTrack1", ["ff-dune", "ff-ocean", "ff-violet", "ff-blade", "ff-forest", "ff-crimson", "ff-sky"]);
+  buildFilmStrip("filmTrack2", ["ff-sky", "ff-crimson", "ff-dune", "ff-forest", "ff-violet", "ff-ocean", "ff-blade"]);
+  buildFilmStrip("filmTrack3", ["ff-forest", "ff-blade", "ff-sky", "ff-dune", "ff-crimson", "ff-ocean", "ff-violet"]);
+
+  // Boot
+  renderHero();
+  renderDiscover();
+  renderLibrary();
+  renderSettings("drives");
+  document.getElementById("actImg1").src = catalog[2].poster;
+  document.getElementById("actImg2").src = catalog[1].poster;
+  document.getElementById("actImg3").src = catalog[0].poster;
+  document.getElementById("notImg1").src = catalog[0].poster;
+  document.getElementById("notImg2").src = catalog[1].poster;
+  document.getElementById("notImg3").src = catalog[2].poster;
+
+  window.addEventListener("load", syncSlider);
+  window.addEventListener("resize", syncSlider);
+  requestAnimationFrame(syncSlider);
+
+  setInterval(() => {
+    if (currentView === "discover") {
+      heroIdx = (heroIdx + 1) % heroList.length;
+      renderHero();
+    }
+  }, 8500);
+</script>
+</body>
+</html>
