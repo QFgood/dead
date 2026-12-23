@@ -7,7 +7,7 @@
 | 文档 | 说明 | 状态 |
 | :--- | :--- | :--- |
 | [web-ui-redesign.md](./web-ui-redesign.md) | 网页端 Apple Liquid Glass UI 重设计规范与分阶段开发计划（配套可交互原型：[web-ui-preview.html](./prototypes/web-ui-preview.html)） | 已定稿 · 待 NAS 到位开发 |
-| *（待补充）* | 零刻 ME Pro 本地化存储与双通道下载改造方案（可由另一聊天窗归档至此目录） | 待归档 |
+| [local-nas-migration-plan.md](./local-nas-migration-plan.md) | 零刻 ME Pro（PVE + 飞牛 fnOS + Debian）本地化存储与双通道零会员下载改造方案 | 已定稿 · 待 NAS 到位开发 |
 
 ## 目录约定
 - 方案与规范文档统一放在 `docs/plans/*.md`；
