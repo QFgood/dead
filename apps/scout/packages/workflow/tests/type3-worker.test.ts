@@ -1,3 +1,4 @@
+import { isMovieUnreleased } from "../src/domain.js";
 import { describe, expect, it, vi } from "vitest";
 import { MockLanguageModelV3 } from "ai/test";
 import {
@@ -154,6 +155,47 @@ async function seedV2Season(
 }
 
 describe("runScheduledType3Monitoring (V2 engine)", () => {
+  it("pauses identical gaps and resumes after a new episode airs", async () => {
+    const repository = new InMemoryWorkflowRepository();
+    const { title, season } = trackedFixture();
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01"] });
+    const storage = new FakeStorageExecutor();
+    await seedV2Season(storage, title, season, ["S01E01"]);
+    let day = 13;
+    const sweep = (latestAiredEpisode: number) => runScheduledType3Monitoring({
+      repository, storage, resourceProvider: emptyProvider(), model: noCoverageModel(),
+      storageParentDirectoryId: "library_root", now: () => `2026-06-${day}T12:00:00.000Z`,
+      syncSeasonMetadata: async () => ({ latestAiredEpisode, totalEpisodes: 4 }),
+    });
+    const current = async () => (await repository.getTrackedSeasonState(season.id))?.season;
+    expect(await sweep(2)).toHaveLength(1);
+    day++;
+    expect(await sweep(2)).toHaveLength(1);
+    expect(await current()).toMatchObject({ patrolMissSignature: "2", patrolMissCount: 2, autoAcquirePaused: true });
+    day++;
+    expect(await sweep(2)).toEqual([]);
+    expect(await sweep(3)).toHaveLength(1);
+    expect(await current()).toMatchObject({ patrolMissSignature: "2,3", patrolMissCount: 1, autoAcquirePaused: false });
+  });
+
+  it("blocks unknown and conflicting movie release signals before reservation", async () => {
+    for (const tmdbStatus of ["Planned", "Rumored", "In Production", "Post Production", "Unknown"]) {
+      const repository = new InMemoryWorkflowRepository();
+      const { title, season } = trackedFixture();
+      await seedTrackedSeason({ repository, title: { ...title, type: "movie", tmdbStatus,
+        releaseDate: tmdbStatus === "Unknown" ? "" : "2020-01-01" }, season, obtainedCodes: [] });
+      const reserve = vi.spyOn(repository, "reserveWorkflowRun");
+      expect(await runScheduledType3Monitoring({
+        repository, storage: new FakeStorageExecutor(), resourceProvider: emptyProvider(), model: throwingModel(),
+        storageParentDirectoryId: "tv", moviesParentDirectoryId: "movies", now: fixedNow,
+      })).toEqual([]);
+      expect(reserve).not.toHaveBeenCalled();
+    }
+    expect(isMovieUnreleased("2025-02-30", fixedNow())).toBe(true);
+    expect(isMovieUnreleased("2099-12-01", fixedNow(), "FINISHED")).toBe(true);
+    expect(isMovieUnreleased("2020-01-01", fixedNow(), "NOT_YET_RELEASED")).toBe(true);
+  });
+
   it("returns an empty outcome list when nothing is tracked", async () => {
     const outcomes = await runScheduledType3Monitoring({
       repository: new InMemoryWorkflowRepository(),
@@ -170,7 +212,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
   it("detects a real gap, runs the agent over the sandbox, and persists a type3_monitor run", async () => {
     const repository = new InMemoryWorkflowRepository();
     const { title, season } = trackedFixture();
-    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01"] });
     const storage = new FakeStorageExecutor();
     await seedV2Season(storage, title, season, ["S01E01"]); // external mutation: E02 gone
 
@@ -192,7 +234,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
   it("reserves nothing once mayStartRun says no, even if it said yes when the sweep began", async () => {
     const repository = new InMemoryWorkflowRepository();
     const { title, season } = trackedFixture();
-    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01"] });
     const storage = new FakeStorageExecutor();
     await seedV2Season(storage, title, season, ["S01E01"]);
     // The hold is taken while the sweep is still setting up: only the check right
@@ -302,11 +344,8 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       syncSeasonMetadata: async () => ({ latestAiredEpisode: 1, totalEpisodes: 14 }),
     });
 
-    expect(outcomes).toEqual([
-      { trackedSeasonId: season.id, status: "ran", workflowRunId: "run_heal_type3", workflowStatus: "succeeded" },
-    ]);
-    const saved = await repository.getWorkflowRunSnapshot("run_heal_type3");
-    expect(saved?.season.latestAiredEpisode).toBe(1);
+    expect(outcomes).toEqual([]);
+    expect(await repository.getWorkflowRunSnapshot("run_heal_type3")).toBeNull();
     const persisted = (await repository.listAllTrackedSeasonStates()).find((state) => state.season.id === season.id);
     expect(persisted?.season.latestAiredEpisode).toBe(1);
     expect(persisted?.episodes.find((episode) => episode.episodeCode === "S01E02")).toMatchObject({
@@ -316,7 +355,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     const patrol = (await repository.listNotifications()).find(
       (notification) => notification.workflowRunId === "run_heal_type3",
     );
-    expect(patrol?.kind).toBe("already_current");
+    expect(patrol).toBeUndefined();
   });
 
   it("warns when metadata sync fails and continues with the stored counts", async () => {
@@ -346,9 +385,8 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
         },
       });
 
-      expect(outcomes[0]).toMatchObject({ status: "ran", workflowRunId: "run_sync_error_type3" });
-      const saved = await repository.getWorkflowRunSnapshot("run_sync_error_type3");
-      expect(saved?.season).toMatchObject({ totalEpisodes: 4, latestAiredEpisode: 2 });
+      expect(outcomes).toEqual([]);
+      expect(await repository.getWorkflowRunSnapshot("run_sync_error_type3")).toBeNull();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("tmdbId=1"));
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("season=1"));
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("TMDB metadata unavailable"));
@@ -357,7 +395,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     }
   });
 
-  it("records a no-op run when a tracked season is already current — the agent model is never invoked", async () => {
+  it("skips reservation when a tracked season is already current — the agent model is never invoked", async () => {
     const repository = new InMemoryWorkflowRepository();
     const { title, season } = trackedFixture();
     await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
@@ -374,12 +412,11 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       createWorkflowRunId: () => "run_noop_type3",
     });
 
-    expect(outcomes).toEqual([
-      { trackedSeasonId: season.id, status: "ran", workflowRunId: "run_noop_type3", workflowStatus: "succeeded" },
-    ]);
+    expect(outcomes).toEqual([]);
+    expect(await repository.getWorkflowRunSnapshot("run_noop_type3")).toBeNull();
   });
 
-  it("no-op patrol of a still-airing season persists an already_current notification (routine, folds in UI)", async () => {
+  it("no-op patrol of a still-airing season does not emit a notification", async () => {
     const repository = new InMemoryWorkflowRepository();
     const { title, season } = trackedFixture();
     // Still airing: 2 of 3 episodes aired, both already obtained — nothing to do.
@@ -401,10 +438,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
 
     const notifications = await repository.listNotifications();
     const patrol = notifications.filter((notification) => notification.workflowRunId === "run_airing_noop");
-    expect(patrol).toHaveLength(1);
-    expect(patrol[0]!.kind).toBe("already_current");
-    expect(patrol[0]!.trigger).toBe("scheduled");
-    expect(patrol[0]!.report?.status).toBe("airing");
+    expect(patrol).toHaveLength(0);
   });
 
   it("skips a season that already has an active workflow run", async () => {
@@ -452,7 +486,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     const movie: MediaTitle = {
       id: "tmdb_movie_872585",
       tmdbId: 872585,
-      type: "movie",
+      type: "movie", tmdbStatus: "Released",
       title: "奥本海默",
       originalTitle: "Oppenheimer",
       year: 2023,
@@ -523,12 +557,24 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     });
     expect(held).toEqual([{ trackedSeasonId: `${movie.id}_movie`, status: "skipped_active" }]);
     expect(await repository.getWorkflowRunSnapshot("run_movie_held")).toBeNull();
+    let day = 13;
+    const sweep = () => runScheduledType3Monitoring({
+      repository, resourceProvider: emptyProvider(), storage: new FakeStorageExecutor(), model: noCoverageModel(),
+      storageParentDirectoryId: "tv_root", moviesParentDirectoryId: "movies_root",
+      now: () => `2026-06-${day}T12:00:00.000Z`,
+    });
+    expect(await sweep()).toHaveLength(1);
+    expect((await repository.listAllTrackedSeasonStates())[0]?.season).toMatchObject({
+      patrolMissSignature: "movie", patrolMissCount: 2, autoAcquirePaused: true,
+    });
+    day++;
+    expect(await sweep()).toEqual([]);
   });
 
   it("a movie patrol is skipped_active when a replace_request for the film is reserved after the sweep's filter", async () => {
     const repository = new InMemoryWorkflowRepository();
     const movie: MediaTitle = {
-      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
+      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", tmdbStatus: "Released", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
     };
     const season = {
       id: `${movie.id}_movie`, mediaTitleId: movie.id, seasonNumber: 1, status: "completed" as const, qualityPreference: "4K" as const,
@@ -569,7 +615,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
   it("a movie patrol is skipped_active when a staging_recovery for the film is reserved after the sweep's filter", async () => {
     const repository = new InMemoryWorkflowRepository();
     const movie: MediaTitle = {
-      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
+      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", tmdbStatus: "Released", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
     };
     const season = {
       id: `${movie.id}_movie`, mediaTitleId: movie.id, seasonNumber: 1, status: "completed" as const, qualityPreference: "4K" as const,
@@ -656,7 +702,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
   it("a film untracked after the sweep read it (before its patrol reservation) stays untracked: the patrol skips it", async () => {
     const repository = new InMemoryWorkflowRepository();
     const movie: MediaTitle = {
-      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
+      id: "tmdb_movie_872585", tmdbId: 872585, type: "movie", tmdbStatus: "Released", title: "奥本海默", originalTitle: "Oppenheimer", year: 2023, aliases: [],
     };
     const season = {
       id: `${movie.id}_movie`, mediaTitleId: movie.id, seasonNumber: 1, status: "completed" as const, qualityPreference: "4K" as const,
@@ -704,7 +750,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       title: {
         id: "tmdb_movie_999",
         tmdbId: 999,
-        type: "movie",
+        type: "movie", tmdbStatus: "Released",
         title: "未上映大片",
         originalTitle: "Future Blockbuster",
         year: 2026,
@@ -737,7 +783,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       title: {
         id: "tmdb_movie_998",
         tmdbId: 998,
-        type: "movie",
+        type: "movie", tmdbStatus: "Released",
         title: "刚上映",
         originalTitle: "Just Released",
         year: 2026,
@@ -769,7 +815,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     const movie: MediaTitle = {
       id: "tmdb_movie_1",
       tmdbId: 1,
-      type: "movie",
+      type: "movie", tmdbStatus: "Released",
       title: "Done Movie",
       originalTitle: "Done Movie",
       year: 2020,
@@ -843,13 +889,12 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       createWorkflowRunId: () => `run_multi_${(counter += 1)}`,
     });
 
-    expect(outcomes).toHaveLength(2);
+    expect(outcomes).toHaveLength(1);
     expect(outcomes[0]).toMatchObject({
       trackedSeasonId: broken.season.id,
       status: "failed",
       errorMessage: "agent model unavailable",
     });
-    expect(outcomes[1]).toMatchObject({ trackedSeasonId: healthy.season.id, status: "ran", workflowStatus: "succeeded" });
     const failed = await repository.getWorkflowRunSnapshot("run_multi_1");
     expect(failed?.workflowRun.status).toBe("failed");
   });
@@ -1062,10 +1107,10 @@ describe("runScheduledType3Monitoring — user requests", () => {
   // seedTrackedSeason saves under the default account with no bound drive.
   const WORK = { accountId: "acct_default", drive: "", titleKey: "title_show" };
 
-  async function completeShow() {
+  async function completeShow(gapped = false) {
     const repository = new InMemoryWorkflowRepository();
     const { title, season } = trackedFixture();
-    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: gapped ? ["S01E01"] : ["S01E01", "S01E02"] });
     const storage = new FakeStorageExecutor();
     await seedV2Season(storage, title, season, ["S01E01", "S01E02"]);
     return { repository, storage, season };
@@ -1111,14 +1156,12 @@ describe("runScheduledType3Monitoring — user requests", () => {
   });
 
   it("no message and nothing 待换 → the patrol is unchanged (no replace_request)", async () => {
-    const { repository, storage, season } = await completeShow();
+    const { repository, storage } = await completeShow();
 
     const outcomes = await patrol(repository, storage);
 
-    expect(outcomes).toEqual([
-      expect.objectContaining({ trackedSeasonId: season.id, status: "ran", workflowRunId: "run_patrol_1" }),
-    ]);
-    expect((await repository.getWorkflowRunSnapshot("run_patrol_1"))?.workflowRun.kind).toBe("type3_monitor");
+    expect(outcomes).toEqual([]);
+    expect(await repository.getWorkflowRunSnapshot("run_patrol_1")).toBeNull();
     expect(await repository.listActiveWorkflowRuns()).toEqual([]);
   });
 
@@ -1155,7 +1198,7 @@ describe("runScheduledType3Monitoring — user requests", () => {
   });
 
   it("a replace_request reserved after the patrol's pre-filter still keeps the patrol out (skipped_active)", async () => {
-    const { repository, storage, season } = await completeShow();
+    const { repository, storage, season } = await completeShow(true);
     const { title } = trackedFixture();
     const reserve = repository.reserveWorkflowRun.bind(repository);
     repository.reserveWorkflowRun = async (input) => {
@@ -1183,7 +1226,7 @@ describe("runScheduledType3Monitoring — user requests", () => {
   });
 
   it("a staging_recovery reserved after the patrol's pre-filter still keeps the patrol out (skipped_active)", async () => {
-    const { repository, storage, season } = await completeShow();
+    const { repository, storage, season } = await completeShow(true);
     const { title } = trackedFixture();
     const reserve = repository.reserveWorkflowRun.bind(repository);
     repository.reserveWorkflowRun = async (input) => {
@@ -1225,7 +1268,7 @@ describe("runScheduledType3Monitoring — user requests", () => {
   it("one work whose replace request cannot be queued does not abort the sweep", async () => {
     const { repository, storage } = await completeShow();
     const other = trackedFixture("other");
-    await seedTrackedSeason({ repository, title: other.title, season: other.season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title: other.title, season: other.season, obtainedCodes: ["S01E01"] });
     await seedV2Season(storage, other.title, other.season, ["S01E01", "S01E02"]);
     await repository.createUserMessage({ ...WORK, body: "换", episodeTags: [], now: fixedNow() });
     const reserve = repository.reserveWorkflowRun.bind(repository);
@@ -1341,7 +1384,7 @@ describe("runScheduledType3Monitoring — user requests", () => {
   it("only the work with a request is taken out of the sweep; another show is patrolled as before", async () => {
     const { repository, storage, season } = await completeShow();
     const other = trackedFixture("other");
-    await seedTrackedSeason({ repository, title: other.title, season: other.season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title: other.title, season: other.season, obtainedCodes: ["S01E01"] });
     await seedV2Season(storage, other.title, other.season, ["S01E01", "S01E02"]);
     await repository.createUserMessage({ ...WORK, body: "换", episodeTags: [], now: fixedNow() });
 

@@ -903,7 +903,7 @@ export async function queueCandidateTracking(
       if (!compatibility.supported) return { status: "unsupported", message: compatibility.reason };
       if (compatibility.target.title.type === "movie") {
         const title = compatibility.target.title;
-        if (isMovieUnreleased(title.releaseDate, new Date().toISOString(), title.anilistStatus)) return { status: "unsupported", message: "该电影尚未上映，请使用预定。" };
+        if (isMovieUnreleased(title.releaseDate, new Date().toISOString(), title.anilistStatus, title.tmdbStatus)) return { status: "unsupported", message: "该电影尚未上映，请使用预定。" };
         const request = await queueMovieAcquisition({ title, keyword: compatibility.target.keyword, repository: getWorkflowRepository(), accountId, connectedStorageId: workspace.id });
         return { status: request.status, workflowRunId: request.workflowRunId, trackedSeasonId: compatibility.target.season.id };
       }
@@ -1672,7 +1672,7 @@ export async function reserveCandidate(
         animeReservation = native.target;
       }
       movie = native.target;
-      if (!animeReservation && !isMovieUnreleased(movie.title.releaseDate, new Date().toISOString(), movie.title.anilistStatus)) return { status: "unsupported", message: "该电影已上映，请刷新后直接获取。" };
+      if (!animeReservation && !isMovieUnreleased(movie.title.releaseDate, new Date().toISOString(), movie.title.anilistStatus, movie.title.tmdbStatus)) return { status: "unsupported", message: "该电影已上映，请刷新后直接获取。" };
     } catch (error) {
       return { status: "unsupported", message: isAniListRateLimit(error)
         ? "AniList 请求频率受限，请稍等约 1 分钟后重试。"
@@ -2310,7 +2310,7 @@ async function prefetchPatrolAniList(items: { accountId: string; id: number }[])
 }
 
 function seasonMetadataSync(retryOnRateLimit = false): SeasonMetadataSync | undefined {
-  return async ({ tmdbId, seasonNumber, anilistId, accountId, metadataOrigin }) => {
+  return async ({ tmdbId, seasonNumber, anilistId, accountId, metadataOrigin, movie }) => {
     if (tmdbId === null) {
       if (!anilistId) throw new Error("Missing AniList metadata identity");
       const media = await (await getAniListClient(accountId)).details(anilistId, { retryOnRateLimit });
@@ -2329,6 +2329,10 @@ function seasonMetadataSync(retryOnRateLimit = false): SeasonMetadataSync | unde
           episodeCount: counts.totalEpisodes, status: media.status ?? "UNKNOWN" } };
       }
       return { ...counts, title: native.target.title };
+    }
+    if (movie) {
+      const target = await movieTargetFromTmdbId(tmdbId, accountId);
+      return target ? { latestAiredEpisode: 1, totalEpisodes: 1, title: target.title } : null;
     }
     if (process.env.MEDIA_TRACK_SEARCH_PROVIDER !== "tmdb") return null;
     const target = await prepareTrackingTarget({

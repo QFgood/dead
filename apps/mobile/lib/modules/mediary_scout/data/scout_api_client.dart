@@ -64,6 +64,7 @@ abstract class ScoutClient {
       DateTime start, String? storage,
       {bool refresh = false});
   Future<Json> retryWork(String id, String? storage);
+  Future<Json> cancelAcquisition(String id, String? storage);
   Future<Json> cleanupWork(String id, String? storage);
   Future<Json> refetchWork(String id, String? storage, String message);
   Future<ScoutActivityFeed> activity(String? storage);
@@ -268,6 +269,11 @@ class ScoutApiClient implements ScoutClient {
   }
 
   @override
+  Future<Json> cancelAcquisition(String id, String? storage) =>
+      _agent('POST', 'library/${Uri.encodeComponent(id)}/cancel-acquisition',
+          data: {'storageId': storage});
+
+  @override
   Future<Json> retryWork(String id, String? storage) =>
       _agent('POST', 'library/${Uri.encodeComponent(id)}/retry',
           data: {'storageId': storage});
@@ -335,6 +341,7 @@ class ScoutApiClient implements ScoutClient {
       return storage == null
           ? feed
           : feed.copyWith(
+              paused: feed.paused.where((item) => item.storageId == storage),
               active: feed.active.where((item) => item.storageId == storage));
     }
   }

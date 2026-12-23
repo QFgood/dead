@@ -485,6 +485,10 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
       }
 
       if (input.keepCurrentEpisodes === true) {
+        if (input.resetPatrolOnReserve) {
+          this.db.prepare("UPDATE tracked_seasons SET payload=json_patch(payload, ?) WHERE id=? AND connected_storage_id=? AND account_id=?")
+            .run('{"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId);
+        }
         // Only the run: the title, season record and episode states are not written at
         // all (see postgres.ts). The reply is the run as stored, with the season's current state.
         this.replaceWorkflowRunSnapshot(snapshot, { runOnly: true });
@@ -1277,6 +1281,24 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
       // upsertWorkflowRun preserves account_id / connected_storage_id on conflict.
       this.upsertWorkflowRun(retriedWorkflowRun(run, new Date().toISOString()));
       return { status: "retried" as const };
+    })();
+  }
+
+  async syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void> {
+    const drive = before.connectedStorageId ?? UNSCOPED_STORAGE;
+    const id = before.season.id;
+    this.db.transaction(() => {
+      const updated = this.db.prepare(
+        "UPDATE tracked_seasons SET payload=? WHERE id=? AND connected_storage_id=? AND account_id=? AND payload=?")
+        .run(JSON.stringify(next.season), id, drive, before.accountId, JSON.stringify(before.season));
+      if (!updated.changes) return;
+      this.db.prepare("UPDATE media_titles SET payload=? WHERE id=? AND payload=?")
+        .run(JSON.stringify(next.title), before.title.id, JSON.stringify(before.title));
+      if (next.episodes === before.episodes) return;
+      const sync = this.db.prepare(
+        "INSERT INTO episode_states (tracked_season_id, connected_storage_id, episode_code, payload) VALUES (?,?,?,?) " +
+        "ON CONFLICT (tracked_season_id, connected_storage_id, episode_code) DO UPDATE SET payload=json_set(episode_states.payload, '$.airStatus', json_extract(excluded.payload, '$.airStatus'))");
+      for (const episode of next.episodes) sync.run(id, drive, episode.episodeCode, JSON.stringify(episode));
     })();
   }
 

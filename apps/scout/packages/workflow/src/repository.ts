@@ -1,3 +1,4 @@
+import { resetPatrol } from "./domain.js";
 import {
   saveRecordsFromSnapshot, mediaIdentities, recordEpisodeAcquisitions,
   type MediaSaveHistory, type SavedMediaRecord, type MediaCleanupCommit,
@@ -189,6 +190,7 @@ export interface TrackedSeasonState {
 }
 
 export interface ReserveWorkflowRunInput extends PersistWorkflowRunSnapshotInput {
+  resetPatrolOnReserve?: boolean;
   blockIfEpisodeStatesExist?: boolean;
   /**
    * Title-level mutual exclusion: refuse the reservation if any user-visible run
@@ -367,6 +369,7 @@ export interface WorkflowRepository extends DeadLinkStore, AgentMemoryStore, Use
     workflowRunId: string,
     scope?: ScopeArg,
   ): Promise<{ status: "retried" | "not_retriable" }>;
+  syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void>;
   recordMediaCompletion(state: TrackedSeasonState, completedAt: string, legacyAt: string | null): Promise<void>;
   getLatestAcquisitionRun(state: TrackedSeasonState): Promise<WorkflowRun | undefined>;
   getTrackedSeasonState(trackedSeasonId: string, scope?: ScopeArg): Promise<TrackedSeasonState | null>;
@@ -1216,6 +1219,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
       // as before. The tracked check above guarantees a record exists.
       const current = this.latestSeasonRecordSync(cloned.season.id, storageValue)!;
       cloned.title = cloneWorkflowValue(current.title);
+      if (input.resetPatrolOnReserve) current.season = resetPatrol(current.season);
       cloned.season = cloneWorkflowValue(current.season);
       cloned.episodes = cloneWorkflowValue(this.episodesBySeason.get(bucketKey) ?? current.episodes);
       this.workflowRuns.set(cloned.workflowRun.id, cloned);
@@ -1624,6 +1628,18 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     return { status: "retried" };
   }
 
+  async syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void> {
+    const current = this.latestSeasonRecordSync(before.season.id, before.connectedStorageId);
+    const key = seasonScopeKey(before.season.id, before.connectedStorageId);
+    if (!current || current.accountId !== before.accountId ||
+        JSON.stringify(current.season) !== JSON.stringify(before.season) ||
+        JSON.stringify(this.episodesBySeason.get(key) ?? current.episodes) !== JSON.stringify(before.episodes)) return;
+    current.title = cloneWorkflowValue(next.title);
+    current.season = cloneWorkflowValue(next.season);
+    current.episodes = cloneWorkflowValue(next.episodes);
+    this.episodesBySeason.set(key, current.episodes);
+  }
+
   async recordMediaCompletion(state: TrackedSeasonState, completedAt: string, legacyAt: string | null): Promise<void> {
     for (const snapshot of this.workflowRuns.values()) {
       if (snapshot.accountId === state.accountId && (snapshot.connectedStorageId ?? null) === state.connectedStorageId &&
@@ -1973,6 +1989,7 @@ export function workflowSnapshotFromReservation(input: ReserveWorkflowRunInput):
   const {
     blockIfEpisodeStatesExist: _blockIfEpisodeStatesExist,
     requireTrackedSeason: _requireTrackedSeason,
+    resetPatrolOnReserve: _resetPatrolOnReserve,
     keepCurrentEpisodes: _keepCurrentEpisodes,
     staleActiveRunStartedBefore: _staleActiveRunStartedBefore,
     staleFinishedAt: _staleFinishedAt,

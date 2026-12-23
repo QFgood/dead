@@ -5,7 +5,7 @@ import { assertNotDemoFromEnv } from "../demo-mode";
 import { acquireLlmPreflightError, cleanupLibraryWork, getWorkflowRepository } from "../workflow-runtime";
 import { refetchTrackedWork, retryTrackedSeason } from "./library-actions";
 
-export async function handleLibraryAction(request: NextRequest, id: string, action: "retry" | "refetch" | "cleanup") {
+export async function handleLibraryAction(request: NextRequest, id: string, action: "cancel-acquisition" | "retry" | "refetch" | "cleanup") {
   const access = await agentApiGuard(request);
   if (access instanceof NextResponse) return access;
   try { assertNotDemoFromEnv(process.env); }
@@ -30,6 +30,16 @@ export async function handleLibraryAction(request: NextRequest, id: string, acti
   if (!state || targets.length !== 1) {
     return NextResponse.json({ error: targets.length ? "请指定作品所在网盘" : "作品已不在媒体库中" },
       { status: targets.length ? 409 : 404 });
+  }
+  if (action === "cancel-acquisition") {
+    if (!state.season.autoAcquirePaused || (body.storageId ?? null) !== state.connectedStorageId) {
+      return NextResponse.json({ error: "暂停状态已变化，请刷新活动" }, { status: 409 });
+    }
+    const result = await repo.untrackTitle(state.title.tmdbId,
+      { accountId, connectedStorageId: state.connectedStorageId },
+      state.title.type === "movie" ? "movie" : "tv", state.season.seasonNumber, state.title.anilistId);
+    return result.status === "untracked" ? NextResponse.json(result)
+      : NextResponse.json({ error: "无法取消，请检查是否有进行中的任务" }, { status: 409 });
   }
   if (action === "cleanup") {
     try {

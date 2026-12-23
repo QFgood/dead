@@ -645,6 +645,10 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       }
 
       if (input.keepCurrentEpisodes === true) {
+        if (input.resetPatrolOnReserve) {
+          await client.query("UPDATE tracked_seasons SET payload = payload || $1::jsonb WHERE id=$2 AND connected_storage_id=$3 AND account_id=$4",
+            ['{"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId]);
+        }
         // Only the run: the title, season record and episode states are not written at
         // all, so a run that saved them since the caller read them keeps what it saved.
         // The reply is the run as stored, with the season's current state.
@@ -1191,6 +1195,27 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       // account_id / connected_storage_id are preserved on conflict by upsert.
       await this.upsertWorkflowRun(client, retriedWorkflowRun(run, new Date().toISOString()));
       return { status: "retried" as const };
+    });
+  }
+
+  async syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void> {
+    const drive = before.connectedStorageId ?? UNSCOPED_STORAGE;
+    const id = before.season.id;
+    await this.withTransaction(async client => {
+      await lockWorkflowTitle(client, before.accountId, before.connectedStorageId, before.title.id);
+      const updated = await client.query(
+        "UPDATE tracked_seasons SET payload=$1::jsonb WHERE id=$2 AND connected_storage_id=$3 AND account_id=$4 AND payload=$5::jsonb",
+        [json(next.season), id, drive, before.accountId, json(before.season)]);
+      if (!updated.rowCount) return;
+      await client.query("UPDATE media_titles SET payload=$1::jsonb WHERE id=$2 AND payload=$3::jsonb",
+        [json(next.title), before.title.id, json(before.title)]);
+      if (next.episodes === before.episodes) return;
+      for (const episode of next.episodes) {
+        await client.query(
+          "INSERT INTO episode_states (tracked_season_id, connected_storage_id, episode_code, payload) VALUES ($1,$2,$3,$4::jsonb) " +
+          "ON CONFLICT (tracked_season_id, connected_storage_id, episode_code) DO UPDATE SET payload=jsonb_set(episode_states.payload, '{airStatus}', excluded.payload->'airStatus')",
+          [id, drive, episode.episodeCode, json(episode)]);
+      }
     });
   }
 
