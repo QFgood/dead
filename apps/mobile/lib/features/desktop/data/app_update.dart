@@ -8,7 +8,7 @@ import 'package:pub_semver/pub_semver.dart';
 
 import '../../../core/network/network_exceptions.dart';
 
-const dockDeskReleaseRepository = 'QFgood/dead';
+const dockDeskReleaseRepository = 'o0521z/dead';
 
 typedef AppUpdateRelay = ({Uri base, String token});
 

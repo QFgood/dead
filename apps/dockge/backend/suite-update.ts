@@ -41,7 +41,7 @@ async function run(cwd: string, binary: string, args: string[], sha?: string) {
 function github(): Promise<Latest> {
     return new Promise((resolve, reject) => {
         const token = process.env.DOCKDESK_GITHUB_TOKEN || process.env.GITHUB_TOKEN;
-        get("https://api.github.com/repos/QFgood/dead/commits/main", {
+        get("https://api.github.com/repos/o0521z/dead/commits/main", {
             agent: outboundHttpsAgent(outboundProxyURL()), signal: AbortSignal.timeout(3000),
             headers: { "User-Agent": "DockDesk", ...(token ? { Authorization: "Bearer " + token } : {}) },
         }, res => {
@@ -161,7 +161,7 @@ export class SuiteUpdate {
                 stage = "校验 main 分支与 Git 来源";
                 const branch = await git("branch", "--show-current");
                 const origin = await git("remote", "get-url", "origin");
-                if (branch !== "main" || !/^(https:\/\/github\.com\/|git@github\.com:)QFgood\/dead(\.git)?$/i.test(origin)) {
+                if (branch !== "main" || !/^(https:\/\/github\.com\/|git@github\.com:)(o0521z|QFgood)\/dead(\.git)?$/i.test(origin)) {
                     throw new Error();
                 }
                 stage = "获取远端版本";

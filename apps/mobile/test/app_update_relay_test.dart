@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _tag = 'v0.1.12';
 const _name = 'DockDesk-$_tag-universal.apk';
-const _direct = 'https://github.com/QFgood/dead/releases/download/$_tag/$_name';
+const _direct = 'https://github.com/o0521z/dead/releases/download/$_tag/$_name';
 const _downloadPath = '/api/app-update/download?tag=$_tag&asset=$_name';
 const _apk = [0x50, 0x4b, 3, 4, 53, 10];
 final _relay = (base: Uri.parse('http://nas.local:5001'), token: 'fixture-jwt');

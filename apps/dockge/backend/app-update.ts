@@ -109,7 +109,7 @@ export class AppUpdateService {
     private proxyEnabled = false;
 
     constructor(dataDir: string, request?: RequestUpstream,
-        private readonly configuredRepo = process.env.DOCKDESK_GITHUB_REPO?.trim() || "QFgood/dead",
+        private readonly configuredRepo = process.env.DOCKDESK_GITHUB_REPO?.trim() || "o0521z/dead",
         private readonly githubToken = process.env.DOCKDESK_GITHUB_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim()) {
         this.cacheDir = path.join(dataDir, "apk-cache");
         this.request = request;
