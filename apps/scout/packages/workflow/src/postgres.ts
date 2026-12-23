@@ -647,7 +647,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       if (input.keepCurrentEpisodes === true) {
         if (input.resetPatrolOnReserve) {
           await client.query("UPDATE tracked_seasons SET payload = payload || $1::jsonb WHERE id=$2 AND connected_storage_id=$3 AND account_id=$4",
-            ['{"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId]);
+            ['{"patrolTargetEpisodes":null,"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId]);
         }
         // Only the run: the title, season record and episode states are not written at
         // all, so a run that saved them since the caller read them keeps what it saved.

@@ -1,4 +1,4 @@
-import { finishPatrol } from "./domain.js";
+import { episodeCode, finishPatrol } from "./domain.js";
 import { loadAiringSchedule } from "./broadcast-schedule.js";
 import type { AssrtProviderPort } from "./subtitle-provider.js";
 import { DEFAULT_ACCOUNT_ID } from "./domain.js";
@@ -334,6 +334,8 @@ export async function runType3MonitoringV2AndPersist(
   const bridged = await runTvAcquisitionV2({
     title: input.title,
     mode: "type3",
+    ...(input.patrolSignature ? { patrolTargets: (input.season.patrolTargetEpisodes ?? input.patrolSignature.split(",").map(Number))
+      .map(n => episodeCode(input.season.seasonNumber, n)) } : {}),
     seasons: [
       {
         ...await airingDates(input, input.season, input.episodes),

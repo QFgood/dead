@@ -39,6 +39,7 @@ export interface RunTvAcquisitionV2Request {
   /** 实有 = the DB obtained marks (agent's prior markObtained); empty for a first
    *  acquisition, the type-3 patrol passes the DB obtained codes. */
   priorObtained?: string[];
+  patrolTargets?: string[];
   searchBudget?: number;
   maxSteps?: number;
   preferredLanguage?: string;
@@ -108,6 +109,7 @@ export async function runTvAcquisitionV2(request: RunTvAcquisitionV2Request): Pr
     searchHints: getSearchRecipe(profile) + nativeHints,
     searchProfile: profile,
     ...(qualityGuidance === "" ? {} : { qualityGuidance }),
+    ...(request.patrolTargets ? { patrolTargets: request.patrolTargets } : {}),
     ...(request.priorObtained === undefined ? {} : { priorObtained: request.priorObtained }),
     ...(request.searchBudget === undefined ? {} : { searchBudget: request.searchBudget }),
     ...(request.maxSteps === undefined ? {} : { maxSteps: request.maxSteps }),

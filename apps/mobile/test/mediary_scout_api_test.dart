@@ -26,6 +26,30 @@ ScoutApiClient _fixture((int, Object) Function(RequestOptions options) respond,
 }
 
 void main() {
+  test('Paused acquisitions retain the season and drive for both actions', () async {
+    final client = _fixture((options) {
+      if (options.method == 'GET') {
+        return (200, {
+          'paused': [
+            {'trackedSeasonId': 'season-4', 'connectedStorageId': 'cs_2',
+             'seasonLabel': '第 4 季 · 缺失第 5 集', 'message': '已暂停自动获取'}
+          ]
+        });
+      }
+      expect(options.data, {'storageId': 'cs_2'});
+      expect(options.path, anyOf('/api/agent/library/season-4/retry',
+          '/api/agent/library/season-4/cancel-acquisition'));
+      return (200, {'status': 'ok'});
+    });
+    addTearDown(client.close);
+    final item = (await client.activity('cs_2')).paused.single;
+    expect(item.id, 'season-4');
+    expect(item.step, '已暂停自动获取');
+    expect(item.seasonLabel, contains('第 5 集'));
+    await client.retryWork(item.id, item.storageId);
+    await client.cancelAcquisition(item.id, item.storageId);
+  });
+
   test('upcoming movie recommendations use the reservation API', () {
     final item = ScoutSearchItem.fromJson({
       'tmdbId': 42, 'mediaType': 'movie', 'title': '新片', 'reserve': true,

@@ -156,7 +156,9 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
     if (_submitting) return;
     if (cancel && !await confirmAction(context, '取消获取',
         '停止追踪「${item.title}」${item.seasonLabel}？已保存的文件会保留。',
-        destructive: true, action: '取消获取')) return;
+        destructive: true, action: '取消获取')) {
+      return;
+    }
     if (!mounted || _submitting) return;
     setState(() => _submitting = true);
     try {

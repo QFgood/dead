@@ -325,6 +325,12 @@ class ScoutMockClient implements ScoutClient {
   }
 
   @override
+  Future<Json> cancelAcquisition(String id, String? storage) async {
+    _library.removeWhere((item) => item.libraryId == id && item.storageId == storage);
+    return {'status': 'untracked'};
+  }
+
+  @override
   Future<Json> cleanupWork(String id, String? storage) async {
     final work =
         (await library(storage)).firstWhere((item) => item.libraryId == id);

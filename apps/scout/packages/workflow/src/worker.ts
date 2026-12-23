@@ -809,8 +809,15 @@ async function patrolTrackedState(args: {
       }
     }
 
-    const signature = dueMissing(season, episodes).join(",");
-    if (season.patrolMissSignature && signature !== season.patrolMissSignature) season = resetPatrol(season);
+    const missing = dueMissing(season, episodes);
+    const signature = missing.join(",");
+    if (season.patrolMissSignature && signature !== season.patrolMissSignature) {
+      const previous = new Set(season.patrolMissSignature.split(",").map(Number));
+      const newlyDue = missing.filter(number => !previous.has(number));
+      const wasPaused = season.autoAcquirePaused;
+      season = resetPatrol(season);
+      if (wasPaused && newlyDue.length) season.patrolTargetEpisodes = newlyDue;
+    }
     if (!signature || (season.autoAcquirePaused && signature === season.patrolMissSignature)) {
       const updated = { ...state, season, episodes };
       if (JSON.stringify(updated) !== JSON.stringify(args.state)) {
@@ -944,7 +951,7 @@ async function patrolTrackedState(args: {
         accountId: state.accountId,
         connectedStorageId: state.connectedStorageId,
         title: state.title,
-        season: state.season,
+        season,
         workflowRun: {
           id: workflowRunId,
           kind: "type3_monitor",
@@ -961,7 +968,7 @@ async function patrolTrackedState(args: {
             { type: "workflow_failed", message: errorMessage },
           ],
         },
-        episodes: state.episodes,
+        episodes,
         resourceSnapshots: [],
         decisions: [],
         transferAttempts: [],
