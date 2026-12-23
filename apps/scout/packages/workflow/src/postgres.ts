@@ -1,3 +1,4 @@
+import { clearedPatrol } from "./domain.js";
 import { legacyObject, readEpisodePayloads, readMediaTitle, readTrackedSeason } from "./legacy-media.js";
 import {
   saveRecordsFromSnapshot, mediaIdentities, recordEpisodeAcquisitions,
@@ -647,7 +648,7 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
       if (input.keepCurrentEpisodes === true) {
         if (input.resetPatrolOnReserve) {
           await client.query("UPDATE tracked_seasons SET payload = payload || $1::jsonb WHERE id=$2 AND connected_storage_id=$3 AND account_id=$4",
-            ['{"patrolTargetEpisodes":null,"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId]);
+            [json(clearedPatrol), snapshot.season.id, connectedStorageId, accountId]);
         }
         // Only the run: the title, season record and episode states are not written at
         // all, so a run that saved them since the caller read them keeps what it saved.
@@ -1193,6 +1194,8 @@ export class PostgresWorkflowRepository implements WorkflowRepository {
         ownerStorage ?? UNSCOPED_STORAGE)).some((item) =>
         item.kind === "media_cleanup" && isActiveWorkflowStatus(item.status))) return { status: "not_retriable" };
       // account_id / connected_storage_id are preserved on conflict by upsert.
+      await client.query("UPDATE tracked_seasons SET payload = payload || $1::jsonb WHERE id=$2 AND connected_storage_id=$3 AND account_id=$4",
+        [json(clearedPatrol), run.trackedSeasonId, ownerStorage ?? UNSCOPED_STORAGE, owner]);
       await this.upsertWorkflowRun(client, retriedWorkflowRun(run, new Date().toISOString()));
       return { status: "retried" as const };
     });

@@ -372,6 +372,9 @@ export async function runType3MonitoringV2AndPersist(
 
   if (input.patrolSignature) {
     const result = bridged.seasons[0]!;
+    // The bridge derives a canonical id. Keep legacy tracking ids on patrol.
+    result.season.id = input.season.id;
+    for (const episode of result.episodes) episode.trackedSeasonId = input.season.id;
     result.season = finishPatrol(input.season, result.season, input.patrolSignature, result.episodes, now());
   }
   await persistSingleSeason({

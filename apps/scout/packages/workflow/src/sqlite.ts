@@ -1,3 +1,4 @@
+import { clearedPatrol } from "./domain.js";
 import { legacyObject, readEpisodePayloads, readMediaTitle, readTrackedSeason } from "./legacy-media.js";
 import {
   saveRecordsFromSnapshot, mediaIdentities, recordEpisodeAcquisitions,
@@ -487,7 +488,7 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
       if (input.keepCurrentEpisodes === true) {
         if (input.resetPatrolOnReserve) {
           this.db.prepare("UPDATE tracked_seasons SET payload=json_patch(payload, ?) WHERE id=? AND connected_storage_id=? AND account_id=?")
-            .run('{"patrolTargetEpisodes":null,"patrolMissCount":0,"autoAcquirePaused":false,"patrolMissSignature":null,"autoAcquirePausedAt":null,"autoAcquirePausedReason":null}', snapshot.season.id, connectedStorageId, accountId);
+            .run(JSON.stringify(clearedPatrol), snapshot.season.id, connectedStorageId, accountId);
         }
         // Only the run: the title, season record and episode states are not written at
         // all (see postgres.ts). The reply is the run as stored, with the season's current state.
@@ -1279,6 +1280,8 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
         owner, ownerStorage ?? UNSCOPED_STORAGE).some((item) =>
         item.kind === "media_cleanup" && isActiveWorkflowStatus(item.status))) return { status: "not_retriable" };
       // upsertWorkflowRun preserves account_id / connected_storage_id on conflict.
+      this.db.prepare("UPDATE tracked_seasons SET payload=json_patch(payload, ?) WHERE id=? AND connected_storage_id=? AND account_id=?")
+        .run(JSON.stringify(clearedPatrol), run.trackedSeasonId, ownerStorage ?? UNSCOPED_STORAGE, owner);
       this.upsertWorkflowRun(retriedWorkflowRun(run, new Date().toISOString()));
       return { status: "retried" as const };
     })();

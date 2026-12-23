@@ -175,7 +175,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     day++;
     expect(await sweep(2)).toEqual([]);
     expect(await sweep(3)).toHaveLength(1);
-    expect(await current()).toMatchObject({ patrolMissSignature: "2,3", patrolMissCount: 1, autoAcquirePaused: false });
+    expect(await current()).toMatchObject({ patrolMissSignature: "2,3", patrolTargetEpisodes: [3], patrolMissCount: 1, autoAcquirePaused: false });
   });
 
   it("blocks unknown and conflicting movie release signals before reservation", async () => {
@@ -358,7 +358,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
     expect(patrol).toBeUndefined();
   });
 
-  it("warns when metadata sync fails and continues with the stored counts", async () => {
+  it("skips stale gaps when metadata sync fails", async () => {
     const repository = new InMemoryWorkflowRepository();
     const { title } = trackedFixture("sync-error");
     const season: TrackedSeason = {
@@ -366,7 +366,7 @@ describe("runScheduledType3Monitoring (V2 engine)", () => {
       totalEpisodes: 4,
       latestAiredEpisode: 2,
     };
-    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01", "S01E02"] });
+    await seedTrackedSeason({ repository, title, season, obtainedCodes: ["S01E01"] });
     const storage = new FakeStorageExecutor();
     await seedV2Season(storage, title, season, ["S01E01", "S01E02"]);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

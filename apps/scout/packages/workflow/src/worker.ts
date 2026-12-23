@@ -35,7 +35,7 @@ import {
 } from "./agent-error.js";
 import { isFreeLlmPreset } from "./agent-model.js";
 import { formatReportPushText } from "./notification-report.js";
-import { dueMissing, resetPatrol, isMovieUnreleased } from "./domain.js";
+import { dueMissing, finishPatrol, resetPatrol, isMovieUnreleased } from "./domain.js";
 import {
   runMovieAcquisitionV2AndPersist,
   runSeriesInitializationV2AndPersist,
@@ -753,9 +753,6 @@ async function patrolTrackedState(args: {
       state.connectedStorageId,
       input,
     );
-    // Patrol dispatches by title.type: a film needs the MOVIE agent, not the
-    // TV/anime agent (different semantics). (未上映/reserved films aren't tracked
-    // yet; the air-time gate lands with that product state.)
     if (state.title.type === "movie") {
       if (!state.episodes.some((episode) => episode.obtained) && input.syncSeasonMetadata) {
         try {
@@ -791,21 +788,21 @@ async function patrolTrackedState(args: {
           ...(nativeOrigin ? { metadataOrigin: nativeOrigin } : {}),
           seasonNumber: state.season.seasonNumber,
         });
-        if (meta) {
-          const synced = syncSeasonAgainstMetadata({
-            season,
-            episodes,
-            latestAiredEpisode: meta.latestAiredEpisode,
-            totalEpisodes: meta.totalEpisodes,
-          });
-          season = state.title.source === "anilist" ? { ...synced.season, latestAiredSource: "metadata", ...(meta.metadataOrigin ? { metadataOrigin: meta.metadataOrigin } : {}) } : synced.season;
-          episodes = synced.episodes;
-          if (meta.title?.id === state.title.id) state = { ...state, title: meta.title };
-        }
+        if (!meta) return null;
+        const synced = syncSeasonAgainstMetadata({
+          season,
+          episodes,
+          latestAiredEpisode: meta.latestAiredEpisode,
+          totalEpisodes: meta.totalEpisodes,
+        });
+        season = state.title.source === "anilist" ? { ...synced.season, latestAiredSource: "metadata", ...(meta.metadataOrigin ? { metadataOrigin: meta.metadataOrigin } : {}) } : synced.season;
+        episodes = synced.episodes;
+        if (meta.title?.id === state.title.id) state = { ...state, title: meta.title };
       } catch (error) {
         console.warn(
           `[patrol] metadata sync failed tmdbId=${state.title.tmdbId} season=${state.season.seasonNumber}: ${error instanceof Error ? error.message : String(error)}`,
         );
+        return null;
       }
     }
 
@@ -951,7 +948,7 @@ async function patrolTrackedState(args: {
         accountId: state.accountId,
         connectedStorageId: state.connectedStorageId,
         title: state.title,
-        season,
+        season: finishPatrol(season, season, signature, episodes, now()),
         workflowRun: {
           id: workflowRunId,
           kind: "type3_monitor",
@@ -1159,7 +1156,7 @@ async function patrolMovie(args: {
       accountId: state.accountId,
       connectedStorageId: state.connectedStorageId,
       title: state.title,
-      season: state.season,
+      season: finishPatrol(state.season, state.season, "movie", state.episodes, now()),
       workflowRun: {
         id: workflowRunId,
         kind: "movie_init",

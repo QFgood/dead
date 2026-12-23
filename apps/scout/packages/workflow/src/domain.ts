@@ -461,9 +461,13 @@ export function dueMissing(season: TrackedSeason, episodes: EpisodeState[]): num
 
 export const patrolPauseMessage = "连续 2 次巡查未找到资源，已暂停自动获取，请手动提交任务或取消获取";
 
+export const clearedPatrol = {
+  patrolTargetEpisodes: null, patrolMissSignature: null, patrolMissCount: 0,
+  autoAcquirePaused: false, autoAcquirePausedAt: null, autoAcquirePausedReason: null,
+};
+
 export function resetPatrol(season: TrackedSeason): TrackedSeason {
-  return { ...season, patrolTargetEpisodes: null, patrolMissSignature: null, patrolMissCount: 0,
-    autoAcquirePaused: false, autoAcquirePausedAt: null, autoAcquirePausedReason: null };
+  return { ...season, ...clearedPatrol };
 }
 
 export function finishPatrol(previous: TrackedSeason, season: TrackedSeason, signature: string,
