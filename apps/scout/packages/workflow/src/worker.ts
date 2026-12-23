@@ -35,7 +35,7 @@ import {
 } from "./agent-error.js";
 import { isFreeLlmPreset } from "./agent-model.js";
 import { formatReportPushText } from "./notification-report.js";
-import { isMovieUnreleased } from "./domain.js";
+import { dueMissing, finishPatrol, resetPatrol, isMovieUnreleased } from "./domain.js";
 import {
   runMovieAcquisitionV2AndPersist,
   runSeriesInitializationV2AndPersist,
@@ -151,6 +151,7 @@ export async function resolveWorkerDeps(
  * just won't discover episodes aired since tracking began.
  */
 export type SeasonMetadataSync = (input: {
+  movie?: boolean;
   tmdbId: number | null;
   anilistId?: number;
   metadataOrigin?: NonNullable<TrackedSeason["metadataOrigin"]>;
@@ -752,14 +753,15 @@ async function patrolTrackedState(args: {
       state.connectedStorageId,
       input,
     );
-    // Patrol dispatches by title.type: a film needs the MOVIE agent, not the
-    // TV/anime agent (different semantics). (未上映/reserved films aren't tracked
-    // yet; the air-time gate lands with that product state.)
     if (state.title.type === "movie") {
-      if (state.title.source === "anilist" && !state.episodes.some((episode) => episode.obtained) && input.syncSeasonMetadata) {
+      if (!state.episodes.some((episode) => episode.obtained) && input.syncSeasonMetadata) {
         try {
-          const meta = await input.syncSeasonMetadata({ tmdbId: null, anilistId: state.title.anilistId!, accountId: state.accountId, seasonNumber: 1 });
+          const meta = await input.syncSeasonMetadata({ tmdbId: state.title.tmdbId, movie: true,
+            ...(state.title.anilistId ? { anilistId: state.title.anilistId } : {}), accountId: state.accountId, seasonNumber: 1 });
           if (!meta?.title || meta.title.type !== "movie" || meta.title.id !== state.title.id) return null;
+          if (JSON.stringify(meta.title) !== JSON.stringify(state.title)) {
+            await input.repository.syncTrackedMetadata(state, { ...state, title: meta.title });
+          }
           state = { ...state, title: meta.title };
         } catch { return null; } // Unknown/currently unavailable release state must not start a paid run.
       }
@@ -775,7 +777,6 @@ async function patrolTrackedState(args: {
     // after tracking began surface as real gaps this sweep can acquire.
     let season = state.season;
     let episodes = state.episodes;
-    const priorTitle = state.title;
     const nativeOrigin = state.title.tmdbId === null ? season.metadataOrigin : undefined;
     const anilistId = nativeOrigin?.anilistId ?? state.title.anilistId;
     if (input.syncSeasonMetadata) {
@@ -787,31 +788,40 @@ async function patrolTrackedState(args: {
           ...(nativeOrigin ? { metadataOrigin: nativeOrigin } : {}),
           seasonNumber: state.season.seasonNumber,
         });
-        if (meta) {
-          const synced = syncSeasonAgainstMetadata({
-            season,
-            episodes,
-            latestAiredEpisode: meta.latestAiredEpisode,
-            totalEpisodes: meta.totalEpisodes,
-          });
-          season = state.title.source === "anilist" ? { ...synced.season, latestAiredSource: "metadata", ...(meta.metadataOrigin ? { metadataOrigin: meta.metadataOrigin } : {}) } : synced.season;
-          episodes = synced.episodes;
-          if (meta.title?.id === state.title.id) state = { ...state, title: meta.title };
-        }
+        if (!meta) return null;
+        const synced = syncSeasonAgainstMetadata({
+          season,
+          episodes,
+          latestAiredEpisode: meta.latestAiredEpisode,
+          totalEpisodes: meta.totalEpisodes,
+        });
+        season = state.title.source === "anilist" ? { ...synced.season, latestAiredSource: "metadata", ...(meta.metadataOrigin ? { metadataOrigin: meta.metadataOrigin } : {}) } : synced.season;
+        episodes = synced.episodes;
+        if (meta.title?.id === state.title.id) state = { ...state, title: meta.title };
       } catch (error) {
         console.warn(
           `[patrol] metadata sync failed tmdbId=${state.title.tmdbId} season=${state.season.seasonNumber}: ${error instanceof Error ? error.message : String(error)}`,
         );
+        return null;
       }
     }
 
-    if (state.title.source === "anilist" && (!episodes.length || season.latestAiredEpisode === 0)) return null;
-    if (state.season.status === "completed" && season.totalEpisodes === state.season.totalEpisodes &&
-        JSON.stringify(state.title.finalSeasonEpisodes) === JSON.stringify(priorTitle.finalSeasonEpisodes) &&
-        season.metadataOrigin?.status === state.season.metadataOrigin?.status &&
-        state.title.anilistStatus === priorTitle.anilistStatus && state.title.tmdbStatus === priorTitle.tmdbStatus &&
-        state.title.releaseDate === priorTitle.releaseDate &&
-        JSON.stringify(state.title.seasonAirDates) === JSON.stringify(priorTitle.seasonAirDates)) return null;
+    const missing = dueMissing(season, episodes);
+    const signature = missing.join(",");
+    if (season.patrolMissSignature && signature !== season.patrolMissSignature) {
+      const previous = new Set(season.patrolMissSignature.split(",").map(Number));
+      const newlyDue = missing.filter(number => !previous.has(number));
+      const wasPaused = season.autoAcquirePaused;
+      season = resetPatrol(season);
+      if (wasPaused && newlyDue.length) season.patrolTargetEpisodes = newlyDue;
+    }
+    if (!signature || (season.autoAcquirePaused && signature === season.patrolMissSignature)) {
+      const updated = { ...state, season, episodes };
+      if (JSON.stringify(updated) !== JSON.stringify(args.state)) {
+        await input.repository.syncTrackedMetadata(args.state, updated);
+      }
+      return null;
+    }
     const workflowRunId = input.createWorkflowRunId?.() ?? crypto.randomUUID();
     const startedAt = now();
     const staleActiveRunStartedBefore = staleStartedBefore(
@@ -869,6 +879,7 @@ async function patrolTrackedState(args: {
       runType3MonitoringV2AndPersist({
         title: state.title,
         season,
+        patrolSignature: signature,
         episodes,
         categoryParentId: requireCategoryParent(
           storageParentForTitle(
@@ -937,7 +948,7 @@ async function patrolTrackedState(args: {
         accountId: state.accountId,
         connectedStorageId: state.connectedStorageId,
         title: state.title,
-        season: state.season,
+        season: finishPatrol(season, season, signature, episodes, now()),
         workflowRun: {
           id: workflowRunId,
           kind: "type3_monitor",
@@ -954,7 +965,7 @@ async function patrolTrackedState(args: {
             { type: "workflow_failed", message: errorMessage },
           ],
         },
-        episodes: state.episodes,
+        episodes,
         resourceSnapshots: [],
         decisions: [],
         transferAttempts: [],
@@ -1025,7 +1036,8 @@ async function patrolMovie(args: {
   // Air-time gate: a reserved (未上映) film whose release date is still in the
   // future stays reserved — the agent must NOT run before release. Once the date
   // arrives this gate opens and the patrol collects it (点预定 → 上映后自然收).
-  if (isMovieUnreleased(state.title.releaseDate, now(), state.title.anilistStatus)) {
+  if ((state.season.autoAcquirePaused && state.season.patrolMissSignature === "movie") ||
+      isMovieUnreleased(state.title.releaseDate, now(), state.title.anilistStatus, state.title.tmdbStatus)) {
     return null;
   }
 
@@ -1106,6 +1118,7 @@ async function patrolMovie(args: {
       ...(deps.agentMemory === undefined
         ? {}
         : { agentMemory: deps.agentMemory }),
+      patrolSeason: state.season,
       // Reported in the sweep's daily digest, like the shows, not pushed on its own.
       notice: { trigger: "scheduled", routineIfNothingReplaced: false },
       workflowRun: { id: workflowRunId, startedAt, finishedAt: null },
@@ -1143,7 +1156,7 @@ async function patrolMovie(args: {
       accountId: state.accountId,
       connectedStorageId: state.connectedStorageId,
       title: state.title,
-      season: state.season,
+      season: finishPatrol(state.season, state.season, "movie", state.episodes, now()),
       workflowRun: {
         id: workflowRunId,
         kind: "movie_init",

@@ -93,6 +93,13 @@ export interface MediaTitle {
 }
 
 export interface TrackedSeason {
+  /** Older paused gaps remain missing, but only newly aired episodes are searched. */
+  patrolTargetEpisodes?: number[] | null;
+  patrolMissSignature?: string | null;
+  patrolMissCount?: number;
+  autoAcquirePaused?: boolean;
+  autoAcquirePausedAt?: string | null;
+  autoAcquirePausedReason?: string | null;
   id: string;
   mediaTitleId: string;
   seasonNumber: number;
@@ -436,22 +443,43 @@ export function episodePartsFromCode(code: string): { seasonNumber: number; epis
  * with no parallel type system. The user never sees the anchor — only "已入库".
  * status is `completed` (no monitoring) and there is no real airing concept.
  */
-/**
- * The reserve air-time gate. A movie is "unreleased" (→ reserve, don't run the
- * agent yet) only when it has a release date still in the FUTURE relative to now.
- * Missing/empty/null date → released (we never gate on the unknown; the patrol's
- * no_coverage retry already covers 已上映无源). Compared by calendar date
- * (YYYY-MM-DD lexicographic), so the day it releases it counts as released.
- */
-export function isMovieUnreleased(releaseDate: string | null | undefined, now: string, anilistStatus?: string): boolean {
-  if (anilistStatus === "NOT_YET_RELEASED") return true;
-  if (anilistStatus === "FINISHED" || anilistStatus === "RELEASING") return false;
-  if (!releaseDate) {
-    return false;
+/** Missing dates require explicit release confirmation. Future dates always block. */
+export function isMovieUnreleased(releaseDate: string | null | undefined, now: string, anilistStatus?: string, tmdbStatus?: string): boolean {
+  const status = tmdbStatus?.trim().toLowerCase();
+  if (anilistStatus === "NOT_YET_RELEASED" ||
+      ["planned", "rumored", "in production", "post production", "canceled"].includes(status ?? "")) return true;
+  const date = releaseDate?.slice(0, 10);
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) &&
+      new Date(date).toISOString().slice(0, 10) === date) return date > now.slice(0, 10);
+  return status !== "released" && anilistStatus !== "FINISHED" && anilistStatus !== "RELEASING";
+}
+
+export function dueMissing(season: TrackedSeason, episodes: EpisodeState[]): number[] {
+  return episodes.filter(e => e.obtained === false).map(e => episodeNumberFromCode(e.episodeCode))
+    .filter(n => n > 0 && n <= season.latestAiredEpisode).sort((a, b) => a - b);
+}
+
+export const patrolPauseMessage = "连续 2 次巡查未找到资源，已暂停自动获取，请手动提交任务或取消获取";
+
+export const clearedPatrol = {
+  patrolTargetEpisodes: null, patrolMissSignature: null, patrolMissCount: 0,
+  autoAcquirePaused: false, autoAcquirePausedAt: null, autoAcquirePausedReason: null,
+};
+
+export function resetPatrol(season: TrackedSeason): TrackedSeason {
+  return { ...season, ...clearedPatrol };
+}
+
+export function finishPatrol(previous: TrackedSeason, season: TrackedSeason, signature: string,
+  episodes: EpisodeState[], now: string): TrackedSeason {
+  const targets = new Set(signature.split(","));
+  if (episodes.some(e => e.obtained && (signature === "movie" || targets.has(String(episodeNumberFromCode(e.episodeCode)))))) {
+    return resetPatrol(season);
   }
-  const release = releaseDate.slice(0, 10);
-  const today = now.slice(0, 10);
-  return release > today;
+  const count = previous.patrolMissSignature === signature ? (previous.patrolMissCount ?? 0) + 1 : 1;
+  return { ...season, patrolTargetEpisodes: previous.patrolTargetEpisodes ?? null, patrolMissSignature: signature, patrolMissCount: count,
+    autoAcquirePaused: count >= 2, autoAcquirePausedAt: count >= 2 ? now : null,
+    autoAcquirePausedReason: count >= 2 ? patrolPauseMessage : null };
 }
 
 export function movieAnchorSeason(input: {

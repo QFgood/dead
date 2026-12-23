@@ -1,3 +1,4 @@
+import { pausedAcquisitions } from "../../../../lib/activity-view";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { isUserVisibleWorkflowKind } from "@media-track/workflow";
 import { agentApiGuard } from "../../../../lib/agent-api/guard";
@@ -43,5 +44,6 @@ export async function GET(request: NextRequest) {
     createdAt: notification.createdAt,
   }));
 
-  return NextResponse.json({ active, recent });
+  const paused = pausedAcquisitions(await repository.listTrackedSeasonStates(accountId));
+  return NextResponse.json({ active, recent, paused });
 }

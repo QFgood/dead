@@ -54,6 +54,7 @@ export interface RunAcquisitionV2WorkflowRequest {
    *  Empty for a first acquisition; the type-3 patrol passes the DB's obtained
    *  episode codes so the need = aired − 实有 (NOT a 115 scan). */
   priorObtained?: string[];
+  patrolTargets?: string[];
   searchBudget?: number;
   maxSteps?: number;
   preferredLanguage?: string;
@@ -175,7 +176,9 @@ export async function runAcquisitionV2Workflow(
   // A user request runs the agent even on a complete library: the episodes to
   // replace are obtained (the old file is there), so they are never "missing".
   // A leftover may be the only copy of an episode the DB already calls obtained.
-  if (before.missing.length === 0 && !request.userRequest && !request.stagingRecovery) {
+  const targets = request.patrolTargets ? new Set(request.patrolTargets) : null;
+  const missingEpisodes = targets ? before.missing.filter(code => targets.has(code)) : before.missing;
+  if (missingEpisodes.length === 0 && !request.userRequest && !request.stagingRecovery) {
     // Already current — no agent run, no side effects (the type-3 no-op path).
     return {
       directories,
@@ -204,7 +207,7 @@ export async function runAcquisitionV2Workflow(
       seasons: request.seasons.map((season) => season.seasonNumber),
       // Only the truly missing ones: episodes to replace join the need inside the
       // orchestrator and are described separately in the USER REQUESTS block.
-      missingEpisodes: before.missing,
+      missingEpisodes,
       qualityPreference: request.qualityPreference,
       ...(request.title.tmdbId ? { tmdbId: request.title.tmdbId } : {}),
       ...(request.title.anilistId === undefined ? {} : { anilistId: request.title.anilistId }),

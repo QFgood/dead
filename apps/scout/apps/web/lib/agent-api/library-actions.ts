@@ -8,7 +8,7 @@ export async function retryTrackedSeason(repo: WorkflowRepository, state: Tracke
   const scope = { accountId, connectedStorageId };
   const now = new Date().toISOString();
   if (title.anilistStatus === "NOT_YET_RELEASED" ||
-      (title.type === "movie" && isMovieUnreleased(title.releaseDate, now, title.anilistStatus))) {
+      (title.type === "movie" && isMovieUnreleased(title.releaseDate, now, title.anilistStatus, title.tmdbStatus))) {
     return { status: "not_ready", message: "作品尚未上映。" };
   }
   const active = (await repo.listActiveWorkflowRuns(scope)).find((run) =>
@@ -37,7 +37,7 @@ export async function retryTrackedSeason(repo: WorkflowRepository, state: Tracke
       }],
     },
     notifications: [], resourceSnapshots: [], decisions: [], transferAttempts: [],
-    blockIfTitleHasActiveRun: true, keepCurrentEpisodes: true, requireTrackedSeason: true,
+    resetPatrolOnReserve: true, blockIfTitleHasActiveRun: true, keepCurrentEpisodes: true, requireTrackedSeason: true,
   });
   if (result.status === "reserved") {
     return { status: "queued", workflowRunId: id, message: "该作品已加入补缺队列。" };

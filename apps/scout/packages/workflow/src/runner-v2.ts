@@ -1,3 +1,4 @@
+import { episodeCode, finishPatrol } from "./domain.js";
 import { loadAiringSchedule } from "./broadcast-schedule.js";
 import type { AssrtProviderPort } from "./subtitle-provider.js";
 import { DEFAULT_ACCOUNT_ID } from "./domain.js";
@@ -327,12 +328,14 @@ export async function runType2InitializationV2AndPersist(
 }
 
 export async function runType3MonitoringV2AndPersist(
-  input: TvV2Common & { season: TrackedSeason; episodes: EpisodeState[] },
+  input: TvV2Common & { season: TrackedSeason; episodes: EpisodeState[]; patrolSignature?: string },
 ): Promise<BridgedV2Result> {
   const now = resolveNow(input);
   const bridged = await runTvAcquisitionV2({
     title: input.title,
     mode: "type3",
+    ...(input.patrolSignature ? { patrolTargets: (input.season.patrolTargetEpisodes ?? input.patrolSignature.split(",").map(Number))
+      .map(n => episodeCode(input.season.seasonNumber, n)) } : {}),
     seasons: [
       {
         ...await airingDates(input, input.season, input.episodes),
@@ -367,6 +370,13 @@ export async function runType3MonitoringV2AndPersist(
     ...linkHistoryOption({ ...input, workflowRunId: input.workflowRun.id, now }),
   });
 
+  if (input.patrolSignature) {
+    const result = bridged.seasons[0]!;
+    // The bridge derives a canonical id. Keep legacy tracking ids on patrol.
+    result.season.id = input.season.id;
+    for (const episode of result.episodes) episode.trackedSeasonId = input.season.id;
+    result.season = finishPatrol(input.season, result.season, input.patrolSignature, result.episodes, now());
+  }
   await persistSingleSeason({
     kind: "type3_monitor",
     title: input.title,
@@ -798,6 +808,7 @@ export async function runMovieAcquisitionV2AndPersist(input: {
   priorObtained?: boolean;
   /** How the notification is pushed (see stampReplaceNotification): replace runs, and
    *  the patrol's film runs (scheduled, into the daily digest). */
+  patrolSeason?: TrackedSeason;
   notice?: ReplaceNotice;
   /** Replace runs: see HeldLockRun. */
   holdLockOpen?: boolean;
@@ -836,6 +847,9 @@ export async function runMovieAcquisitionV2AndPersist(input: {
     ...memoryOption(input),
   });
 
+  if (input.patrolSeason) {
+    result.season = finishPatrol(input.patrolSeason, result.season, "movie", result.episodes, now());
+  }
   const held = await saveRunRecord({ ...input, now }, result.status, stampNotifications(result.notifications, input.notice), (run, notifications) => ({
     ...(input.accountId ? { accountId: input.accountId } : {}),
     ...(input.connectedStorageId != null ? { connectedStorageId: input.connectedStorageId } : {}),

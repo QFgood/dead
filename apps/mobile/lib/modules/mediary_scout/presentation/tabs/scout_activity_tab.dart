@@ -98,6 +98,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
         if (_error == null &&
             previous != null &&
             previous.canManage == feed.canManage &&
+            _sameRows(previous.paused, feed.paused) &&
             _sameRows(previous.active, feed.active) &&
             _sameRows(previous.recent, feed.recent)) {
           _feed = feed;
@@ -122,6 +123,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       final after = next[i];
       if ((
                 before.id,
+                before.storageId,
                 before.title,
                 before.status,
                 before.seasonLabel,
@@ -132,6 +134,7 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
               ) !=
               (
                 after.id,
+                after.storageId,
                 after.title,
                 after.status,
                 after.seasonLabel,
@@ -145,6 +148,35 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
       }
     }
     return true;
+  }
+
+  bool _submitting = false;
+
+  Future<void> _resolveMissing(ScoutActivity item, bool cancel) async {
+    if (_submitting) return;
+    if (cancel && !await confirmAction(context, '取消获取',
+        '停止追踪「${item.title}」${item.seasonLabel}？已保存的文件会保留。',
+        destructive: true, action: '取消获取')) {
+      return;
+    }
+    if (!mounted || _submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final client = await ref.read(scoutClientProvider(widget.instance).future);
+      final result = cancel
+          ? await client.cancelAcquisition(item.id, item.storageId)
+          : await client.retryWork(item.id, item.storageId);
+      if (!mounted) return;
+      _generation++;
+      _busy = false;
+      refreshScout(ref, widget.instance);
+      showMessage(context, cancel ? '已取消获取' : result['message']?.toString() ?? '已提交获取任务');
+      await _load();
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   Future<void> _manage(ScoutActivity item, {required bool cancel}) async {
@@ -213,6 +245,30 @@ class _ScoutActivityTabState extends ConsumerState<ScoutActivityTab> {
             if (feed == null && _error == null) const ScoutFeedback(),
           ])),
       if (feed != null) ...[
+        if (feed.paused.isNotEmpty) ...[
+          _heading(padding, '缺失 · 需手动处理', null),
+          SliverPadding(
+            padding: padding.copyWith(top: 0, bottom: 0),
+            sliver: SliverList.list(children: [
+              for (final item in feed.paused)
+                _ActivityCard(item: item, detail: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.step),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      DockPrimaryButton(
+                        onPressed: _submitting ? null : () => _resolveMissing(item, false),
+                        child: const Text('手动获取')),
+                      DockSecondaryButton(
+                        onPressed: _submitting ? null : () => _resolveMissing(item, true),
+                        child: const Text('取消获取')),
+                    ]),
+                  ],
+                )),
+            ]),
+          ),
+        ],
         _heading(padding, '获取中', active.isEmpty ? '暂无获取中的任务' : null),
         SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: padding.left),

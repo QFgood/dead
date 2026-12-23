@@ -1,5 +1,6 @@
 import {
   isUserVisibleWorkflowKind,
+  patrolPauseMessage, type TrackedSeasonState,
   landedSize,
   type MediaType,
   type NotificationReportStatus,
@@ -62,7 +63,21 @@ export interface ActivityCompletedItem {
   createdAt: string;
 }
 
+export function pausedAcquisitions(states: TrackedSeasonState[]) {
+  return states.filter(({ season }) => season.autoAcquirePaused).map(({ title, season, connectedStorageId }) => {
+    const missingEpisodes = title.type === "movie" ? [] : (season.patrolMissSignature ?? "").split(",").map(Number).filter(n => n > 0);
+    return {
+      status: "auto_acquire_paused", kind: title.type, title: title.title,
+      mediaTitleId: title.id, trackedSeasonId: season.id, seasonNumber: season.seasonNumber,
+      connectedStorageId, missingEpisodes, missingCount: missingEpisodes.length || 1,
+      seasonLabel: title.type === "movie" ? "电影" : `第 ${season.seasonNumber} 季 · 缺失第 ${missingEpisodes.join("、")} 集`,
+      message: patrolPauseMessage, pausedAt: season.autoAcquirePausedAt,
+    };
+  });
+}
+
 export interface ActivityView {
+  paused?: ReturnType<typeof pausedAcquisitions>;
   active: ActivityActiveRun[];
   /** Recently-finished runs (newest first). The CLIENT scopes 已完成 to this
    *  browser session by only showing the ones whose runId it observed active —
@@ -171,7 +186,8 @@ export async function getActivityView(input: {
       };
     });
 
-  return { active, recentCompleted };
+  const paused = pausedAcquisitions(trackedStates);
+  return { active, recentCompleted, ...(paused.length ? { paused } : {}) };
 }
 
 /** Why `POST /api/activity/retry` refused. Shared by the route and the activity

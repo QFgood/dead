@@ -42,7 +42,7 @@ describe("native AniList movies", () => {
     const result = await getAniListAcquisitionTarget(movie);
     expect(result).toMatchObject({ supported: true, mode: "native", target: { title: { tmdbId: null, anilistId: 900, type: "movie", releaseDate: null, anilistStatus: "NOT_YET_RELEASED" }, season: { id: "anilist_anime_900_movie" } } });
     expect(isMovieUnreleased(null, "2030-01-01", movie.status!)).toBe(true);
-    expect(isMovieUnreleased("2031-01-01", "2030-01-01", "FINISHED")).toBe(false);
+    expect(isMovieUnreleased("2031-01-01", "2030-01-01", "FINISHED")).toBe(true);
   });
   it("reserves once, creates no queued download, and rejects forcing a pre-release acquisition", async () => {
     expect((await runtime.reserveCandidate("anilist_anime_900")).status).toBe("reserved");

@@ -1,3 +1,4 @@
+import { clearedPatrol } from "./domain.js";
 import { legacyObject, readEpisodePayloads, readMediaTitle, readTrackedSeason } from "./legacy-media.js";
 import {
   saveRecordsFromSnapshot, mediaIdentities, recordEpisodeAcquisitions,
@@ -485,6 +486,10 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
       }
 
       if (input.keepCurrentEpisodes === true) {
+        if (input.resetPatrolOnReserve) {
+          this.db.prepare("UPDATE tracked_seasons SET payload=json_patch(payload, ?) WHERE id=? AND connected_storage_id=? AND account_id=?")
+            .run(JSON.stringify(clearedPatrol), snapshot.season.id, connectedStorageId, accountId);
+        }
         // Only the run: the title, season record and episode states are not written at
         // all (see postgres.ts). The reply is the run as stored, with the season's current state.
         this.replaceWorkflowRunSnapshot(snapshot, { runOnly: true });
@@ -1275,8 +1280,30 @@ export class SqliteWorkflowRepository implements WorkflowRepository {
         owner, ownerStorage ?? UNSCOPED_STORAGE).some((item) =>
         item.kind === "media_cleanup" && isActiveWorkflowStatus(item.status))) return { status: "not_retriable" };
       // upsertWorkflowRun preserves account_id / connected_storage_id on conflict.
+      this.db.prepare("UPDATE tracked_seasons SET payload=json_patch(payload, ?) WHERE id=? AND connected_storage_id=? AND account_id=?")
+        .run(JSON.stringify(clearedPatrol), run.trackedSeasonId, ownerStorage ?? UNSCOPED_STORAGE, owner);
       this.upsertWorkflowRun(retriedWorkflowRun(run, new Date().toISOString()));
       return { status: "retried" as const };
+    })();
+  }
+
+  async syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void> {
+    const drive = before.connectedStorageId ?? UNSCOPED_STORAGE;
+    const id = before.season.id;
+    this.db.transaction(() => {
+      const updated = this.db.prepare(
+        "UPDATE tracked_seasons SET payload=? WHERE id=? AND connected_storage_id=? AND account_id=? AND payload=?")
+        .run(JSON.stringify(next.season), id, drive, before.accountId, JSON.stringify(before.season));
+      if (!updated.changes) return;
+      const row = this.db.prepare("SELECT payload FROM media_titles WHERE id=?").get(before.title.id) as { payload: string } | undefined;
+      if (row && JSON.stringify(readMediaTitle(row.payload, before.title.id)) === JSON.stringify(before.title)) {
+        this.db.prepare("UPDATE media_titles SET payload=? WHERE id=?").run(JSON.stringify(next.title), before.title.id);
+      }
+      if (next.episodes === before.episodes) return;
+      const sync = this.db.prepare(
+        "INSERT INTO episode_states (tracked_season_id, connected_storage_id, episode_code, payload) VALUES (?,?,?,?) " +
+        "ON CONFLICT (tracked_season_id, connected_storage_id, episode_code) DO UPDATE SET payload=json_set(episode_states.payload, '$.airStatus', json_extract(excluded.payload, '$.airStatus'))");
+      for (const episode of next.episodes) sync.run(id, drive, episode.episodeCode, JSON.stringify(episode));
     })();
   }
 

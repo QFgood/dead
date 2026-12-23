@@ -1,3 +1,4 @@
+import { resetPatrol } from "./domain.js";
 import {
   saveRecordsFromSnapshot, mediaIdentities, recordEpisodeAcquisitions,
   type MediaSaveHistory, type SavedMediaRecord, type MediaCleanupCommit,
@@ -189,6 +190,7 @@ export interface TrackedSeasonState {
 }
 
 export interface ReserveWorkflowRunInput extends PersistWorkflowRunSnapshotInput {
+  resetPatrolOnReserve?: boolean;
   blockIfEpisodeStatesExist?: boolean;
   /**
    * Title-level mutual exclusion: refuse the reservation if any user-visible run
@@ -367,6 +369,7 @@ export interface WorkflowRepository extends DeadLinkStore, AgentMemoryStore, Use
     workflowRunId: string,
     scope?: ScopeArg,
   ): Promise<{ status: "retried" | "not_retriable" }>;
+  syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void>;
   recordMediaCompletion(state: TrackedSeasonState, completedAt: string, legacyAt: string | null): Promise<void>;
   getLatestAcquisitionRun(state: TrackedSeasonState): Promise<WorkflowRun | undefined>;
   getTrackedSeasonState(trackedSeasonId: string, scope?: ScopeArg): Promise<TrackedSeasonState | null>;
@@ -1216,6 +1219,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
       // as before. The tracked check above guarantees a record exists.
       const current = this.latestSeasonRecordSync(cloned.season.id, storageValue)!;
       cloned.title = cloneWorkflowValue(current.title);
+      if (input.resetPatrolOnReserve) current.season = resetPatrol(current.season);
       cloned.season = cloneWorkflowValue(current.season);
       cloned.episodes = cloneWorkflowValue(this.episodesBySeason.get(bucketKey) ?? current.episodes);
       this.workflowRuns.set(cloned.workflowRun.id, cloned);
@@ -1360,7 +1364,8 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     connectedStorageId: string | null | undefined,
   ): PersistWorkflowRunSnapshotInput | undefined {
     const key = seasonScopeKey(seasonId, connectedStorageId);
-    return Array.from(this.workflowRuns.values())
+    // Newest insertion wins if two runs share the same start timestamp.
+    return Array.from(this.workflowRuns.values()).reverse()
       .filter((stored) => seasonScopeKey(stored.season.id, stored.connectedStorageId) === key)
       .sort((a, b) => b.workflowRun.startedAt.localeCompare(a.workflowRun.startedAt))[0];
   }
@@ -1617,11 +1622,26 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     if ([...this.workflowRuns.values()].some((run) =>
       run.workflowRun.kind === "media_cleanup" && isActiveWorkflowStatus(run.workflowRun.status) &&
       sameWork(workOfRun(run), workOfRun(stored)))) return { status: "not_retriable" };
+    const current = this.latestSeasonRecordSync(stored.season.id, stored.connectedStorageId);
+    if (current) current.season = resetPatrol(current.season);
     this.workflowRuns.set(workflowRunId, {
       ...stored,
+      season: resetPatrol(current?.season ?? stored.season),
       workflowRun: retriedWorkflowRun(stored.workflowRun, new Date().toISOString()),
     });
     return { status: "retried" };
+  }
+
+  async syncTrackedMetadata(before: TrackedSeasonState, next: TrackedSeasonState): Promise<void> {
+    const current = this.latestSeasonRecordSync(before.season.id, before.connectedStorageId);
+    const key = seasonScopeKey(before.season.id, before.connectedStorageId);
+    if (!current || current.accountId !== before.accountId ||
+        JSON.stringify(current.season) !== JSON.stringify(before.season) ||
+        JSON.stringify(this.episodesBySeason.get(key) ?? current.episodes) !== JSON.stringify(before.episodes)) return;
+    current.title = cloneWorkflowValue(next.title);
+    current.season = cloneWorkflowValue(next.season);
+    current.episodes = cloneWorkflowValue(next.episodes);
+    this.episodesBySeason.set(key, current.episodes);
   }
 
   async recordMediaCompletion(state: TrackedSeasonState, completedAt: string, legacyAt: string | null): Promise<void> {
@@ -1649,7 +1669,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
     scopeArg: ScopeArg = undefined,
   ): Promise<TrackedSeasonState | null> {
     const scope = normalizeScope(scopeArg);
-    const latestSnapshot = Array.from(this.workflowRuns.values())
+    const latestSnapshot = Array.from(this.workflowRuns.values()).reverse()
       .filter(
         (snapshot) =>
           isVisibleTrackedSnapshot(snapshot) &&
@@ -1677,7 +1697,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
   ): Promise<TrackedSeasonState[]> {
     const scope = normalizeScope(scopeArg);
     const latestBySeason = new Map<string, PersistWorkflowRunSnapshotInput>();
-    const snapshots = Array.from(this.workflowRuns.values())
+    const snapshots = Array.from(this.workflowRuns.values()).reverse()
       .filter(
         (snapshot) =>
           isVisibleTrackedSnapshot(snapshot) &&
@@ -1711,7 +1731,7 @@ export class InMemoryWorkflowRepository implements WorkflowRepository {
 
   async listAllTrackedSeasonStates(): Promise<TrackedSeasonState[]> {
     const latestBySeason = new Map<string, PersistWorkflowRunSnapshotInput>();
-    const snapshots = Array.from(this.workflowRuns.values())
+    const snapshots = Array.from(this.workflowRuns.values()).reverse()
       .filter((snapshot) => isVisibleTrackedSnapshot(snapshot))
       .sort((a, b) => b.workflowRun.startedAt.localeCompare(a.workflowRun.startedAt));
     for (const snapshot of snapshots) {
@@ -1973,6 +1993,7 @@ export function workflowSnapshotFromReservation(input: ReserveWorkflowRunInput):
   const {
     blockIfEpisodeStatesExist: _blockIfEpisodeStatesExist,
     requireTrackedSeason: _requireTrackedSeason,
+    resetPatrolOnReserve: _resetPatrolOnReserve,
     keepCurrentEpisodes: _keepCurrentEpisodes,
     staleActiveRunStartedBefore: _staleActiveRunStartedBefore,
     staleFinishedAt: _staleFinishedAt,

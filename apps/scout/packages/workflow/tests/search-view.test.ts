@@ -549,6 +549,7 @@ function oppenheimerCandidate(): MediaSearchCandidate {
     title: "奥本海默",
     originalTitle: "Oppenheimer",
     year: 2023,
+    releaseDate: "2023-07-21",
     overview: "原子弹之父的传记片。",
     posterPath: "/oppenheimer.jpg",
     backdropPath: "/oppenheimer-backdrop.jpg",

@@ -35,8 +35,8 @@ class ScoutActivity {
         jsonList(json['seasonNumbers']).map(jsonInt).whereType<int>().toList();
     final season = jsonInt(json['seasonNumber']);
     return ScoutActivity(
-      id: jsonString(json['runId'],
-          jsonString(json['workflowRunId'], jsonString(json['id']))),
+      id: jsonString(json['trackedSeasonId'], jsonString(json['runId'],
+          jsonString(json['workflowRunId'], jsonString(json['id'])))),
       title: jsonString(json['title'], '未命名任务'),
       status: jsonString(json['status']),
       kind: jsonString(json['kind']),
@@ -48,7 +48,7 @@ class ScoutActivity {
       percent: jsonInt(progress['percent']),
       obtained: jsonInt(progress['obtained']),
       needed: jsonInt(progress['needed']),
-      step: jsonString(progress['activity']),
+      step: jsonString(json['message'], jsonString(progress['activity'])),
       seasonLabel: jsonString(json['seasonLabel']),
       seasons: seasons.isNotEmpty ? seasons : [if (season != null) season],
     );
@@ -134,19 +134,24 @@ class ScoutNotification {
 class ScoutActivityFeed {
   ScoutActivityFeed(
       {Iterable<ScoutActivity> active = const [],
+      Iterable<ScoutActivity> paused = const [],
       Iterable<ScoutActivity> recent = const [],
       Iterable<ScoutNotification> notifications = const [],
       this.canManage = true})
       : active = List.unmodifiable(active),
+        paused = List.unmodifiable(paused),
         recent = List.unmodifiable(recent),
         notifications = List.unmodifiable(notifications);
-  final List<ScoutActivity> active, recent;
+  final List<ScoutActivity> active, recent, paused;
   final List<ScoutNotification> notifications;
   final bool canManage;
 
   factory ScoutActivityFeed.fromJson(Json json, {bool canManage = true}) =>
       ScoutActivityFeed(
           canManage: canManage,
+          paused: jsonList(json['paused'])
+              .whereType<Map>()
+              .map((item) => ScoutActivity.fromJson(jsonMap(item))),
           active: jsonList(json['active'])
               .whereType<Map>()
               .map((item) => ScoutActivity.fromJson(jsonMap(item))),
@@ -158,6 +163,7 @@ class ScoutActivityFeed {
               .map((item) => ScoutNotification.fromJson(jsonMap(item))));
 
   Json toJson() => {
+        'paused': paused.map((item) => item.toJson()).toList(),
         'active': active.map((item) => item.toJson()).toList(),
         'recentCompleted': recent.map((item) => item.toJson()).toList(),
         'recent': notifications.map((item) => item.toJson()).toList()
@@ -165,11 +171,13 @@ class ScoutActivityFeed {
 
   ScoutActivityFeed copyWith(
           {Iterable<ScoutActivity>? active,
+          Iterable<ScoutActivity>? paused,
           Iterable<ScoutActivity>? recent,
           Iterable<ScoutNotification>? notifications,
           bool? canManage}) =>
       ScoutActivityFeed(
           active: active ?? this.active,
+          paused: paused ?? this.paused,
           recent: recent ?? this.recent,
           notifications: notifications ?? this.notifications,
           canManage: canManage ?? this.canManage);
