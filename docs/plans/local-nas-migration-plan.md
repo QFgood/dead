@@ -23,7 +23,7 @@ flowchart TB
                 PG["PostgreSQL 16"]
                 PANSOU["PanSou (官方镜像零侵入)"]
                 PROWLARR["Prowlarr (官方镜像 · BT 聚合搜索)"]
-                QB["qBittorrent (主力 BT/磁力)"]
+                QB["qBittorrent Enhanced Edition<br/>(主力 BT/磁力 · 内置反吸血)"]
                 ARIA2["aria2 (兜底直链下载)"]
                 OPENLIST["OpenList (挂载免费天翼/移动网盘转直链)"]
             end
@@ -131,7 +131,7 @@ flowchart TB
 
 1. **BT 防吸血与下完即清策略（保护家宽上传、避免 PCDN 误判）**：
    - 不保留做种：下载完成后巡影立即将视频文件 **同卷秒级移动（rename/move）** 到 `/data/media/...`，随后调用 qBittorrent API **直接删除任务及残留原文件**，既不占额外空间也不持续上传。
-   - 下载期间保护：qBittorrent 配置全局上传限速（建议 `50~100 KB/s`），避免迅雷等吸血客户端打满家宽上行带宽。
+   - 下载期间保护：直接使用 **qBittorrent Enhanced Edition**（内置屏蔽迅雷与恶意吸血 Peer，100% 兼容原版 Web API，无需额外运行 Java 版 PeerBanHelper 省 300~500MB 内存），同时配置全局上传限速（建议 `50~100 KB/s`），保护家宽上行带宽。
 2. **网盘 aria2 兜底方案**：
    - 届时新注册免费的 **天翼云盘 / 移动云盘**（免费不限速）挂载到 OpenList，作为无磁力资源时的 aria2 兜底下载通道；下完自动清理网盘临时转存文件。
 3. **部署方式：全新安装（不做旧库迁移）**：
