@@ -11,7 +11,7 @@ import '../../../../core/module/bound_docker_app.dart';
 import '../../../../core/network/network_exceptions.dart';
 import '../../domain/host_notice.dart';
 
-const ntfyDefaultTopics = ['dockdesk', 'mediary-scout', 'system'];
+const ntfyDefaultTopics = ['dockdesk', 'mediary-scout', 'uptime-kuma', 'system'];
 final _topicName = RegExp(r'^[-_A-Za-z0-9]{1,64}$');
 final _ntfyName = RegExp(r'(^|[^a-z\d])ntfy([^a-z\d]|$)', caseSensitive: false);
 
@@ -52,7 +52,11 @@ Uri ntfyWebSocketUrl(Uri base, List<String> topics, {String? since}) => Uri(
     queryParameters: since == null ? null : {'since': since});
 
 class NtfyMessage {
-  const NtfyMessage(this.id, this.topic, this.title, this.body, this.createdAt);
+  const NtfyMessage(this.id, this.topic, this.title, this.body, this.createdAt,
+      {this.priority = 3, this.tags = const []});
+
+  final int priority;
+  final List<String> tags;
 
   final String id, topic, title, body;
   final DateTime createdAt;
@@ -76,20 +80,34 @@ class NtfyMessage {
         topic,
         title.isEmpty ? topic : title,
         jsonString(json['message']),
-        DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true));
+        DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true),
+        priority: jsonInt(json['priority']) ?? 3,
+        tags: jsonList(json['tags']).whereType<String>().toList());
   }
 
   String get key => 'ntfy:$topic:$id';
 
-  HostNotice toNotice() => HostNotice(
+  HostNotice toNotice() {
+    final source = RegExp(r'mediary|scout', caseSensitive: false).hasMatch(topic)
+        ? 'mediary_scout'
+        : HostNotice.normalizeSource(topic);
+    return HostNotice(
       id: key,
       sourceId: topic,
-      source: RegExp(r'mediary|scout', caseSensitive: false).hasMatch(topic)
-          ? 'mediary_scout'
-          : topic,
+      source: source,
+      sourceName: source == 'uptime_kuma' ? 'Uptime Kuma' : null,
+      level: switch (priority) {
+        5 => 'error',
+        4 => 'warning',
+        <= 3 when tags.contains('green_circle') ||
+            tags.contains('white_check_mark') => 'success',
+        _ => 'info',
+      },
       title: title,
       summary: body,
-      createdAt: createdAt);
+      createdAt: createdAt,
+    );
+  }
 
   Json toJson() => {
         'event': 'message',
@@ -97,6 +115,8 @@ class NtfyMessage {
         'topic': topic,
         'title': title,
         'message': body,
+        'priority': priority,
+        'tags': tags,
         'time': createdAt.millisecondsSinceEpoch ~/ 1000,
       };
 }

@@ -7,9 +7,11 @@ import '../../../core/module/app_module_registry.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/shell_motion.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../generic_docker/presentation/in_app_webview_page.dart';
 import '../data/host_notice_providers.dart';
 import '../data/node_overview_client.dart';
 import '../domain/host_notice.dart';
+import 'stack_binding_dialog.dart';
 import 'widgets/host_notice_card.dart';
 
 class NotificationsTab extends ConsumerStatefulWidget {
@@ -55,6 +57,10 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
   void _open(String nodeId, HostNotice notice, bool unread) {
     final registry = ref.read(appModuleRegistryProvider);
     final candidates = ref.read(stacksProvider).where((app) {
+      if (notice.source == 'uptime_kuma') {
+        return (notice.stackName == null || notice.stackName == app.stackName) &&
+            RegExp(r'uptime|kuma', caseSensitive: false).hasMatch(app.stackName);
+      }
       if (registry.byId(app.matchedModuleId) == null) return false;
       if (notice.stackName != null) {
         return app.stackName == notice.stackName &&
@@ -63,9 +69,15 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
       return notice.source == app.matchedModuleId;
     }).toList();
     if (unread) _markRead(nodeId, [notice]);
-    if (candidates.length == 1) {
-      context.push(
-          '/desktop/app/${Uri.encodeComponent(candidates.single.stackName)}');
+    if (candidates.length != 1) return;
+    final app = candidates.single;
+    if (registry.byId(app.matchedModuleId) != null) {
+      context.push('/desktop/app/${Uri.encodeComponent(app.stackName)}');
+    } else if (app.baseUrl case final url?) {
+      openWebPanel(context, app.displayName, url,
+          mock: ref.read(authProvider)?.isMock == true);
+    } else {
+      editDockerBinding(context, ref, app);
     }
   }
 
@@ -130,6 +142,7 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                 ('全部', null),
                 ('系统', 'system'),
                 ('巡影', 'mediary_scout'),
+                ('Uptime Kuma', 'uptime_kuma'),
               ])
                 DockChip(
                   label: Text(label),
@@ -174,10 +187,13 @@ class _NotificationsTabState extends ConsumerState<NotificationsTab> {
                   child: RepaintBoundary(
                     child: HostNoticeCard(
                       notice: notice,
-                      sourceLabel: notice.source == 'system'
-                          ? '系统'
-                          : registry.byId(notice.source)?.displayName ??
-                              notice.source,
+                      sourceLabel: notice.sourceName ??
+                          switch (notice.source) {
+                            'uptime_kuma' => 'Uptime Kuma',
+                            'system' => '系统',
+                            _ => registry.byId(notice.source)?.displayName ??
+                                notice.source,
+                          },
                       unread: isUnread,
                       onOpen: () => _open(node.id, notice, isUnread),
                       onRead: () =>

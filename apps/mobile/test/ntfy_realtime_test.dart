@@ -18,6 +18,49 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Kuma aliases and severity survive inbox storage and history merge', () {
+    expect(ntfyDefaultTopics, contains('uptime-kuma'));
+    for (final topic in ['uptime-kuma', 'UPTIME_KUMA', 'Kuma']) {
+      for (final (priority, tag, level) in [
+        (5, 'red_circle', 'error'),
+        (4, 'green_circle', 'warning'),
+        (3, 'green_circle', 'success'),
+        (2, 'white_check_mark', 'success'),
+        (3, 'test_tube', 'info'),
+      ]) {
+        final event = NtfyMessage.parse({
+          'event': 'message',
+          'id': 'k1',
+          'time': 1700000000,
+          'topic': topic,
+          'title': 'NAS',
+          'message': 'Heartbeat',
+          'priority': priority,
+          'tags': [tag],
+        })!;
+        final local = NtfyMessage.parse(event.toJson())!.toNotice();
+        expect(local.source, 'uptime_kuma');
+        expect(local.sourceName, 'Uptime Kuma');
+        expect(local.level, level);
+        final remote = HostNotice.fromServer({
+          'id': event.id,
+          'source': topic,
+          'sourceName': 'NAS monitoring',
+          'title': event.title,
+          'body': event.body,
+          'createdAt': event.createdAt.toIso8601String(),
+          'level': level,
+        })!;
+        expect(remote.source, 'uptime_kuma');
+        expect(remote.level, level);
+        final merged = mergeNtfyNotices([remote], [local]).single;
+        expect(merged.id, local.id);
+        expect(merged.sourceName, 'NAS monitoring');
+        expect(merged.level, level);
+      }
+    }
+  });
+
   test('TMDB path is proxied first and absolute AniList URLs stay unchanged',
       () {
     const base = 'https://scout.example/panel';
@@ -190,14 +233,14 @@ void main() {
       await response.flush();
       await connected.future;
       response
-          .write('data: {"event":"message","id":"sse-1","topic":"system",\n');
+          .write('data: {"event":"message","id":"sse-1","topic":"uptime-kuma",\n');
       response.write(
           'data: "time":1700000000,"title":"SSE alert","message":"hello"}\n\n');
       await response.flush();
     });
     final service = NtfyRealtimeService(
       base: Uri.parse('http://127.0.0.1:${server.port}/ntfy'),
-      topics: const ['system'],
+      topics: const ['uptime-kuma'],
       token: 'private-token',
       handshakeTimeout: const Duration(milliseconds: 200),
       onTransportChanged: (transport) {
@@ -219,6 +262,7 @@ void main() {
       service.start();
       return delivered.future.timeout(const Duration(seconds: 5));
     }, _LoopbackHttpOverrides());
+    expect(alert.toNotice().sourceName, 'Uptime Kuma');
     expect(alert.id, 'sse-1');
     expect(alert.title, 'SSE alert');
     final show = pluginCalls.singleWhere((call) => call.method == 'show');
@@ -227,7 +271,7 @@ void main() {
     expect(android['importance'], Importance.max.value);
     expect(android['playSound'], true);
     expect(android['enableVibration'], true);
-    expect(requests, ['/ntfy/system/ws', '/ntfy/system/sse']);
+    expect(requests, ['/ntfy/uptime-kuma/ws', '/ntfy/uptime-kuma/sse']);
     expect(transports, [null, 'SSE']);
     expect(diagnostics.join(' '), isNot(contains('private-token')));
   });

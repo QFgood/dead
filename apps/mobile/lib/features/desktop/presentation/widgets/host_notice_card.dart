@@ -60,6 +60,12 @@ class _HostNoticeCardState extends State<HostNoticeCard> {
     final colors = AppColors.of(context);
     final theme = Theme.of(context);
     final notice = widget.notice;
+    final severity = switch (notice.level) {
+      'error' => (Icons.error_outline, theme.colorScheme.error, '错误'),
+      'warning' => (Icons.warning_amber_rounded, Colors.orange, '警告'),
+      'success' => (Icons.check_circle_outline, Colors.green, '成功'),
+      _ => null,
+    };
     final system = notice.source == 'system';
     final style = system
         ? (
@@ -142,6 +148,13 @@ class _HostNoticeCardState extends State<HostNoticeCard> {
                                             color: colors.textSecondary,
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600))),
+                                if (severity != null) ...[
+                                  Icon(severity.$1,
+                                      size: 15,
+                                      color: severity.$2,
+                                      semanticLabel: severity.$3),
+                                  const SizedBox(width: 5),
+                                ],
                                 Text(_relativeTime(notice.createdAt),
                                     style: TextStyle(
                                         color: colors.textSecondary,

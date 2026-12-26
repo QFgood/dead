@@ -10,7 +10,12 @@ import 'package:dockdesk/features/generic_docker/presentation/in_app_webview_pag
 import 'package:dockdesk/modules/mediary_scout/data/scout_mock_client.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_providers.dart';
 import 'package:dockdesk/modules/mediary_scout/presentation/scout_shell_page.dart';
+import 'package:dockdesk/features/desktop/data/host_notice_providers.dart';
 import 'package:dockdesk/features/desktop/data/node_overview_client.dart';
+import 'package:dockdesk/features/desktop/data/push/push_settings.dart';
+import 'package:dockdesk/features/desktop/presentation/push_settings_page.dart';
+import 'package:dockdesk/features/desktop/presentation/widgets/ntfy_app_bridge.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:dockdesk/features/desktop/domain/host_notice.dart';
 import 'package:dockdesk/features/desktop/domain/system_stats.dart';
 import 'package:dockdesk/features/desktop/presentation/widgets/host_system_card.dart';
@@ -221,6 +226,112 @@ void main() {
     expect(find.text('http://192.168.1.10:18080\nDockge 自动同步'), findsOneWidget);
     expect((await auth.bindingFor(scout()))['port'], isNull);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Kuma filter shows the monitor, severity and source name',
+      (tester) async {
+    _mobileViewport(tester);
+    final now = DateTime.now();
+    await _loginDemo(tester, overrides: [
+      hostNoticeFeedProvider.overrideWith((ref) async => (
+            partial: false,
+            notices: [
+              HostNotice(
+                  id: 'k1',
+                  source: 'uptime_kuma',
+                  sourceName: 'NAS monitoring',
+                  level: 'error',
+                  title: 'NAS Down',
+                  summary: 'Timeout',
+                  createdAt: now),
+              HostNotice(
+                  id: 's1',
+                  source: 'system',
+                  title: 'CPU warning',
+                  summary: '',
+                  createdAt: now),
+            ]
+          )),
+    ]);
+    await _tapTab(tester, '通知');
+    expect(find.text('CPU warning'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Uptime Kuma'));
+    await tester.pumpAndSettle();
+    expect(find.text('CPU warning'), findsNothing);
+    expect(find.text('NAS monitoring'), findsOneWidget);
+    expect(find.byIcon(Icons.monitor_heart_rounded), findsWidgets);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    await tester.tap(find.text('NAS Down'));
+    await tester.pumpAndSettle();
+    expect(find.text('NAS Down'), findsOneWidget);
+    expect(find.bySemanticsLabel('未读'), findsNothing);
+
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    container.read(stacksProvider.notifier).state = [
+      BoundDockerApp(
+          stackName: 'NAS-Kuma',
+          displayName: 'NAS Kuma',
+          host: 'nas.example',
+          port: 3001),
+    ];
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('NAS Down'));
+    await tester.pumpAndSettle();
+    final panel = tester.widget<InAppWebViewPage>(find.byType(InAppWebViewPage));
+    expect(panel.url, 'http://nas.example:3001');
+  });
+
+  testWidgets('Connected built-in channel exposes a masked Kuma setup guide',
+      (tester) async {
+    const node = ServerNode(host: 'nas.example');
+    final channel = parseRegisteredPushChannel({
+      'enabled': true,
+      'builtIn': true,
+      'ntfyUrl': 'https://nas.example/ntfy',
+      'wsUrl': 'wss://nas.example/ntfy/uptime-kuma/ws',
+      'topics': ['uptime-kuma'],
+      'token': 'subscriber',
+      'publishToken': 'fixture-publisher',
+    })!;
+    final container = ProviderContainer(overrides: [
+      authProvider.overrideWith(_PushTestAuth.new),
+      pushSettingsProvider(node.id).overrideWith((ref) async =>
+          (url: '', topics: ['uptime-kuma'], token: '', background: false)),
+      registeredPushChannelProvider.overrideWith((ref) async => channel),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: PushSettingsPage())));
+    await tester.pumpAndSettle();
+    final guide = find.text('接入 Uptime Kuma（官方版）');
+    expect(guide, findsNothing);
+    container.read(ntfyTransportProvider.notifier).state = 'SSE';
+    await tester.pumpAndSettle();
+    await tester.tap(guide);
+    await tester.pumpAndSettle();
+    expect(find.text('https://nas.example/ntfy'), findsNWidgets(2));
+    expect(find.text('Topic：uptime-kuma'), findsOneWidget);
+    expect(find.textContaining('http://dockge:5001/ntfy'), findsOneWidget);
+    expect(find.textContaining('fixture-publisher'), findsNothing);
+    expect(find.textContaining('Access Token'), findsOneWidget);
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = jsonString(jsonMap(call.arguments)['text']);
+      }
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final copy = find.byTooltip('复制发布令牌');
+    await tester.ensureVisible(copy);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(copied, channel.publishToken);
+    expect(find.text('已复制发布令牌'), findsOneWidget);
   });
 
   testWidgets(
@@ -467,4 +578,9 @@ void _scoutFlow() {
     expect(find.text('月台来信'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _PushTestAuth extends AuthController {
+  @override
+  ServerNode build() => const ServerNode(host: 'nas.example');
 }

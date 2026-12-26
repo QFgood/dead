@@ -12,34 +12,42 @@ class HostNotice {
     required this.createdAt,
     this.stackName,
     this.sourceId,
+    this.sourceName,
+    this.level,
     this.read = false,
     this.remoteId,
   });
 
   final String id, source, title, summary;
-  final String? sourceId;
+  final String? sourceId, sourceName, level;
   final DateTime createdAt;
   final String? stackName, remoteId;
   final bool read;
+
+  static String normalizeSource(String source) => switch (source.toLowerCase()) {
+        '' || 'linux' || 'system' => 'system',
+        'scout' || 'mediary-scout' || 'mediary_scout' => 'mediary_scout',
+        'uptime-kuma' || 'uptime_kuma' || 'kuma' => 'uptime_kuma',
+        _ => source,
+      };
 
   static HostNotice? fromServer(Json json) {
     final rawId = json['id'];
     final id = rawId is String || rawId is int ? rawId.toString() : '';
     final timestamp = DateTime.tryParse(jsonString(json['createdAt']));
     if (id.isEmpty || timestamp == null) return null;
-    final rawSource =
-        jsonString(json['moduleId'], jsonString(json['source'], 'system'));
-    final source = switch (rawSource.toLowerCase()) {
-      '' || 'linux' || 'system' => 'system',
-      'scout' || 'mediary-scout' || 'mediary_scout' => 'mediary_scout',
-      _ => rawSource,
-    };
+    final rawSource = jsonString(json['moduleId'],
+        jsonString(json['source'], jsonString(json['sourceId'], 'system')));
+    final sourceName = jsonString(json['sourceName']).trim();
+    final level = jsonString(json['level']).trim();
     final stack = jsonString(json['stackName']);
     return HostNotice(
       id: 'server:$id',
       remoteId: id,
       sourceId: jsonString(json['sourceId'], jsonString(json['source'])),
-      source: source,
+      source: normalizeSource(rawSource),
+      sourceName: sourceName.isEmpty ? null : sourceName,
+      level: level.isEmpty ? null : level,
       title: jsonString(json['title'], '通知'),
       summary: jsonString(json['summary'], jsonString(json['body'])),
       createdAt: timestamp,

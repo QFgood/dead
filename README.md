@@ -4,7 +4,7 @@
 
 **私有 NAS / Linux 宿主机的一体化移动端桌面与媒体追踪套件**
 
-*DockDesk Flutter 客户端 · Dockge 定制服务端 · 巡影 Mediary Scout 多元数据版 · 官方 PanSou*
+*DockDesk Flutter 客户端 · Dockge 定制服务端 · 巡影 Mediary Scout 多元数据版 · 官方 PanSou · 官方 Uptime Kuma*
 
 <p>
   <a href="https://github.com/QFgood/dead/releases"><img src="https://img.shields.io/github/v/release/QFgood/dead?label=DockDesk%20APK&color=2563EB&style=flat-square" alt="Release"></a>
@@ -36,6 +36,7 @@
 | **DockDesk 移动端** | [`apps/mobile`](apps/mobile) | Flutter 3.50.1 · Riverpod · `prism_ui` | 120Hz 液态玻璃浮动底栏、浅色/纯黑 OLED 双主题与 5 套强调色、Linux Bento 监控曲线、巡影全原生面板、影视推荐滑动卡片、统一通知中心、NAS 中转更新 | [GPLv3](apps/mobile/LICENSE) |
 | **Dockge 定制服务端** | [`apps/dockge`](apps/dockge) | Node.js · TypeScript · Vue | 基于 [`louislam/dockge`](https://github.com/louislam/dockge) 扩展移动端 REST API、宿主机实时监控、局域网免密登录、内置 SSE/ntfy 推送通道、GitHub Releases APK 更新中转 | [MIT](apps/dockge/LICENSE) |
 | **巡影 Scout 服务端** | [`apps/scout`](apps/scout) | Next.js · TypeScript · PostgreSQL | 基于 [`fancydirty/mediary-scout`](https://github.com/fancydirty/mediary-scout) 打造 TMDB/AniList 双元数据、待播新番预约、每日 04:00 推荐缓存预热、OMDb 烂番茄评分、网盘媒体库恢复、按服务 SOCKS5 代理与多 API 连通性检测 | [0BSD](apps/scout/LICENSE) |
+| **Uptime Kuma（官方版）** | [`deploy`](deploy/docker-compose.yml) | Official Image / `#master` | 通过内置 ntfy 通知接入 Dockge，直接运行 [官方镜像](https://github.com/louislam/uptime-kuma)，无需修改或合入上游源码 | MIT |
 | **PanSou（官方版）** | [`deploy`](deploy/docker-compose.yml) | Official Image / `#main` | **不合入本仓源码**，通过 Docker Compose 直接运行官方 `ghcr.io/fish2018/pansou-web:latest`（可选从官方 `main` 源码构建） | 官方上游协议 |
 
 ---
@@ -76,6 +77,24 @@ GIT_SHA="$(git rev-parse HEAD)" docker compose up -d --build
 - **PanSou**：容器内网自动联动（`http://pansou`），开箱即用
 
 > 如需从 PanSou 官方 GitHub `main` 分支实时源码构建，可在 [`deploy/docker-compose.yml`](deploy/docker-compose.yml) 中注释 `image:` 并取消 `build: https://github.com/fish2018/pansou.git#main` 的注释。
+
+### 接入 Uptime Kuma（官方版）
+
+默认执行 `docker compose up -d` 不会启动 Uptime Kuma，也不会为它占用 3001 端口。按部署方式选择 ntfy 服务器地址。
+
+| 部署方式 | 启动方式 | ntfy 服务器 URL |
+|---|---|---|
+| 已独立部署 | 继续使用现有实例（如 `/opt/stacks/uptime-kuma`），无需启用 `monitoring` | `http://<宿主机IP>:5001/ntfy` |
+| 随套件启动 | 在 `deploy/` 下执行 `docker compose --profile monitoring up -d` | `http://dockge:5001/ntfy` |
+
+独立部署时，请填写 Uptime Kuma 可访问的 Dockge 宿主机 IP 和实际映射端口。跨不可信网络请使用 HTTPS 保护发布令牌。
+
+套件使用官方镜像 `louislam/uptime-kuma:2`，面板默认位于 `http://<宿主机IP>:3001`，数据保存在 `uptime-kuma-data` 卷中。可在 `deploy/.env` 中设置 `UPTIME_KUMA_IMAGE` 和 `UPTIME_KUMA_PORT`。若 3001 已被占用，请先更换主机端口。
+
+1. 用 DockDesk 登录 Dockge，允许手机通知。打开「通知与推送」，等内置通道连接后展开「接入 Uptime Kuma（官方版）」，复制发布令牌。
+2. 在 Uptime Kuma 后台进入「设置 → 通知」，新增 **ntfy**。服务器 URL 按上表填写，Topic 单独填 `uptime-kuma`。
+3. 认证选择 **Access Token**，粘贴复制的令牌。请勿把令牌写入 URL 或提交到仓库。建议普通优先级设为 3、离线优先级设为 5，这样恢复显示为成功，离线显示为错误。
+4. 发送测试通知并保存，为需要的监控项启用该通知。在 DockDesk「通知」中选择 **Uptime Kuma** 查看记录。Android 如需后台实时弹窗，请开启「后台常驻接收通知」。
 
 ---
 

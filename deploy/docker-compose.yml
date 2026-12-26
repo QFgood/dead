@@ -1,5 +1,6 @@
 # DockDesk Suite 统一自部署编排
 # 一次拉起：Dockge + 巡影（Scout Web）+ PostgreSQL + 官方 PanSou
+# 可选：docker compose --profile monitoring up -d 启动官方 Uptime Kuma
 #
 # 使用方式：
 #   cd deploy
@@ -71,6 +72,20 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # 默认使用官方镜像。如需从官方仓库默认分支 master 构建，可将 image 替换为下方 build。
+  uptime-kuma:
+    profiles: ["monitoring"]
+    image: ${UPTIME_KUMA_IMAGE:-louislam/uptime-kuma:2}
+    # build: https://github.com/louislam/uptime-kuma.git#master
+    ports:
+      - "${UPTIME_KUMA_PORT:-3001}:3001"
+    volumes:
+      - uptime-kuma-data:/app/data
+    networks:
+      - dockdesk-net
+    logging: *default-logging
+    restart: unless-stopped
+
   scout-web:
     build:
       context: ../apps/scout
@@ -115,3 +130,4 @@ networks:
 
 volumes:
   pgdata:
+  uptime-kuma-data:
