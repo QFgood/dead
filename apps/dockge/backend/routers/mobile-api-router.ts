@@ -183,13 +183,14 @@ export class MobileApiRouter extends Router {
             if (!await mobileUser(server, token) && !await channel.accepts(token)) {
                 return fail(res, 401, "authInvalidToken");
             }
-            const { message } = await channel.publish(ntfyInput(req.params.topic, req.body, {
+            const { message } = await channel.publish(ntfyInput(req.params.topic ?? req.body?.topic, req.body, {
                 title: req.get("Title") ?? req.get("X-Title"),
                 priority: req.get("Priority") ?? req.get("X-Priority"),
                 tags: req.get("Tags") ?? req.get("X-Tags"),
             }));
             res.json(message);
         });
+        router.post("/ntfy", express.json({ limit: "32kb" }), publish);
         router.post("/ntfy/:topic", express.json({ limit: "32kb" }),
             express.text({ type: () => true,
                 limit: "32kb" }), publish);

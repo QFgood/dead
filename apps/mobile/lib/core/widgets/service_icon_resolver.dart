@@ -5,6 +5,13 @@ typedef ServiceIconStyle = ({IconData icon, Color start, Color end});
 abstract final class ServiceIconResolver {
   static ServiceIconStyle resolve(String service, {String? module}) {
     final name = '${service.toLowerCase()} ${module ?? ''}';
+    if (RegExp(r'uptime|kuma').hasMatch(name)) {
+      return (
+        icon: Icons.monitor_heart_rounded,
+        start: const Color(0xFF047857),
+        end: const Color(0xFF34D399)
+      );
+    }
     if (RegExp(r'scout|mediary|jellyfin|plex|emby|movie|影视|巡影')
         .hasMatch(name)) {
       return (

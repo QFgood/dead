@@ -141,7 +141,7 @@ test("the built-in publisher keeps the same generated token across instances", a
     assert.deepEqual(first, second);
     assert.equal(first.ntfyUrl, "https://nas.local:8443/ntfy");
     assert.equal(first.token, "jwt");
-    assert.equal(first.wsUrl, "wss://nas.local:8443/ntfy/dockdesk,mediary-scout,system/ws");
+    assert.equal(first.wsUrl, "wss://nas.local:8443/ntfy/dockdesk,mediary-scout,uptime-kuma,system/ws");
     assert.equal(first.publishToken.length, 64);
     assert.equal((await stat(path.join(dir, "notify-token"))).mode & 0o777, 0o600);
     const reopened = new NotificationChannel(dir, store);
@@ -737,7 +737,7 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
         assert.equal(register.json.token, token);
         assert.equal(register.json.ntfyUrl, base + "/ntfy");
         assert.equal(register.json.publishToken, notifyToken);
-        assert.deepEqual(register.json.topics, ["dockdesk", "mediary-scout", "system"]);
+        assert.deepEqual(register.json.topics, ["dockdesk", "mediary-scout", "uptime-kuma", "system"]);
 
         async function connect(url, headers) {
             const socket = new WebSocket(url, { headers, handshakeTimeout: 5000 });
@@ -765,7 +765,7 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
         await rejected(notifyToken);
         await rejected("invalid-jwt");
 
-        assert.equal(new URL(register.json.sseUrl).pathname, "/ntfy/dockdesk,mediary-scout,system/sse");
+        assert.equal(new URL(register.json.sseUrl).pathname, "/ntfy/dockdesk,mediary-scout,uptime-kuma,system/sse");
         const rejectedSse = await fetch(register.json.sseUrl, {
             headers: { Authorization: "Bearer " + notifyToken },
         });
@@ -854,6 +854,43 @@ test("Mobile API over HTTP with the original Web and Socket.IO routes", { timeou
             assert.equal(saved.sourceName, "巡影 Scout");
             assert.equal(saved.targetModuleId, "mediary_scout");
             assert.equal(saved.level, "warning");
+
+            const post = (body, secret = notifyToken) => fetch(register.json.publishUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...(secret && { Authorization: "Bearer " + secret }) },
+                body: JSON.stringify(body),
+            });
+            const test = { topic: "uptime-kuma", title: "uptime-kuma [Uptime-Kuma]", message: "Test", priority: 3, tags: ["test_tube"] };
+            assert.equal((await post(test, null)).status, 401);
+            for (const topic of [undefined, 12, ["kuma"], "", "bad/topic", "a,b", "x".repeat(65)]) {
+                assert.equal((await post({ ...test, topic })).status, 400);
+            }
+            for (const fields of [{ title: " ", message: "" }, { title: "x".repeat(201) }, { message: " ".repeat(5001) }]) {
+                assert.equal((await post({ ...test, ...fields })).status, 400);
+            }
+            const down = { ...test, title: "NAS Down [Uptime-Kuma]", message: "Timeout", priority: 5,
+                tags: ["red_circle"], actions: [{ action: "view", label: "NAS", url: "https://nas.example" }] };
+            const up = { ...test, title: "NAS Up [Uptime-Kuma]", message: "200 OK", tags: ["green_circle"] };
+            for (const [body, level] of [
+                [test, "info"], [down, "error"], [up, "success"],
+                [{ ...up, message: "", priority: 4 }, "warning"],
+                [{ ...up, title: " NAS Up ", message: "  " }, "success"],
+                [{ ...up, topic: "KUMA", tags: ["white_check_mark"] }, "success"],
+                [{ ...down, topic: "uptime_kuma" }, "error"],
+            ]) {
+                const response = await post(body, body === test ? token : notifyToken);
+                assert.equal(response.status, 200);
+                const event = await response.json();
+                assert.equal(event.message, body.message.trim() || body.title.trim());
+                if (body.topic === "uptime-kuma") {
+                    assert.deepEqual(await nextMessage(first.messages, event.id), event);
+                    assert.deepEqual(await nextMessage(sseMessages, event.id), event);
+                }
+                const list = await request("/notifications", { token });
+                const notice = list.json.items.find((item) => item.id === event.id);
+                assert.equal(notice.sourceName, "Uptime Kuma");
+                assert.equal(notice.level, level);
+            }
         } finally {
             first.socket.terminate();
             filtered.socket.terminate();

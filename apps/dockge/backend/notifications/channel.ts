@@ -6,7 +6,7 @@ import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
 import type { Notice, NoticeInput, NotificationsStore } from "./store";
 
-const defaultTopics = [ "dockdesk", "mediary-scout", "system" ];
+const defaultTopics = [ "dockdesk", "mediary-scout", "uptime-kuma", "system" ];
 const topicPattern = /^[-_a-zA-Z0-9]{1,64}$/;
 const testTitle = "DockDesk 通知通道已就绪";
 const maxTopics = 50;
@@ -93,19 +93,20 @@ function headerTitle(title: string) {
         });
 }
 
-export function ntfyInput(topic: string, body: unknown, headers: {
+export function ntfyInput(topic: unknown, body: unknown, headers: {
     title?: string;
     priority?: string;
     tags?: string;
 }): NoticeInput {
-    if (!topicPattern.test(topic)) {
+    if (typeof topic !== "string" || !topicPattern.test(topic)) {
         throw new ChannelError(400, "Invalid notification topic");
     }
     const payload = (body && typeof body === "object" && !Array.isArray(body)) ? body as Record<string, unknown> : {};
-    const title = payload.title ?? (headers.title ? headerTitle(headers.title) : topic);
+    const explicitTitle = payload.title ?? (headers.title ? headerTitle(headers.title) : undefined);
+    const title = explicitTitle ?? topic;
     const message = typeof body === "string" ? body : payload.message ?? payload.body;
     if (typeof title !== "string" || !title.trim() || title.length > 200 ||
-        typeof message !== "string" || !message.trim() || message.length > 5000) {
+        typeof message !== "string" || message.length > 5000 || (!message.trim() && !explicitTitle)) {
         throw new ChannelError(400, "Invalid notification title or message");
     }
     const rawPriority = payload.priority ?? headers.priority ?? 3;
@@ -126,16 +127,20 @@ export function ntfyInput(topic: string, body: unknown, headers: {
     if (!Array.isArray(tags) || tags.length > 30 || tags.some((tag) => typeof tag !== "string" || tag.length > 64)) {
         throw new ChannelError(400, "Invalid notification tags");
     }
+    const cleanTags = tags.map((tag) => tag.trim()).filter(Boolean);
+    const recovered = cleanTags.includes("green_circle") || cleanTags.includes("white_check_mark");
+    const kuma = /^(?:uptime[-_]kuma|kuma)$/i.test(topic);
     const scout = /(?:mediary|scout)/i.test(topic);
+    const sourceName = topic === "system" ? "Linux 主机" : topic === "dockdesk" ? "DockDesk" : topic;
     return {
         sourceId: topic,
-        sourceName: scout ? "巡影 Scout" : topic === "system" ? "Linux 主机" : topic === "dockdesk" ? "DockDesk" : topic,
+        sourceName: kuma ? "Uptime Kuma" : scout ? "巡影 Scout" : sourceName,
         title: title.trim(),
-        body: message,
-        level: priority === 5 ? "error" : priority === 4 ? "warning" : "info",
+        body: message.trim() ? message : title.trim(),
+        level: priority === 5 ? "error" : priority === 4 ? "warning" : recovered ? "success" : "info",
         targetModuleId: scout ? "mediary_scout" : undefined,
         priority,
-        tags: tags.map((tag) => tag.trim()).filter(Boolean),
+        tags: cleanTags,
     };
 }
 

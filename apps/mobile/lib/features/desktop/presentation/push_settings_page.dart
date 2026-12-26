@@ -1,4 +1,5 @@
 import 'package:dockdesk/core/widgets/dock_button.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -235,6 +236,14 @@ class _PushFormState extends ConsumerState<_PushForm> {
         child: const Text('本地测试弹窗'),
       ),
       const SizedBox(height: 12),
+      if (connected &&
+          channel != null &&
+          channel.builtIn &&
+          channel.publishUrl != null &&
+          channel.publishToken.trim().isNotEmpty) ...[
+        _UptimeKumaGuide(url: channel.publishUrl!, token: channel.publishToken),
+        const SizedBox(height: 12),
+      ],
       SurfaceCard(
         child: ExpansionTile(
           leading: const Icon(Icons.tune_rounded),
@@ -293,4 +302,44 @@ class _PushFormState extends ConsumerState<_PushForm> {
       ),
     ]);
   }
+}
+
+class _UptimeKumaGuide extends StatelessWidget {
+  const _UptimeKumaGuide({required this.url, required this.token});
+
+  final Uri url;
+  final String token;
+
+  @override
+  Widget build(BuildContext context) => SurfaceCard(
+        child: ExpansionTile(
+          title: const Text('接入 Uptime Kuma（官方版）'),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          children: [
+            const Text('在 Uptime Kuma 中新增 ntfy 通知，填写服务器地址'),
+            SelectableText(url.toString()),
+            const Text('同一 Docker 网络可用 http://dockge:5001/ntfy'),
+            const SizedBox(height: 8),
+            const SelectableText('Topic：uptime-kuma'),
+            Row(children: [
+              const Expanded(child: Text('Access Token：••••••••')),
+              DockIconButton(
+                tooltip: '复制发布令牌',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () async {
+                  try {
+                    await Clipboard.setData(ClipboardData(text: token));
+                    if (context.mounted) showMessage(context, '已复制发布令牌');
+                  } catch (_) {
+                    if (context.mounted) showMessage(context, '复制失败，请重试');
+                  }
+                },
+              ),
+            ]),
+          ],
+        ),
+      );
 }

@@ -104,6 +104,8 @@ List<HostNotice> mergeNtfyNotices(
         id: local.id,
         source: item.source,
         sourceId: item.sourceId,
+        sourceName: item.sourceName ?? local.sourceName,
+        level: item.level ?? local.level,
         title: item.title,
         summary: item.summary,
         createdAt: item.createdAt,
